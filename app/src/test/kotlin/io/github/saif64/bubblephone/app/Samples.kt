@@ -10,6 +10,7 @@ import io.github.saif64.bubblephone.data.CallNote
 import io.github.saif64.bubblephone.data.Contact
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.data.NextTime
+import io.github.saif64.bubblephone.data.Pack
 import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.data.Reminder
 import io.github.saif64.bubblephone.data.WeekNumber
@@ -149,6 +150,28 @@ object Samples {
                         NextTime(2, "1000000001", "Send the Sylhet photos"),
                     ),
                 notes = listOf(CallNote(at(14, 18, 40), "1000000001", "Check-up moved to Thursday 11:00.")),
+            ),
+        )
+
+    /** Screen 17: 212 of 300 minutes used. */
+    val minutes =
+        state(
+            at(15, 12),
+            listOf(call(RAFI, Outgoing, at(14, 12), 92), call(AMMU, Outgoing, at(13, 12), 49), call(NUSRAT, Outgoing, at(12, 12), 38)) +
+                (1..9).map { call("0199900000$it", Outgoing, at(11, 12), if (it <= 6) 4 else 3) } +
+                (1..4).map { call(RAFI, Outgoing, at(2, 12), 15).copy(simId = "2") },
+            Kept(
+                packs =
+                    listOf(
+                        Pack(
+                            "1",
+                            300,
+                            at(1, 0) - 7 * 24 * 3_600_000L,
+                            java.time.LocalDate
+                                .of(2026, 12, 22)
+                                .toEpochDay(),
+                        ),
+                    ),
             ),
         )
 

@@ -60,6 +60,7 @@ import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.design.squashClickable
+import io.github.saif64.bubblephone.text.Clue
 import kotlin.math.roundToInt
 
 enum class OverlayKind { Banner, Pill }
@@ -68,6 +69,7 @@ enum class OverlayKind { Banner, Pill }
 class CallOverlay(
     context: Context,
     private val calls: CallHub,
+    private val side: CallSide,
     private val onOpen: () -> Unit,
 ) {
     private val window =
@@ -103,11 +105,12 @@ class CallOverlay(
         view.setViewTreeSavedStateRegistryOwner(owner)
         view.setContent {
             val state by calls.state.collectAsStateWithLifecycle()
+            val info by side.info.collectAsStateWithLifecycle()
             BubbleTheme(ThemeMode.Day) {
                 when (kind) {
                     OverlayKind.Banner -> {
                         state.ringing?.let { call ->
-                            CallBanner(call, onOpen, onAnswer = {
+                            CallBanner(call, info[call.id]?.clue, onOpen, onAnswer = {
                                 calls.answer(call.id)
                                 onOpen()
                             }, onDecline = { calls.decline(call.id) })
@@ -158,6 +161,7 @@ private class OverlayOwner : SavedStateRegistryOwner {
 @Composable
 fun CallBanner(
     call: LiveCall,
+    clue: Clue?,
     onOpen: () -> Unit,
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
@@ -185,7 +189,13 @@ fun CallBanner(
                 Image(it, contentDescription = null, Modifier.size(56.dp).clip(call.shape.shape), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
-                val header = stringResource(if (call.contact.name != null) R.string.call_incoming else R.string.call_not_in_contacts)
+                val header =
+                    when {
+                        call.contact.name != null -> stringResource(R.string.call_incoming)
+                        clue?.name != null -> stringResource(R.string.clue_rider, clue.name)
+                        clue != null -> stringResource(R.string.clue_delivery)
+                        else -> stringResource(R.string.call_not_in_contacts)
+                    }
                 Text(
                     listOfNotNull(header, call.sim?.label).joinToString(" · "),
                     color = colors.text,

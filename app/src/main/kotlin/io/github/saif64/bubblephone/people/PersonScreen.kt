@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,6 +71,8 @@ import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.design.Group
+import io.github.saif64.bubblephone.design.OpenRow
 import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
@@ -91,6 +95,7 @@ fun PersonScreen(
     onText: (String) -> Unit,
     onAdd: (String) -> Unit,
     onTick: (NextTime) -> Unit,
+    onLook: () -> Unit,
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -158,6 +163,10 @@ fun PersonScreen(
             Month(state, name, calls, ground, phrases)
             val mine = remember(state.kept.notes, calls) { state.kept.notes.firstOrNull { it.person == person } }
             if (mine != null) LatestNote(mine.text, phrases.noteFrom(mine.callAt, state.now))
+            if (contact != null) {
+                Spacer(Modifier.height(20.dp))
+                Group { OpenRow(stringResource(R.string.look_title, name), onLook, icon = BubbleIcons.Ringtone, height = 54.dp) }
+            }
         }
     }
 }

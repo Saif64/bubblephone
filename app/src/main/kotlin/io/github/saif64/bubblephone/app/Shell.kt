@@ -3,9 +3,13 @@ package io.github.saif64.bubblephone.app
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Intents.Insert
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -28,24 +33,40 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubblephone.AppGraph
+import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.calls.CallsScreen
+import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.design.BubbleColors
+import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.home.HomeScreen
 import io.github.saif64.bubblephone.keypad.KeypadRoute
+import io.github.saif64.bubblephone.look.LookScreen
+import io.github.saif64.bubblephone.minutes.MinutesScreen
+import io.github.saif64.bubblephone.minutes.packUse
 import io.github.saif64.bubblephone.notify.textIntent
 import io.github.saif64.bubblephone.people.PeopleScreen
 import io.github.saif64.bubblephone.people.PersonScreen
 import io.github.saif64.bubblephone.search.SearchScreen
+import io.github.saif64.bubblephone.settings.SettingsScreen
+import io.github.saif64.bubblephone.settings.StrangersScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val KEYPAD = "keypad"
 private const val SEARCH = "search"
 private const val PERSON = "person:"
+private const val LOOK = "look:"
+private const val SETTINGS = "settings"
+private const val STRANGERS = "strangers"
+private const val MINUTES = "minutes"
+private const val POLICY = "https://saif64.github.io/bubblephone/privacy.html"
 
 /** The app once it holds the phone role: three tabs, and screens on top of them. */
 @Composable
@@ -83,7 +104,7 @@ fun Shell(
             }
 
             here == SEARCH -> {
-                SearchScreen(state, top, onBack = back, onPerson = onPerson, onCall = onCall)
+                SearchScreen(state, top, onBack = back, onPerson = onPerson, onCall = onCall, onSettings = { open(SETTINGS) })
             }
 
             here.startsWith(PERSON) -> {
@@ -99,6 +120,73 @@ fun Shell(
                     onText = onText,
                     onAdd = { model.addNextTime(state.personKey(key), it) },
                     onTick = model::tick,
+                    onLook = { open(LOOK + key) },
+                )
+            }
+
+            here.startsWith(LOOK) -> {
+                val key = here.removePrefix(LOOK)
+                val contact = state.contact(key)
+                val person = state.personKey(key)
+                val look = state.look(key) ?: Look(person)
+                val pick =
+                    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                        val data = result.data ?: return@rememberLauncherForActivityResult
+                        val uri = IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+                        // The phone's default is no choice of its own.
+                        model.save(look.copy(ringtone = uri?.takeIf { !RingtoneManager.isDefault(it) }?.toString()))
+                    }
+                LookScreen(
+                    name = state.savedName(key) ?: key,
+                    look = look,
+                    photo = rememberPhoto(contact?.photoUri ?: contact?.thumbnailUri),
+                    sims = state.sims,
+                    top = top,
+                    bottom = bottom + 16.dp,
+                    onBack = back,
+                    onChange = model::save,
+                    onChangePhoto = { context.openIfAny(editIntent(state, key)) },
+                    onPickRingtone = { pick.launch(ringtonePicker(look.ringtone)) },
+                )
+            }
+
+            here == SETTINGS -> {
+                val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                SettingsScreen(
+                    settings = settings,
+                    minutesLeft = minutesLeft(state),
+                    top = top,
+                    bottom = bottom + 16.dp,
+                    onBack = back,
+                    onChange = graph.settings::change,
+                    onStrangers = { open(STRANGERS) },
+                    onMinutes = { open(MINUTES) },
+                    onPrivacy = { context.openIfAny(Intent(Intent.ACTION_VIEW, POLICY.toUri())) },
+                )
+            }
+
+            here == STRANGERS -> {
+                val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                StrangersScreen(
+                    settings = settings,
+                    week = remember(state.now) { graph.strangers.week(state.now) },
+                    canReadTexts = graph.texts.allowed,
+                    top = top,
+                    bottom = bottom + 16.dp,
+                    onBack = back,
+                    onChange = graph.settings::change,
+                )
+            }
+
+            here == MINUTES -> {
+                MinutesScreen(
+                    // Every SIM has its own pack, whichever one the tabs show.
+                    state = state.copy(calls = state.everyCall),
+                    top = top,
+                    bottom = bottom + 16.dp,
+                    onBack = back,
+                    onSave = model::save,
+                    onDelete = model::delete,
                 )
             }
 
@@ -149,6 +237,20 @@ fun Shell(
         }
     }
 }
+
+/** "88 left on Personal", or an invitation to add a pack. */
+@Composable
+private fun minutesLeft(state: PhoneState): String {
+    val pack = state.kept.packs.firstOrNull() ?: return stringResource(R.string.settings_minutes_none)
+    val sim = state.sims.find { it.handle.id == pack.simId } ?: return stringResource(R.string.settings_minutes_none)
+    return stringResource(R.string.settings_minutes_left, packUse(pack, state.everyCall, state.now, state.zone).left, sim.label)
+}
+
+private fun ringtonePicker(current: String?): Intent =
+    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current?.toUri())
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { mutableStateListOf(*it.toTypedArray()) })
 

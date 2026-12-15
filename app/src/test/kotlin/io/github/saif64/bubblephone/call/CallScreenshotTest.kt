@@ -172,7 +172,7 @@ class CallScreenshotTest {
     @Test
     fun banner() =
         compose.snap {
-            CallBanner(call("Nusrat", CallPalette.Pink), {}, {}, {})
+            CallBanner(call("Nusrat", CallPalette.Pink), null, {}, {}, {})
         }
 
     @Test

@@ -7,6 +7,7 @@ import io.github.saif64.bubblephone.data.CallNote
 import io.github.saif64.bubblephone.data.Contact
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.data.NextTime
+import io.github.saif64.bubblephone.data.Pack
 import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.data.PhoneDao
 import io.github.saif64.bubblephone.data.Reminder
@@ -33,6 +34,7 @@ data class Kept(
     val nextTimes: List<NextTime> = emptyList(),
     val notes: List<CallNote> = emptyList(),
     val looks: List<Look> = emptyList(),
+    val packs: List<Pack> = emptyList(),
 )
 
 /** Everything the tabs show. */
@@ -46,6 +48,8 @@ data class PhoneState(
     val contacts: List<Contact> = emptyList(),
     val kept: Kept = Kept(),
     val loaded: Boolean = false,
+    /** On every SIM, for counting minutes. */
+    val everyCall: List<PastCall> = calls,
 ) {
     private val contactByKey: Map<String, Contact> =
         buildMap { for (contact in contacts) for (number in contact.numbers) putIfAbsent(numberKey(number), contact) }
@@ -104,7 +108,15 @@ class PhoneViewModel(
             .flowOn(Dispatchers.IO)
     private val kept =
         with(graph.store) {
-            combine(weekNumbers(System.currentTimeMillis()), reminders(), nextTimes(), notes(), looks(), ::Kept)
+            combine(
+                weekNumbers(System.currentTimeMillis()),
+                reminders(),
+                nextTimes(),
+                notes(),
+                looks(),
+            ) { weeks, reminders, nextTimes, notes, looks ->
+                Kept(weeks, reminders, nextTimes, notes, looks)
+            }.combine(packs()) { kept, packs -> kept.copy(packs = packs) }
         }
 
     val state: StateFlow<PhoneState> =
@@ -120,6 +132,7 @@ class PhoneViewModel(
                 contacts = people,
                 kept = kept,
                 loaded = true,
+                everyCall = calls,
             )
         }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhoneState(System.currentTimeMillis(), ZoneId.systemDefault()))
@@ -149,7 +162,11 @@ class PhoneViewModel(
 
     fun tick(item: NextTime) = act { deleteNextTime(item.id) }
 
-    fun forgetReminder(person: String) = act { deleteReminder(person) }
+    fun save(look: Look) = act { save(look) }
+
+    fun save(pack: Pack) = act { save(pack) }
+
+    fun delete(pack: Pack) = act { deletePack(pack.simId) }
 
     private fun act(change: suspend PhoneDao.() -> Unit) {
         viewModelScope.launch { graph.store.change() }

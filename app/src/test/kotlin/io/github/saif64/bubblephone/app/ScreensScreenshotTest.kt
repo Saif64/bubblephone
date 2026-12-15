@@ -12,12 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.calls.CallsScreen
+import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.home.HomeScreen
+import io.github.saif64.bubblephone.look.LookScreen
+import io.github.saif64.bubblephone.minutes.MinutesScreen
 import io.github.saif64.bubblephone.people.PeopleScreen
 import io.github.saif64.bubblephone.people.PersonScreen
+import io.github.saif64.bubblephone.ring.StrangerLog
 import io.github.saif64.bubblephone.search.search
+import io.github.saif64.bubblephone.settings.Settings
+import io.github.saif64.bubblephone.settings.SettingsScreen
+import io.github.saif64.bubblephone.settings.StrangersScreen
 import io.github.saif64.bubblephone.testing.MOCKUP
 import io.github.saif64.bubblephone.testing.PHONE_SMALL
 import io.github.saif64.bubblephone.testing.snap
@@ -66,7 +73,7 @@ class ScreensScreenshotTest {
     fun people_04() = tab(Tab.People) { PeopleScreen(Samples.people, padding, { Bar(Samples.people) }, {}, {}, {}, {}) }
 
     @Test
-    fun person_05() = compose.snap { PersonScreen(Samples.ammu, "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}) }
+    fun person_05() = compose.snap { PersonScreen(Samples.ammu, "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {}) }
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
@@ -75,6 +82,41 @@ class ScreensScreenshotTest {
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun calls_360x800_font130() = tab(Tab.Calls, fontScale = 1.3f) { CallsScreen(Samples.calls, padding, { Bar(Samples.calls) }, {}) }
+
+    @Test
+    fun look_14() = compose.snap { Looks() }
+
+    @Test
+    fun settings_15() = compose.snap { SettingsScreen(Settings(), "88 left on Personal", 44.dp, 34.dp, {}, {}, {}, {}, {}) }
+
+    @Test
+    fun settings_night() =
+        compose.snap(mode = ThemeMode.Night) { SettingsScreen(Settings(), "88 left on Personal", 44.dp, 34.dp, {}, {}, {}, {}, {}) }
+
+    @Test
+    fun strangers_16() = compose.snap { StrangersScreen(Settings(), StrangerLog.Week(2, 9), true, 44.dp, 34.dp, {}, {}) }
+
+    @Test
+    fun minutes_17() = compose.snap { MinutesScreen(Samples.minutes, 44.dp, 34.dp, {}, {}, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun minutes_360x800_font130() = compose.snap(1.3f) { MinutesScreen(Samples.minutes, 44.dp, 34.dp, {}, {}, {}) }
+
+    @Composable
+    private fun Looks() =
+        LookScreen(
+            name = "Ammu",
+            look = Look("1", buzz = "350,90,90,90,90,90,350", evenOnSilent = true, simId = "1", zone = "Asia/Dhaka"),
+            photo = null,
+            sims = Samples.minutes.sims,
+            top = 44.dp,
+            bottom = 34.dp,
+            onBack = {},
+            onChange = {},
+            onChangePhoto = {},
+            onPickRingtone = {},
+        )
 
     @Test
     fun `search finds people by name, number and note, and strangers by number`() {

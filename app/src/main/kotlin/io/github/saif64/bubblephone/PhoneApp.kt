@@ -13,6 +13,7 @@ import io.github.saif64.bubblephone.notify.Reminders
 import io.github.saif64.bubblephone.phone.Blocked
 import io.github.saif64.bubblephone.phone.Dialer
 import io.github.saif64.bubblephone.phone.Sims
+import io.github.saif64.bubblephone.ring.StrangerLog
 import io.github.saif64.bubblephone.settings.SettingsStore
 import io.github.saif64.bubblephone.text.TextClues
 import kotlinx.coroutines.MainScope
@@ -42,6 +43,7 @@ class AppGraph(
     val blocked = Blocked(app)
     val settings = SettingsStore(app.getSharedPreferences("settings", 0))
     val texts = TextClues(app)
+    val strangers = StrangerLog(app.getSharedPreferences("strangers", 0))
     val missed = MissedCalls(app, history, contacts)
     val reminders = Reminders(app, store, contacts)
     val notifier = CallNotifier(app)

@@ -44,6 +44,8 @@ import io.github.saif64.bubblephone.app.Phrases
 import io.github.saif64.bubblephone.data.numberKey
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
+import io.github.saif64.bubblephone.design.Group
+import io.github.saif64.bubblephone.design.OpenRow
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.people.PersonRow
 
@@ -99,6 +101,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onPerson: (String) -> Unit,
     onCall: (String) -> Unit,
+    onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -150,6 +153,11 @@ fun SearchScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     )
                 }
+            }
+        }
+        if (query.isBlank()) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Group { OpenRow(stringResource(R.string.settings), onSettings, icon = BubbleIcons.Settings) }
             }
         }
         if (query.isNotBlank() && found.isEmpty()) {

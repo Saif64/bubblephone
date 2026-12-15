@@ -106,7 +106,9 @@ class Phrases(
     ): String = context.getString(R.string.place_time, city, timeThere(there, now))
 
     /** 22 December. */
-    fun date(at: Long): String = DateTimeFormatter.ofPattern("d MMMM", locale).format(dateOf(at))
+    fun date(at: Long): String = dayAndMonth(dateOf(at))
+
+    fun dayAndMonth(date: LocalDate): String = DateTimeFormatter.ofPattern("d MMMM", locale).format(date)
 
     /** "You last talked yesterday, for 8 minutes." */
     fun lastTalk(

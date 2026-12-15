@@ -26,6 +26,7 @@ import io.github.saif64.bubblephone.ring.buzzPattern
 import io.github.saif64.bubblephone.ring.isExpected
 import io.github.saif64.bubblephone.ring.rangJustNow
 import io.github.saif64.bubblephone.ring.ringPlan
+import io.github.saif64.bubblephone.settings.StrangerMode
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,7 @@ class CallService :
     CallAudio {
     private val graph by lazy { (application as PhoneApp).graph }
     private val scope = MainScope()
-    private val overlay by lazy { CallOverlay(this, graph.calls) { startActivity(CallActivity.intent(this)) } }
+    private val overlay by lazy { CallOverlay(this, graph.calls, graph.side) { startActivity(CallActivity.intent(this)) } }
 
     /** On and unlocked: someone is using the phone, so a call must not take the whole screen. */
     private val inUse = MutableStateFlow(false)
@@ -151,6 +152,14 @@ class CallService :
                 val expected =
                     isExpected(info.past, numberKey(call.number.orEmpty()), now, info.clue != null, savedForWeek = false, settings)
                 val again = rangJustNow(info.past, numberKey(call.number.orEmpty()), now)
+                if (!known) {
+                    graph.strangers.add(
+                        now,
+                        rider = info.clue != null,
+                        rang =
+                            settings.strangers == StrangerMode.Ring || (settings.strangers == StrangerMode.Expected && expected),
+                    )
+                }
                 ringPlan(ringer.mode, call.quietByAndroid, known, expected, again, info.look, settings)
             }
         ringer.ring(
