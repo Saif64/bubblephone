@@ -16,8 +16,13 @@ fun ComposeContentTestRule.snap(
 ) {
     RuntimeEnvironment.setFontScale(fontScale)
     setContent { BubbleTheme(mode) { content() } }
+    // Past the entrances, so a picture shows the settled screen.
+    mainClock.advanceTimeBy(5_000)
     onRoot().captureRoboImage()
 }
 
 const val PHONE_SMALL = "w360dp-h800dp-xxhdpi"
 const val PHONE = "w412dp-h915dp-xxhdpi"
+
+/** The mockups' own size, so a golden lies exactly over its picture in `design/screens`. */
+const val MOCKUP = "w390dp-h844dp-xhdpi"

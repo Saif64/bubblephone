@@ -12,5 +12,11 @@ object BubbleIcons {
     val Hold = Lucide.drawable.lucide_ic_pause
     val AddPerson = Lucide.drawable.lucide_ic_user_plus
     val Text = Lucide.drawable.lucide_ic_message_circle
+    val Close = Lucide.drawable.lucide_ic_x
+    val Chevron = Lucide.drawable.lucide_ic_chevron_right
+    val Note = Lucide.drawable.lucide_ic_sticky_note
     val Erase = Lucide.drawable.lucide_ic_delete
+    val Lock = Lucide.drawable.lucide_ic_lock
+    val People = Lucide.drawable.lucide_ic_users
+    val Back = Lucide.drawable.lucide_ic_undo_2
 }

@@ -92,6 +92,8 @@ object BubbleType {
             fontSize = 35.sp,
             lineHeight = 1.05.em,
             letterSpacing = (-0.02).em,
+            // Tight: as close as the mockups set it, where Compose would pad the first and last line.
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None, LineHeightStyle.Mode.Tight),
         )
 }
 

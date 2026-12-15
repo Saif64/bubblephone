@@ -54,6 +54,25 @@ private object Photos : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     ) = value.width * value.height * 4
 }
 
+/** The picture at [uri], null until it is loaded or when there is none. */
+@Composable
+fun rememberPhoto(uri: String?): ImageBitmap? {
+    val context = LocalContext.current
+    // Keyed, so one person's photo never shows under another's name while the next one loads.
+    val photo by key(uri) {
+        produceState(uri?.let(Photos::get)) {
+            if (uri == null || value != null) return@produceState
+            value =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                    }.getOrNull()
+                }?.also { Photos.put(uri, it) }
+        }
+    }
+    return photo
+}
+
 /** Contact photo when there is one, otherwise a coloured circle with the first letter. */
 @Composable
 fun Avatar(
@@ -63,25 +82,11 @@ fun Avatar(
     modifier: Modifier = Modifier,
     initialSize: TextUnit = (size.value * 0.45f).sp,
 ) {
-    val context = LocalContext.current
-    // Keyed, so one person's photo never shows under another's name while the next one loads.
-    val photo by key(photoUri) {
-        produceState(photoUri?.let(Photos::get)) {
-            value =
-                photoUri?.let { uri ->
-                    Photos.get(uri) ?: withContext(Dispatchers.IO) {
-                        runCatching {
-                            context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-                        }.getOrNull()
-                    }?.also { Photos.put(uri, it) }
-                }
-        }
-    }
+    val photo = rememberPhoto(photoUri)
     val ground = avatarColor(title)
     Box(modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
-        val image = photo
-        if (image != null) {
-            Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+        if (photo != null) {
+            Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
             // The name is always written beside it, so TalkBack skips the letter.
             Text(
