@@ -1,6 +1,6 @@
 # ADR-004: bubblePhone has its own signing key, and Bubble trusts it by certificate
 
-**Status:** Accepted · **Date:** 2026-12-15 · **Feature:** bubblephone · **Author:** 10x-Team (DevOps + Security)
+**Status:** Accepted; the part about Bubble's provider is superseded by [ADR-005](005-read-texts-for-strangers.md) · **Date:** 2026-12-15 · **Feature:** bubblephone · **Author:** 10x-Team (DevOps + Security)
 
 Replaces the signing part of [ADR-003](003-clues-from-bubble.md). The rest of ADR-003 stands.
 

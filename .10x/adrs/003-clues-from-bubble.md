@@ -1,6 +1,6 @@
 # ADR-003: Bubble answers questions about texts; bubblePhone never reads them
 
-**Status:** Accepted, to be confirmed against Google Play's policy before slice 5 · **Date:** 2026-12-15 · **Feature:** bubblephone · **Author:** 10x-Team (Architect + Security)
+**Status:** Superseded by [ADR-005](005-read-texts-for-strangers.md) · **Date:** 2026-12-15 · **Feature:** bubblephone · **Author:** 10x-Team (Architect + Security)
 
 ## Context
 Two features need texts: naming a stranger from a delivery text, and warning when a code arrives during a stranger's call. Google Play lists no permission to read texts for a default phone app. It has an exception for caller ID and spam apps, but that needs a review and is described as temporary.

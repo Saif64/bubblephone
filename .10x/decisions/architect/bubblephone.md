@@ -1,6 +1,6 @@
 # Principal architect · bubblephone
 
-**ADRs:** 001, 002, 003.
+**ADRs:** 001, 002, 004, 005 (which replaces 003).
 
 **Slice 1:** `CallService` → `CallHub` → `CallActivity`, plus `Keypad`. No Room, call log or screening yet.
 
