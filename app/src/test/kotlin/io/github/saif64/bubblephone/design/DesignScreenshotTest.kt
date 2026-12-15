@@ -53,7 +53,7 @@ private fun Pieces() {
         Modifier.fillMaxSize().background(BubbleColors.Background).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Nobody is waiting on you.", style = BubbleType.Headline, color = BubbleColors.Headline)
+        Text("Nobody is waiting on you.", style = BubbleType.headline(35f), color = BubbleColors.Headline)
         Text("You talked for 59 minutes today, with four people.", color = BubbleColors.TextSecondary)
         for (name in listOf("Rafi Ahmed", "আম্মু", "01700 000000")) {
             val card = RoundedCornerShape(18.dp)

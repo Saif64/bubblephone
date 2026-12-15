@@ -5,11 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.saif64.bubblephone.design.BubbleType
@@ -38,7 +41,7 @@ fun rememberFitted(
     val density = LocalDensity.current
     return remember(text, width, max, density) {
         val probe = 100.dp
-        val style = heroStyle(1f).copy(fontSize = with(density) { probe.toSp() })
+        val style = HeroStyle.copy(fontSize = with(density) { probe.toSp() })
 
         fun fit(lines: List<String>): Dp {
             val widest = lines.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
@@ -66,15 +69,24 @@ fun HeroText(
     val size = with(LocalDensity.current) { fitted.size.toSp() }
     Text(
         text,
-        modifier,
+        modifier.lineBox(fitted.size * fitted.line),
         color = color,
-        style = heroStyle(fitted.line).copy(fontSize = size),
+        style = HeroStyle.copy(fontSize = size),
         softWrap = false,
         overflow = TextOverflow.Visible,
     )
 }
 
-private fun heroStyle(line: Float): TextStyle = BubbleType.Headline.copy(lineHeight = line.em, letterSpacing = 0.em)
+/** The largest cut, at whatever size it is drawn. */
+internal val HeroStyle: TextStyle = BubbleType.headline(96f).copy(lineHeight = TextUnit.Unspecified, letterSpacing = 0.em)
+
+/** One line of text in a box of exactly [height], as CSS sets it: Compose would pad it to the font's own height. */
+internal fun Modifier.lineBox(height: Dp): Modifier =
+    layout { measurable, constraints ->
+        val text = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val box = height.roundToPx()
+        layout(text.width, box) { text.place(0, (box - text.height) / 2) }
+    }
 
 /**
  * A number in up to three lines, as on the stranger's screen: 01000 / 482 / 019. A Bangladeshi number loses its

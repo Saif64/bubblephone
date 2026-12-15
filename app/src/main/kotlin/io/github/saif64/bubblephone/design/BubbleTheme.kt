@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
@@ -73,8 +74,18 @@ val Inter =
         Font(R.font.inter_extrabold, FontWeight.ExtraBold),
     )
 
-/** Bricolage Grotesque (OFL-1.1, `assets/licenses/LICENSE-bricolage.txt`): names, headlines and big numbers only. */
-val Display = FontFamily(Font(R.font.bricolage_extrabold, FontWeight.ExtraBold))
+/**
+ * Bricolage Grotesque ExtraBold (OFL-1.1, `assets/licenses/LICENSE-bricolage.txt`): names, headlines and big numbers
+ * only. Its shapes tighten as it grows, as in a browser, so each size asks for its own cut.
+ */
+private fun display(size: Float) =
+    FontFamily(
+        Font(
+            R.font.bricolage,
+            FontWeight.ExtraBold,
+            variationSettings = FontVariation.Settings(FontVariation.weight(800), FontVariation.Setting("opsz", size.coerceIn(12f, 96f))),
+        ),
+    )
 
 /** Type from the mockup CSS, 1px = 1sp. The line height spreads its extra space evenly above and below, as CSS does. */
 object BubbleType {
@@ -85,15 +96,18 @@ object BubbleType {
             lineHeight = 1.35.em,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         )
-    val Headline =
+
+    /** Bricolage at [size], which is in sp. */
+    fun headline(
+        size: Float,
+        line: Float = 1.05f,
+    ): TextStyle =
         Default.copy(
-            fontFamily = Display,
+            fontFamily = display(size),
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 35.sp,
-            lineHeight = 1.05.em,
+            fontSize = size.sp,
+            lineHeight = line.em,
             letterSpacing = (-0.02).em,
-            // Tight: as close as the mockups set it, where Compose would pad the first and last line.
-            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None, LineHeightStyle.Mode.Tight),
         )
 }
 

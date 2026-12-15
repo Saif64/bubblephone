@@ -109,7 +109,7 @@ fun RingingScreen(
                     it,
                     Modifier.padding(start = 2.dp, end = 2.dp, top = if (words.note != null) 18.dp else 0.dp),
                     color = colors.text,
-                    fontSize = 16.sp,
+                    fontSize = if (words.note != null) 15.sp else 16.sp,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 1.4.em,
                 )
@@ -308,7 +308,7 @@ internal fun NoteCard(
             text,
             Modifier.padding(top = 3.dp),
             color = PaperInk,
-            style = BubbleType.Headline.copy(fontSize = 21.sp, lineHeight = 1.25.em),
+            style = BubbleType.headline(21f, 1.25f),
         )
     }
 }
@@ -418,6 +418,6 @@ private const val NUMBER_LINE = 0.94f
 private val NUMBER_TOP = 28.dp
 private val PHOTO = 322.dp
 private val PHOTO_CENTRE = 190.dp
-private val PHOTO_NAME_TOP = 333.dp
+private val PHOTO_NAME_TOP = 332.dp
 private const val ECHO_DELAY_MS = 120L
 private const val FAR_ENOUGH = 0.6f

@@ -103,15 +103,9 @@ fun OnCallScreen(
             val size = with(LocalDensity.current) { fitted.size.toSp() }
             Text(
                 timer,
-                Modifier.semantics { heading() },
+                Modifier.semantics { heading() }.lineBox(fitted.size),
                 color = colors.text,
-                style =
-                    BubbleType.Headline.copy(
-                        fontSize = size,
-                        lineHeight = 1.em,
-                        letterSpacing = (-0.01).em,
-                        fontFeatureSettings = "tnum",
-                    ),
+                style = HeroStyle.copy(fontSize = size, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
                 softWrap = false,
                 overflow = TextOverflow.Visible,
             )
