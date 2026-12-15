@@ -16,6 +16,8 @@ data class Palette(
     val headline: Color,
     val accent: Color,
     val onAccent: Color,
+    /** Small call icons in lists. */
+    val link: Color,
     val light: Boolean,
 )
 
@@ -29,6 +31,7 @@ val DayPalette =
         headline = Color(0xFF111113),
         accent = Color(0xFF2D4BFF),
         onAccent = Color(0xFFFFFFFF),
+        link = Color(0xFF2D4BFF),
         light = true,
     )
 
@@ -43,6 +46,7 @@ val NightPalette =
         headline = Color(0xFFFFC2A8),
         accent = Color(0xFFFFC2A8),
         onAccent = Color(0xFF111113),
+        link = Color(0xFFFFC2A8),
         light = false,
     )
 

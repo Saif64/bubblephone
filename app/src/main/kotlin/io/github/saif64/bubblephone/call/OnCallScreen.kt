@@ -58,6 +58,7 @@ import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.squashClickable
+import io.github.saif64.bubblephone.keypad.Keys
 
 enum class CallControl(
     @param:DrawableRes val icon: Int,
@@ -85,6 +86,7 @@ fun OnCallScreen(
     onControl: (CallControl) -> Unit,
     onSwitch: () -> Unit,
     onEnd: () -> Unit,
+    onKey: ((Char) -> Unit)? = null,
     notes: (@Composable () -> Unit)? = null,
 ) {
     val colors = call.colors
@@ -138,7 +140,9 @@ fun OnCallScreen(
             }
         }
         Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) {
-            for (row in CallControl.entries.chunked(3)) {
+            if (onKey != null) Keys(colors.reply, Color.Transparent, colors.text, colors.text, onKey)
+            val shown = if (onKey != null) listOf(CallControl.Mute, CallControl.Speaker, CallControl.Keypad) else CallControl.entries
+            for (row in shown.chunked(3)) {
                 Row {
                     for (control in row) {
                         Control(control, colors, control in on, control !in off, Modifier.weight(1f)) { onControl(control) }

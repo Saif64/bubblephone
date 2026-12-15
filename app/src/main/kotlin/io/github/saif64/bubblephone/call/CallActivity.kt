@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.saif64.bubblephone.MainActivity
 import io.github.saif64.bubblephone.PhoneApp
 import io.github.saif64.bubblephone.design.BubbleTheme
 import io.github.saif64.bubblephone.design.ThemeMode
@@ -37,7 +38,7 @@ class CallActivity : ComponentActivity() {
                     enableEdgeToEdge(bars, bars)
                 }
                 // Call screens bring their own colours, the same by day and by night.
-                BubbleTheme(ThemeMode.Day) { CallScreen(state, calls, sims, onLeave = ::moveToBack) }
+                BubbleTheme(ThemeMode.Day) { CallScreen(state, calls, sims, onAdd = ::addSomeone) }
             }
         }
     }
@@ -57,10 +58,8 @@ class CallActivity : ComponentActivity() {
         answerFrom(intent)
     }
 
-    /** Home, with the call still running behind its notification. */
-    private fun moveToBack() {
-        moveTaskToBack(true)
-    }
+    /** The keypad, with this call still running behind its pill. */
+    private fun addSomeone() = startActivity(Intent(Intent.ACTION_DIAL).setClass(this, MainActivity::class.java))
 
     private fun answerFrom(intent: Intent) {
         if (intent.action == ACTION_ANSWER) calls.answer(intent.getIntExtra(CallNotifier.EXTRA_CALL, 0))

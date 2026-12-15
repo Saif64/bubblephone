@@ -1,0 +1,75 @@
+package io.github.saif64.bubblephone.keypad
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.provider.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.saif64.bubblephone.AppGraph
+import io.github.saif64.bubblephone.data.Contact
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** [dialed] is a number from another app's link. It is filled in, never called by itself. */
+@Composable
+fun KeypadRoute(
+    graph: AppGraph,
+    dialed: String?,
+    onDialedShown: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var typed by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(dialed) {
+        if (dialed != null) {
+            typed = dialed
+            onDialedShown()
+        }
+    }
+    val version by graph.contacts.version.collectAsStateWithLifecycle()
+    val contacts by produceState(emptyList<Contact>(), version) { value = withContext(Dispatchers.IO) { graph.people.all() } }
+    val rows = remember(typed, contacts) { matches(contacts, typed).map { KeypadRow(it, it.number) } }
+    val tones = rememberKeyTones()
+    KeypadScreen(
+        typed = typed,
+        rows = rows,
+        sims = remember { graph.sims.all() },
+        onKey = {
+            typed += it
+            tones(it)
+        },
+        onErase = { typed = typed.dropLast(1) },
+        onEraseAll = { typed = "" },
+        onCall = { number, sim -> if (graph.dialer.call(number, sim)) typed = "" },
+        onClose = onClose,
+    )
+}
+
+/** Plays a key's tone, if the phone's own "Dial pad tones" setting is on. */
+@Composable
+private fun rememberKeyTones(): (Char) -> Unit {
+    val context = LocalContext.current
+    val on = remember { Settings.System.getInt(context.contentResolver, Settings.System.DTMF_TONE_WHEN_DIALING, 1) == 1 }
+    val silent = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    // Android can run out of tone generators. Typing must still work.
+    val generator = remember { if (on) runCatching { ToneGenerator(AudioManager.STREAM_DTMF, TONE_VOLUME) }.getOrNull() else null }
+    DisposableEffect(Unit) { onDispose { generator?.release() } }
+    return { key ->
+        val tone = TONES.indexOf(key)
+        if (tone >= 0 && silent.ringerMode == AudioManager.RINGER_MODE_NORMAL) generator?.startTone(tone, TONE_MS)
+    }
+}
+
+/** In the order of `ToneGenerator.TONE_DTMF_0` and on. */
+private const val TONES = "0123456789*#"
+private const val TONE_VOLUME = 70
+private const val TONE_MS = 120

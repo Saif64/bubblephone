@@ -59,6 +59,10 @@ object BubbleColors {
     val OnAccent: Color
         @Composable @ReadOnlyComposable
         get() = LocalPalette.current.onAccent
+
+    val Link: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.link
 }
 
 /**

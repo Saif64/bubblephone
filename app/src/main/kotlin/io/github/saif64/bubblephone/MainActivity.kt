@@ -13,43 +13,50 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleTheme
-import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.keypad.KeypadRoute
 import io.github.saif64.bubblephone.phone.PhoneRole
 import io.github.saif64.bubblephone.welcome.FullScreenCallsScreen
 import io.github.saif64.bubblephone.welcome.OverlayScreen
 import io.github.saif64.bubblephone.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
+    /** A number another app asked to dial. */
+    private var dialed by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = (application as PhoneApp).graph
-        setContent { BubbleTheme { PhoneRoot(graph) } }
+        if (savedInstanceState == null) dialed = numberIn(intent)
+        setContent { BubbleTheme { PhoneRoot(graph, dialed, onDialedShown = { dialed = null }) } }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        dialed = numberIn(intent)
+    }
+
+    private fun numberIn(intent: Intent): String? =
+        intent.data
+            ?.takeIf {
+                intent.action == Intent.ACTION_DIAL && it.scheme == "tel"
+            }?.schemeSpecificPart
 }
 
 private val RuntimePermissions =
     arrayOf(
         Manifest.permission.READ_CONTACTS,
+        Manifest.permission.READ_CALL_LOG,
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.POST_NOTIFICATIONS,
@@ -57,7 +64,11 @@ private val RuntimePermissions =
 
 /** The welcome screen until bubblePhone holds the phone role, then the app. */
 @Composable
-private fun PhoneRoot(graph: AppGraph) {
+private fun PhoneRoot(
+    graph: AppGraph,
+    dialed: String?,
+    onDialedShown: () -> Unit,
+) {
     val context = LocalContext.current
     var isDefault by remember { mutableStateOf(PhoneRole.isHeld(context)) }
     var fullScreen by remember { mutableStateOf(canShowFullScreen(context)) }
@@ -102,10 +113,7 @@ private fun PhoneRoot(graph: AppGraph) {
         }
 
         else -> {
-            // Only the name until the keypad (slice 1, task 5).
-            Box(Modifier.fillMaxSize().background(BubbleColors.Background).safeDrawingPadding(), Alignment.Center) {
-                Text(stringResource(R.string.app_name), style = BubbleType.headline(35f), color = BubbleColors.Headline)
-            }
+            KeypadRoute(graph, dialed, onDialedShown, onClose = { (context as? ComponentActivity)?.moveTaskToBack(true) })
         }
     }
 }
