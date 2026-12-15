@@ -8,7 +8,7 @@ The worst failure is a call that doesn't ring or can't be answered. Android keep
 ## Decision
 - Hold `ROLE_DIALER` with an `InCallService`. `CallHub` is the only class that touches Telecom's `Call`.
 - Read and write the system call log, contacts and blocked numbers directly. Room holds only notes, next-time lists, reminders, week numbers, looks and packs.
-- Leave out `IN_CALL_SERVICE_RINGING` until slice 4, so Android plays the ringtone while the rest is proven. Slice 4 falls back to the system ringtone on any error.
+- Android rang while calls were being proven on an emulator. Since 2026-12-15 the app declares `IN_CALL_SERVICE_RINGING` and `Ringer` rings: the chosen ringtone, else the phone's own, else a plain tone. A caller who can't be looked up in time rings as usual. **This still has to be proven on the owner's phone.**
 
 ## Alternatives considered
 | Alternative | Pros | Cons | Why not |
@@ -19,5 +19,5 @@ The worst failure is a call that doesn't ring or can't be answered. Android keep
 
 ## Consequences
 - Positive: switching back to the built-in dialer at any time loses nothing.
-- Negative: per-person ringtones, buzz and soft start wait for slice 4.
+- Negative: a bug in `Ringer` can silence the phone. Removing one manifest entry hands ringing back to Android.
 - Risk: phone makers differ. Slice 1 ends with a checklist on the owner's phone.

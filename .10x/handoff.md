@@ -15,9 +15,8 @@ The owner chose on 2026-12-15 to do this on their personal PC. It doesn't block 
 
 ## Next
 
-**From:** slice 1, task 1 · **To:** the owner, this weekend.
+**From:** building · **To:** the owner.
 
-1. Read "What Android guarantees" and the lines marked **(my call)** in the [spec](specs/2026-12-15-bubblephone-design.md). Correct any of them.
-2. Build the [slice 1 plan](plans/2026-12-15-slice-1-first-call.md), in order. Task 1 is done except for opening the app on your phone; go on with task 2. Task 3 is the one that matters: the phone has to ring.
-
-The signing key is the owner's own task: see the top of this file.
+1. **Install the test APK and use it for calls**, with the checklist in [slice 1, task 6](plans/2026-12-15-slice-1-first-call.md). The one that matters: every call rings, locked and unlocked, on both SIMs. Nothing but an emulator has proven that yet.
+2. Make the signing key: see the top of this file.
+3. Release 1.0.0 with the steps in [RELEASING.md](../RELEASING.md). Uninstall the test app first: it is signed with another key.

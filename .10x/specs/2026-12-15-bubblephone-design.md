@@ -58,7 +58,7 @@ It sits beside [Bubble](https://github.com/Saif64/bubble) (texts are bubbles) an
 - **Someone you know rings in a new colour every time.** The colour is picked at random from the palettes below and is never the one used last. It stays for the whole call: ringing, talking and the notification.
 - **One colour that stays** can be chosen for a person instead of Shuffle.
 - **Three colours are never shuffled, because they mean something:** grey is a stranger, butter yellow is the code alert, lime is something found in your texts.
-- Lists always use the person's own colour, worked out from the name the same way as in Bubble, so a person matches in both apps.
+- Lists always use the person's own colour, worked out from the name. The set is the one in the pictures, so a person can have another colour in Bubble.
 
 | Palette | Ground | Echoes, far to near | Text | Bar | Knob | Reply buttons, white at |
 |---|---|---|---|---|---|---|
@@ -73,7 +73,8 @@ It sits beside [Bubble](https://github.com/Saif64/bubble) (texts are bubbles) an
 Text on the ground and on the reply buttons measures at least 4.5:1 in all seven. Sky is not drawn yet; its echoes are a starting point.
 
 ### Shape and motion
-- **With a photo:** it sits in a Material shape (cookie, clover or flower, picked with the colour) over two turned copies of the same shape.
+- **With a photo:** it sits in a cookie, clover or flower, picked at random for each call, over two turned copies of the same shape. This goes for coral too, where pictures 7 and 12 still show a pill.
+- **Over other apps**, if allowed: a banner in the caller's colour while the phone is in use, and a small pill with the name and time when you leave a call. Android's own banner shows otherwise.
 - **Without one:** the name is the picture. It is sized to fill the width and echoes three times as the phone rings. Bangla names get taller lines.
 - A control that is switched on changes shape as well as colour, so colour is never the only sign.
 - Springs come from `MotionScheme.expressive()`, as in Bubble. With "Remove animations" on, the echoes stand still.
@@ -131,7 +132,8 @@ Native Android, Kotlin and Compose, minimum Android 13, with Bubble's tools, ver
 
 ```
 Android Telecom ─ CallService (InCallService) ─ CallHub ─ CallActivity: ringing, talking
-                └ StrangerService (CallScreeningService)
+                │                              └ CallOverlay: banner, pill
+                └ Ringer: rings, or stays quiet for a stranger nobody expects
 CallLog, Contacts, blocked numbers ─ repositories ─ ViewModels ─ Home, Calls, People, Person, Keypad
 Room: notes, next-time lists, reminders, week numbers, looks, packs
 Android's message store ─ TextClues: only while a stranger rings or is on the line
