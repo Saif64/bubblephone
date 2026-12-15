@@ -49,6 +49,9 @@ class CallHub(
     private val live = MutableStateFlow(CallsState())
     val state: StateFlow<CallsState> = live
 
+    /** Whether the call screen is in front. */
+    val onScreen = MutableStateFlow(false)
+
     /** Set while Telecom is bound. */
     var audio: CallAudio? = null
 

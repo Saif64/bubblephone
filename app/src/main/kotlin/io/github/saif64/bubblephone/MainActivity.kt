@@ -28,12 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleTheme
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.phone.PhoneRole
 import io.github.saif64.bubblephone.welcome.FullScreenCallsScreen
+import io.github.saif64.bubblephone.welcome.OverlayScreen
 import io.github.saif64.bubblephone.welcome.WelcomeScreen
 
 class MainActivity : ComponentActivity() {
@@ -59,9 +61,12 @@ private fun PhoneRoot(graph: AppGraph) {
     val context = LocalContext.current
     var isDefault by remember { mutableStateOf(PhoneRole.isHeld(context)) }
     var fullScreen by remember { mutableStateOf(canShowFullScreen(context)) }
+    val prefs = remember { context.getSharedPreferences("app", 0) }
+    var overlaySettled by remember { mutableStateOf(Settings.canDrawOverlays(context) || prefs.getBoolean(KEY_OVERLAY_SKIPPED, false)) }
     LifecycleResumeEffect(Unit) {
         isDefault = PhoneRole.isHeld(context)
         fullScreen = canShowFullScreen(context)
+        overlaySettled = Settings.canDrawOverlays(context) || prefs.getBoolean(KEY_OVERLAY_SKIPPED, false)
         onPauseOrDispose { }
     }
     val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { graph.contacts.clear() }
@@ -86,14 +91,26 @@ private fun PhoneRoot(graph: AppGraph) {
             FullScreenCallsScreen(onOpenSetting = { context.open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT) })
         }
 
+        !overlaySettled -> {
+            OverlayScreen(
+                onOpenSetting = { context.open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) },
+                onSkip = {
+                    prefs.edit { putBoolean(KEY_OVERLAY_SKIPPED, true) }
+                    overlaySettled = true
+                },
+            )
+        }
+
         else -> {
             // Only the name until the keypad (slice 1, task 5).
             Box(Modifier.fillMaxSize().background(BubbleColors.Background).safeDrawingPadding(), Alignment.Center) {
-                Text(stringResource(R.string.app_name), style = BubbleType.Headline, color = BubbleColors.Headline)
+                Text(stringResource(R.string.app_name), style = BubbleType.headline(35f), color = BubbleColors.Headline)
             }
         }
     }
 }
+
+private const val KEY_OVERLAY_SKIPPED = "overlay_skipped"
 
 private fun canShowFullScreen(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||

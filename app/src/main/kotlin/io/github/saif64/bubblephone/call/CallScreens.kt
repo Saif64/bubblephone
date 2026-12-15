@@ -122,7 +122,7 @@ private fun ChooseSim(
         Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.call_choose_sim), color = colors.text)
-        Text(call.title(LocalContext.current), style = BubbleType.Headline, color = colors.text)
+        Text(call.title(LocalContext.current), style = BubbleType.headline(35f), color = colors.text)
         Spacer(Modifier.weight(1f))
         for (sim in sims) PrimaryButton(sim.label, { onChoose(sim) }, color = colors.bar, textColor = colors.knob)
     }
@@ -130,7 +130,7 @@ private fun ChooseSim(
 
 /** Milliseconds since [start] on our own clock, every second. */
 @Composable
-private fun elapsedSince(start: Long?) =
+internal fun elapsedSince(start: Long?) =
     produceState(0L, start) {
         while (start != null) {
             value = SystemClock.elapsedRealtime() - start

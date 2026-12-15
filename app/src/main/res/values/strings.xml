@@ -19,6 +19,10 @@
     <string name="full_screen_body">Android needs your OK before a call can fill the screen. Without it, calls only show as a notification.</string>
     <string name="full_screen_action">Open the setting</string>
 
+    <string name="overlay_title">Calls in colour, over other apps</string>
+    <string name="overlay_body">A banner in the caller\'s colour when the phone rings, and a small pill that takes you back to a call. Without this, Android shows its own plain ones.</string>
+    <string name="not_now">Not now</string>
+
     <string name="channel_incoming">Incoming calls</string>
     <string name="channel_ongoing">Calls in progress</string>
 
@@ -46,6 +50,7 @@
     <string name="call_keypad">Keypad</string>
     <string name="call_add">Add someone</string>
     <string name="call_text">Text</string>
+    <string name="call_back_to">Back to the call</string>
     <string name="call_switch">Switch to %s</string>
     <string name="call_notes">Notes, saved with this call</string>
     <plurals name="call_last_call">

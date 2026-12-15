@@ -42,6 +42,16 @@ class CallActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        calls.onScreen.value = true
+    }
+
+    override fun onStop() {
+        calls.onScreen.value = false
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         answerFrom(intent)

@@ -50,7 +50,7 @@ fun WelcomeScreen(
         Text(
             stringResource(R.string.app_name),
             Modifier.semantics { heading() },
-            style = BubbleType.Headline.copy(fontSize = 52.sp),
+            style = BubbleType.headline(52f),
             color = BubbleColors.Headline,
         )
         Text(stringResource(R.string.welcome_tagline), fontSize = 16.sp, color = BubbleColors.TextSecondary)
@@ -73,19 +73,38 @@ fun WelcomeScreen(
 
 /** Android 14 and up can keep calls off a locked screen. This asks for that setting. */
 @Composable
-fun FullScreenCallsScreen(onOpenSetting: () -> Unit) =
-    Page(
-        top = {
-            Text(
-                stringResource(R.string.full_screen_title),
-                Modifier.semantics { heading() },
-                style = BubbleType.Headline,
-                color = BubbleColors.Headline,
-            )
-            Text(stringResource(R.string.full_screen_body), color = BubbleColors.TextSecondary)
-        },
-        bottom = { PrimaryButton(stringResource(R.string.full_screen_action), onOpenSetting) },
-    )
+fun FullScreenCallsScreen(onOpenSetting: () -> Unit) = SettingScreen(R.string.full_screen_title, R.string.full_screen_body, onOpenSetting)
+
+/** The banner and the pill draw over other apps. Calls work without them. */
+@Composable
+fun OverlayScreen(
+    onOpenSetting: () -> Unit,
+    onSkip: () -> Unit,
+) = SettingScreen(R.string.overlay_title, R.string.overlay_body, onOpenSetting, onSkip)
+
+@Composable
+private fun SettingScreen(
+    @StringRes title: Int,
+    @StringRes body: Int,
+    onOpenSetting: () -> Unit,
+    onSkip: (() -> Unit)? = null,
+) = Page(
+    top = {
+        Text(
+            stringResource(title),
+            Modifier.semantics { heading() },
+            style = BubbleType.headline(35f),
+            color = BubbleColors.Headline,
+        )
+        Text(stringResource(body), color = BubbleColors.TextSecondary)
+    },
+    bottom = {
+        PrimaryButton(stringResource(R.string.full_screen_action), onOpenSetting)
+        onSkip?.let {
+            PrimaryButton(stringResource(R.string.not_now), it, color = BubbleColors.Surface, textColor = BubbleColors.TextPrimary)
+        }
+    },
+)
 
 /** Scrolls only when large text makes it taller than the screen, so the button is never clipped. */
 @Composable

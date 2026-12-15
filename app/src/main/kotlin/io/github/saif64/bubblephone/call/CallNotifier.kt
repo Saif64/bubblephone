@@ -36,7 +36,11 @@ class CallNotifier(
         manager.createNotificationChannels(listOf(incoming, ongoing))
     }
 
-    suspend fun build(call: LiveCall): Notification {
+    /** [quiet] when the call is already on screen, so Android's own banner stays away. */
+    suspend fun build(
+        call: LiveCall,
+        quiet: Boolean,
+    ): Notification {
         val title = call.title(context)
         val person =
             Person
@@ -49,7 +53,7 @@ class CallNotifier(
         val ringing = call.phase == Phase.Ringing
         val builder =
             Notification
-                .Builder(context, if (ringing) INCOMING else ONGOING)
+                .Builder(context, if (ringing && !quiet) INCOMING else ONGOING)
                 .setSmallIcon(BubbleIcons.Call)
                 .setContentIntent(open)
                 .setContentText(context.getString(call.phase.label))
@@ -59,8 +63,8 @@ class CallNotifier(
                 .setColor(call.colors.ground.toArgb())
                 .setColorized(true)
         if (ringing) {
+            if (!quiet) builder.setFullScreenIntent(open, true)
             builder
-                .setFullScreenIntent(open, true)
                 .setStyle(
                     Notification.CallStyle.forIncomingCall(
                         person,
