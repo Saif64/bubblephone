@@ -1,0 +1,258 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "dca81ac70c2faed7f433938e8d9fd137",
+    "entities": [
+      {
+        "tableName": "call_note",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`callAt` INTEGER NOT NULL, `person` TEXT NOT NULL, `text` TEXT NOT NULL, PRIMARY KEY(`callAt`))",
+        "fields": [
+          {
+            "fieldPath": "callAt",
+            "columnName": "callAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "person",
+            "columnName": "person",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "callAt"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_call_note_person",
+            "unique": false,
+            "columnNames": [
+              "person"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_call_note_person` ON `${TABLE_NAME}` (`person`)"
+          }
+        ]
+      },
+      {
+        "tableName": "next_time",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `person` TEXT NOT NULL, `text` TEXT NOT NULL, `done` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "person",
+            "columnName": "person",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "done",
+            "columnName": "done",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_next_time_person",
+            "unique": false,
+            "columnNames": [
+              "person"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_next_time_person` ON `${TABLE_NAME}` (`person`)"
+          }
+        ]
+      },
+      {
+        "tableName": "reminder",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`person` TEXT NOT NULL, `number` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`person`))",
+        "fields": [
+          {
+            "fieldPath": "person",
+            "columnName": "person",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "at",
+            "columnName": "at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "person"
+          ]
+        }
+      },
+      {
+        "tableName": "week_number",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`person` TEXT NOT NULL, `number` TEXT NOT NULL, `name` TEXT NOT NULL, `until` INTEGER NOT NULL, PRIMARY KEY(`person`))",
+        "fields": [
+          {
+            "fieldPath": "person",
+            "columnName": "person",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "until",
+            "columnName": "until",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "person"
+          ]
+        }
+      },
+      {
+        "tableName": "look",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`person` TEXT NOT NULL, `nameOnly` INTEGER NOT NULL, `palette` TEXT, `ringtone` TEXT, `buzz` TEXT, `evenOnSilent` INTEGER NOT NULL, `simId` TEXT, `zone` TEXT, PRIMARY KEY(`person`))",
+        "fields": [
+          {
+            "fieldPath": "person",
+            "columnName": "person",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nameOnly",
+            "columnName": "nameOnly",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "palette",
+            "columnName": "palette",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ringtone",
+            "columnName": "ringtone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "buzz",
+            "columnName": "buzz",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "evenOnSilent",
+            "columnName": "evenOnSilent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "simId",
+            "columnName": "simId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "zone",
+            "columnName": "zone",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "person"
+          ]
+        }
+      },
+      {
+        "tableName": "pack",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`simId` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `startsAt` INTEGER NOT NULL, `endsOn` INTEGER NOT NULL, PRIMARY KEY(`simId`))",
+        "fields": [
+          {
+            "fieldPath": "simId",
+            "columnName": "simId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minutes",
+            "columnName": "minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsAt",
+            "columnName": "startsAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsOn",
+            "columnName": "endsOn",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "simId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dca81ac70c2faed7f433938e8d9fd137')"
+    ]
+  }
+}
