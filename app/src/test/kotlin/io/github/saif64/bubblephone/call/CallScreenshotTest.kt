@@ -3,14 +3,18 @@ package io.github.saif64.bubblephone.call
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.telecom.PhoneAccountHandle
-import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.saif64.bubblephone.data.ContactInfo
+import io.github.saif64.bubblephone.data.NextTime
+import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.testing.MOCKUP
 import io.github.saif64.bubblephone.testing.PHONE_SMALL
 import io.github.saif64.bubblephone.testing.snap
+import io.github.saif64.bubblephone.text.ArrivedCode
+import io.github.saif64.bubblephone.text.Clue
+import io.github.saif64.bubblephone.text.Sms
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,9 +110,64 @@ class CallScreenshotTest {
                 onControl = {},
                 onSwitch = {},
                 onEnd = {},
-                notes = { Text("") },
+                notes = { NotesCard(emptyList(), "Dinner on Friday, 8 pm. Bring dessert", {}, {}) },
             )
         }
+
+    @Test
+    fun onCall_08() =
+        compose.snap {
+            OnCallScreen(
+                title = "Ammu",
+                call = call("Ammu", CallPalette.Coral).copy(phase = Phase.Active),
+                timer = "04:12",
+                minutes = 4.2f,
+                lastCallMinutes = 24,
+                on = emptySet(),
+                off = emptySet(),
+                other = null,
+                onControl = {},
+                onSwitch = {},
+                onEnd = {},
+                notes = {
+                    NotesCard(listOf(NextTime(1, "a", "Ask about Thursday's check-up", true)), "Third floor. Bring the old reports", {}, {})
+                },
+            )
+        }
+
+    @Test
+    fun stranger_09() = ringing(null, CallPalette.Sky, clued)
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun stranger_360x800_font130() = ringing(null, CallPalette.Sky, clued, fontScale = 1.3f)
+
+    private val clued =
+        RingingWords(
+            "First time calling",
+            replies = listOf("Leave it with the guard", "Who is this?"),
+            clue =
+                Clue(
+                    Sms("City Courier", "Your parcel is out for delivery. Rider Karim, 01000 482 019, will call you.", 0),
+                    "Karim",
+                ),
+            clueTime = "10:12",
+        )
+
+    @Test
+    fun codeAlert_10() = compose.snap { CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), false, {}, {}, {}, {}) }
+
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun codeAlert_360x800_font130() =
+        compose.snap(1.3f) { CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), true, {}, {}, {}, {}) }
+
+    @Test
+    fun afterCall_11() = compose.snap { AfterCallScreen("01000 482 019", "2 min", "22 December", "Karim", {}, {}, {}, {}, {}, {}) }
+
+    @Test
+    fun afterCall_night() =
+        compose.snap(mode = ThemeMode.Night) { AfterCallScreen("01000 482 019", "2 min", "22 December", null, {}, {}, {}, {}, {}, {}) }
 
     @Test
     fun banner() =

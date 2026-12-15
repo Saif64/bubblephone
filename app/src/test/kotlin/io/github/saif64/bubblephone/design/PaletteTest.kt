@@ -30,7 +30,7 @@ class PaletteTest {
 
     @Test
     fun `avatar letters are readable on every colour`() {
-        for (ground in AvatarColors + avatarColor("#")) {
+        for (ground in AvatarColors + avatarColor("01711")) {
             assertTrue("letter on $ground", contrast(readableOn(ground), ground) >= 4.5f)
         }
     }

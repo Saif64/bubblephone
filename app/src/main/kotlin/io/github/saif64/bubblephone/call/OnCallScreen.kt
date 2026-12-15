@@ -57,6 +57,7 @@ import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.design.dashedPill
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.keypad.Keys
 
@@ -107,7 +108,7 @@ fun OnCallScreen(
                 timer,
                 Modifier.semantics { heading() }.lineBox(fitted.size),
                 color = colors.text,
-                style = HeroStyle.copy(fontSize = size, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
+                style = heroStyle(fitted.size).copy(fontSize = size, letterSpacing = (-0.01).em, fontFeatureSettings = "tnum"),
                 softWrap = false,
                 overflow = TextOverflow.Visible,
             )
@@ -166,18 +167,7 @@ private fun GrowingPill(
     val colors = call.colors
     BoxWithConstraints(modifier.fillMaxWidth().height(60.dp)) {
         if (lastCallMinutes != null) {
-            Box(
-                Modifier.width(pillWidth(lastCallMinutes.toFloat()).coerceAtMost(maxWidth)).height(60.dp).drawBehind {
-                    val line = 2.dp.toPx()
-                    drawRoundRect(
-                        colors.bar,
-                        Offset(line / 2, line / 2),
-                        Size(size.width - line, size.height - line),
-                        CornerRadius(size.height / 2),
-                        Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(line * 3, line * 1.5f))),
-                    )
-                },
-            )
+            Box(Modifier.width(pillWidth(lastCallMinutes.toFloat()).coerceAtMost(maxWidth)).height(60.dp).dashedPill(colors.bar))
         }
         Row(
             Modifier

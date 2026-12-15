@@ -56,7 +56,7 @@ fun WelcomeScreen(
         Text(stringResource(R.string.welcome_tagline), fontSize = 16.sp, color = BubbleColors.TextSecondary)
         Promise(BubbleIcons.Lock, R.string.welcome_promise_offline)
         Promise(BubbleIcons.People, R.string.welcome_promise_contacts)
-        Promise(BubbleIcons.Back, R.string.welcome_promise_back)
+        Promise(BubbleIcons.Undo, R.string.welcome_promise_back)
     },
     bottom = {
         if (blocked) BlockedHelp(onOpenAppInfo)

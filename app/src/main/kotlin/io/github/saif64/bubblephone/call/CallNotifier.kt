@@ -26,7 +26,7 @@ class CallNotifier(
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     fun createChannels() {
-        // Silent: Android itself rings and vibrates (ADR-002).
+        // Silent: Ringer makes the sound.
         val incoming =
             NotificationChannel(INCOMING, context.getString(R.string.channel_incoming), NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null)
@@ -40,15 +40,19 @@ class CallNotifier(
     suspend fun build(
         call: LiveCall,
         quiet: Boolean,
+        hidden: Boolean,
     ): Notification {
-        val title = call.title(context)
+        val title = if (hidden) context.getString(call.hiddenTitle) else call.title(context)
         val person =
             Person
                 .Builder()
                 .setName(title)
                 .setImportant(true)
-                .setIcon(call.contact.thumbnailUri?.let { photo(it) })
-                .build()
+                .setIcon(
+                    call.contact.thumbnailUri
+                        ?.takeIf { !hidden }
+                        ?.let { photo(it) },
+                ).build()
         val open = activity(call.id, CallActivity.intent(context))
         val ringing = call.phase == Phase.Ringing
         val builder =
@@ -108,6 +112,7 @@ class CallNotifier(
     companion object {
         const val ACTION_DECLINE = "decline"
         const val ACTION_END = "end"
+        const val ACTION_CALL = "call"
         const val EXTRA_CALL = "call"
         private const val INCOMING = "incoming"
         private const val ONGOING = "ongoing"
@@ -115,17 +120,19 @@ class CallNotifier(
     }
 }
 
-/** Decline and Hang up on the notification. */
+/** Decline and Hang up on the call's notification, and Call on a missed call or a reminder. */
 class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
     ) {
-        val calls = (context.applicationContext as PhoneApp).graph.calls
+        val graph = (context.applicationContext as PhoneApp).graph
+        val calls = graph.calls
         val id = intent.getIntExtra(CallNotifier.EXTRA_CALL, 0)
         when (intent.action) {
             CallNotifier.ACTION_DECLINE -> calls.decline(id)
             CallNotifier.ACTION_END -> calls.end(id)
+            CallNotifier.ACTION_CALL -> intent.data?.schemeSpecificPart?.let { graph.dialer.call(it) }
         }
     }
 }
@@ -136,6 +143,9 @@ fun LiveCall.title(context: Context): String =
         conference -> context.getString(R.string.call_conference)
         else -> contact.name ?: number ?: context.getString(R.string.call_private_number)
     }
+
+/** For a locked screen that must not say who it is. */
+val LiveCall.hiddenTitle: Int get() = if (contact.name != null) R.string.call_someone_known else R.string.call_not_in_contacts
 
 val Phase.label: Int
     get() =

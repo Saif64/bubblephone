@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.OutcomeReceiver
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -16,14 +17,27 @@ import android.telecom.CallEndpoint
 import android.telecom.CallEndpointException
 import android.telecom.InCallService
 import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 import io.github.saif64.bubblephone.PhoneApp
+import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.data.numberKey
+import io.github.saif64.bubblephone.ring.Ringer
+import io.github.saif64.bubblephone.ring.buzzPattern
+import io.github.saif64.bubblephone.ring.isExpected
+import io.github.saif64.bubblephone.ring.rangJustNow
+import io.github.saif64.bubblephone.ring.ringPlan
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Telecom binds this while there is a call. It hands the calls to [CallHub] and keeps the call notification up. */
 class CallService :
@@ -43,6 +57,7 @@ class CallService :
             ) = checkInUse()
         }
     private var endpoints = emptyList<CallEndpoint>()
+    private val ringer by lazy { Ringer(this, scope) }
     private val ear by lazy {
         val power = getSystemService(PowerManager::class.java)
         if (power.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
@@ -62,6 +77,18 @@ class CallService :
         registerReceiver(screen, changes, RECEIVER_NOT_EXPORTED)
         scope.launch { graph.calls.state.collect(::screenAtEar) }
         scope.launch {
+            graph.calls.state
+                .map { it.ringing?.id }
+                .distinctUntilChanged()
+                .collectLatest(::ring)
+        }
+        scope.launch {
+            graph.calls.state
+                .map { state -> state.current?.takeIf { it.resolved && it.phase != Phase.Ended } }
+                .distinctUntilChangedBy { it?.id }
+                .collectLatest(::lookAfter)
+        }
+        scope.launch {
             combine(graph.calls.state, graph.calls.onScreen, inUse, ::show).distinctUntilChanged().collectLatest { show ->
                 overlay.show(show.overlay)
                 showNotification(show)
@@ -70,6 +97,7 @@ class CallService :
     }
 
     override fun onDestroy() {
+        ringer.stop()
         scope.cancel()
         unregisterReceiver(screen)
         overlay.show(null)
@@ -83,13 +111,74 @@ class CallService :
         if (graph.calls.added(call) != Phase.Ringing) startActivity(CallActivity.intent(this))
     }
 
-    override fun onCallRemoved(call: Call) = graph.calls.removed(call)
+    override fun onCallRemoved(call: Call) {
+        val last = graph.calls.removed(call) ?: return
+        val info = graph.side.info.value[last.id]
+        val since = last.activeSince
+        if (since != null && last.number != null && last.contact.name == null && !last.conference) {
+            graph.calls.ended.value = EndedCall(last, (SystemClock.elapsedRealtime() - since) / 1000, info?.clue?.name)
+        }
+        // Outlives this service, which Telecom lets go of at once.
+        graph.scope.launch { graph.side.ended(last, talked = since != null) }
+    }
+
+    /** A volume key was pressed. */
+    override fun onSilenceRinger() = ringer.hush()
+
+    /** Rings for [id] until it is answered, declined or gone. Anything that takes too long rings as usual. */
+    private suspend fun ring(id: Int?) {
+        ringer.stop()
+        if (id == null) return
+        if (graph.calls.state.value.current != null) {
+            ringer.waiting()
+            return
+        }
+        val settings = graph.settings.settings.value
+        val call =
+            withTimeoutOrNull(NAME_WITHIN_MS) {
+                graph.calls.state
+                    .mapNotNull { state -> state.ringing?.takeIf { it.id == id && it.resolved } }
+                    .first()
+            }
+        val info = call?.let { withTimeoutOrNull(CLUE_WITHIN_MS) { graph.side.load(it) } }
+        val now = System.currentTimeMillis()
+        val plan =
+            if (call == null || info == null) {
+                val quiet = call?.quietByAndroid ?: false
+                ringPlan(ringer.mode, quiet, known = true, expected = true, again = false, look = null, settings)
+            } else {
+                val known = call.contact.name != null
+                val expected =
+                    isExpected(info.past, numberKey(call.number.orEmpty()), now, info.clue != null, savedForWeek = false, settings)
+                val again = rangJustNow(info.past, numberKey(call.number.orEmpty()), now)
+                ringPlan(ringer.mode, call.quietByAndroid, known, expected, again, info.look, settings)
+            }
+        ringer.ring(
+            plan,
+            (info?.look?.ringtone ?: call?.contact?.ringtone)?.toUri(),
+            buzzPattern(info?.look?.buzz),
+            settings.flipToHush,
+            call
+                ?.contact
+                ?.name
+                ?.takeIf { settings.sayName }
+                ?.let { getString(R.string.ring_say, it) },
+        )
+    }
+
+    /** Calls going out have things to show too, and a stranger on the line is watched for codes. */
+    private suspend fun lookAfter(call: LiveCall?) {
+        if (call == null) return
+        if (call.id !in graph.side.info.value) graph.side.load(call)
+        if (call.contact.name == null && !call.conference) graph.side.watchCodes(call)
+    }
 
     /** What to show for a call, beside the call screen itself. */
     private data class Show(
         val call: LiveCall?,
         val overlay: OverlayKind?,
         val quiet: Boolean,
+        val inUse: Boolean,
     )
 
     private fun show(
@@ -105,7 +194,7 @@ class CallService :
                 call?.phase == Phase.Dialing || call?.phase == Phase.Active || call?.phase == Phase.Held -> OverlayKind.Pill
                 else -> null
             }
-        return Show(call, overlay, quiet = onScreen || overlay == OverlayKind.Banner)
+        return Show(call, overlay, quiet = onScreen || overlay == OverlayKind.Banner, inUse)
     }
 
     private fun checkInUse() {
@@ -120,7 +209,11 @@ class CallService :
             return
         }
         val id = if (call.phase == Phase.Ringing) INCOMING_ID else ONGOING_ID
-        startForeground(id, graph.notifier.build(call, show.quiet), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
+        startForeground(
+            id,
+            graph.notifier.build(call, show.quiet, hidden = !show.inUse && graph.settings.settings.value.hideNames),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL,
+        )
     }
 
     /** The screen goes off at the ear only while talking through the earpiece. */
@@ -205,6 +298,8 @@ class CallService :
     private companion object {
         const val INCOMING_ID = 1
         const val ONGOING_ID = 2
+        const val NAME_WITHIN_MS = 1_500L
+        const val CLUE_WITHIN_MS = 2_000L
         const val LONGEST_CALL_MS = 12 * 60 * 60 * 1000L
     }
 }

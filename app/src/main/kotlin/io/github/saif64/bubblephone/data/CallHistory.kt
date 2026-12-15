@@ -43,7 +43,7 @@ data class PastCall(
 
 /** The newest calls in the phone's call log. Reads again whenever it changes. */
 class CallHistory(
-    private val context: Context,
+    internal val context: Context,
     scope: CoroutineScope,
 ) {
     val calls: StateFlow<List<PastCall>> =

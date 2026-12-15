@@ -22,8 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.saif64.bubblephone.app.Shell
 import io.github.saif64.bubblephone.design.BubbleTheme
-import io.github.saif64.bubblephone.keypad.KeypadRoute
 import io.github.saif64.bubblephone.phone.PhoneRole
 import io.github.saif64.bubblephone.welcome.FullScreenCallsScreen
 import io.github.saif64.bubblephone.welcome.OverlayScreen
@@ -38,7 +39,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as PhoneApp).graph
         if (savedInstanceState == null) dialed = numberIn(intent)
-        setContent { BubbleTheme { PhoneRoot(graph, dialed, onDialedShown = { dialed = null }) } }
+        setContent {
+            val settings by graph.settings.settings.collectAsStateWithLifecycle()
+            BubbleTheme(settings.theme) { PhoneRoot(graph, dialed, onDialedShown = { dialed = null }) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -57,6 +61,8 @@ private val RuntimePermissions =
     arrayOf(
         Manifest.permission.READ_CONTACTS,
         Manifest.permission.READ_CALL_LOG,
+        Manifest.permission.WRITE_CALL_LOG,
+        Manifest.permission.READ_SMS,
         Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.POST_NOTIFICATIONS,
@@ -113,7 +119,7 @@ private fun PhoneRoot(
         }
 
         else -> {
-            KeypadRoute(graph, dialed, onDialedShown, onClose = { (context as? ComponentActivity)?.moveTaskToBack(true) })
+            Shell(graph, dialed, onDialedShown)
         }
     }
 }

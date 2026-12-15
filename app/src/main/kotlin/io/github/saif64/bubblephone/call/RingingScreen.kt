@@ -7,11 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.phone.Sim
+import io.github.saif64.bubblephone.text.Clue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -77,6 +79,9 @@ data class RingingWords(
     /** "You wanted to say", on its own card. */
     val note: String? = null,
     val replies: List<String> = emptyList(),
+    /** What a delivery text says about a stranger, and when it came. */
+    val clue: Clue? = null,
+    val clueTime: String = "",
 )
 
 /** Screens 7, 9, 12, 18, 19 and 21 to 23: the name is the picture, or the photo sits in a turned shape. */
@@ -104,6 +109,16 @@ fun RingingScreen(
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
             words.note?.let { NoteCard(stringResource(R.string.call_wanted_to_say), it) }
+            words.clue?.let {
+                ClueCard(it, words.clueTime)
+                Text(
+                    stringResource(R.string.clue_warning, it.text.sender),
+                    Modifier.padding(start = 2.dp, end = 2.dp, top = 16.dp),
+                    color = Color(0xFF44444B),
+                    fontSize = 14.sp,
+                    lineHeight = 1.45.em,
+                )
+            }
             words.line?.let {
                 Text(
                     it,
@@ -114,10 +129,9 @@ fun RingingScreen(
                     lineHeight = 1.4.em,
                 )
             }
-            FlowRow(
-                Modifier.padding(top = 20.dp, bottom = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                Modifier.padding(top = 20.dp, bottom = 14.dp).horizontalScroll(rememberScrollState()),
+                Arrangement.spacedBy(8.dp),
             ) {
                 for (reply in words.replies) ReplyButton(reply, colors) { onReply(reply) }
             }

@@ -35,7 +35,7 @@ class Contacts(
                 Phone.STARRED,
             )
         val people = LinkedHashMap<Long, Contact>()
-        context.contentResolver.query(Phone.CONTENT_URI, projection, null, null, Phone.SORT_KEY_PRIMARY)?.use { c ->
+        context.contentResolver.query(Phone.CONTENT_URI, projection, null, null, "${Phone.SORT_KEY_PRIMARY}, ${Phone._ID}")?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val number = c.getString(3) ?: continue

@@ -1,8 +1,6 @@
 package io.github.saif64.bubblephone.call
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,48 +13,60 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.app.Phrases
+import io.github.saif64.bubblephone.app.cityOf
+import io.github.saif64.bubblephone.app.newContact
+import io.github.saif64.bubblephone.app.openIfAny
+import io.github.saif64.bubblephone.data.CallNote
+import io.github.saif64.bubblephone.data.Reminder
+import io.github.saif64.bubblephone.data.WeekNumber
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.PrimaryButton
 import io.github.saif64.bubblephone.design.rememberPhoto
+import io.github.saif64.bubblephone.notify.textIntent
 import io.github.saif64.bubblephone.phone.Sim
+import io.github.saif64.bubblephone.settings.Settings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
-/** The screen for what is happening now: ringing first, then the call on the line. */
+/** The screen for what is happening now: ringing first, then the call on the line, then "Who was that?". */
 @Composable
 fun CallScreen(
+    graph: AppGraph,
     state: CallsState,
-    calls: CallHub,
-    sims: List<Sim>,
+    locked: Boolean,
+    onUnlock: (then: () -> Unit) -> Unit,
     onAdd: () -> Unit,
 ) {
     val context = LocalContext.current
+    val calls = graph.calls
+    val side by graph.side.info.collectAsStateWithLifecycle()
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+    val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
     val ringing = state.ringing
     val current = state.current
     when {
         ringing != null -> {
-            val known = ringing.contact.name != null
+            val hidden = locked && settings.hideNames
             RingingScreen(
-                title = ringing.title(context),
-                call = ringing,
-                photo = rememberPhoto(ringing.contact.photoUri),
-                words =
-                    RingingWords(
-                        header = stringResource(if (known) R.string.call_incoming else R.string.call_not_in_contacts),
-                        line = current?.let { stringResource(R.string.call_goes_on_hold, it.title(context)) },
-                        replies =
-                            when {
-                                !ringing.canReply -> emptyList()
-                                known -> listOf(stringResource(R.string.call_reply_meeting), stringResource(R.string.call_reply_six))
-                                else -> listOf(stringResource(R.string.call_reply_guard), stringResource(R.string.call_reply_who))
-                            },
-                    ),
+                title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
+                call = if (hidden) ringing.copy(number = null) else ringing,
+                photo = rememberPhoto(ringing.contact.photoUri.takeIf { !hidden }),
+                words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
                 onAnswer = { calls.answer(ringing.id) },
                 onDecline = { calls.decline(ringing.id) },
                 onReply = { calls.decline(ringing.id, it) },
@@ -66,51 +76,254 @@ fun CallScreen(
         current == null -> {}
 
         current.phase == Phase.ChooseSim -> {
-            ChooseSim(current, sims) { calls.chooseSim(current.id, it) }
+            ChooseSim(current, remember { graph.sims.all() }) { calls.chooseSim(current.id, it) }
         }
 
         else -> {
-            val elapsed by elapsedSince(current.activeSince)
-            var keypad by rememberSaveable(current.id) { mutableStateOf(false) }
-            val other = state.calls.find { it.id != current.id && it.phase == Phase.Held }
-            OnCallScreen(
-                title = current.title(context),
-                call = current,
-                timer = if (current.activeSince == null) stringResource(current.phase.label) else clock(elapsed / 1000),
-                minutes = elapsed / 60_000f,
-                lastCallMinutes = null,
-                on =
-                    setOfNotNull(
-                        CallControl.Mute.takeIf { state.muted },
-                        CallControl.Speaker.takeIf { state.route == AudioRoute.Speaker },
-                        CallControl.Hold.takeIf { current.phase == Phase.Held },
-                        CallControl.Keypad.takeIf { keypad },
-                    ),
-                off =
-                    setOfNotNull(
-                        CallControl.Hold.takeIf { !current.canHold || current.activeSince == null },
-                        CallControl.Keypad.takeIf { current.activeSince == null },
-                        CallControl.Add.takeIf { other != null || current.activeSince == null },
-                        CallControl.Text.takeIf { current.number == null },
-                    ),
-                other = other?.title(context),
-                onControl = { control ->
-                    when (control) {
-                        CallControl.Mute -> calls.mute(!state.muted)
-                        CallControl.Speaker -> calls.speaker(state.route != AudioRoute.Speaker)
-                        CallControl.Hold -> calls.hold(current.id, current.phase != Phase.Held)
-                        CallControl.Text -> current.number?.let { context.text(it) }
-                        CallControl.Keypad -> keypad = !keypad
-                        CallControl.Add -> onAdd()
-                    }
-                },
-                onSwitch = { other?.let { calls.hold(it.id, false) } },
-                onEnd = { calls.end(current.id) },
-                onKey = if (keypad) ({ calls.tone(current.id, it) }) else null,
-            )
+            OnTheLine(graph, state, current, side[current.id] ?: SideInfo(), locked, onUnlock, onAdd)
         }
     }
 }
+
+/** The header, the note, the one line and the replies around a ringing name. */
+@Composable
+private fun wordsFor(
+    call: LiveCall,
+    info: SideInfo,
+    current: LiveCall?,
+    settings: Settings,
+    locked: Boolean,
+    hidden: Boolean,
+    phrases: Phrases,
+): RingingWords {
+    val context = LocalContext.current
+    val known = call.contact.name != null
+    val now = System.currentTimeMillis()
+    val note =
+        when {
+            info.nextTimes.isEmpty() || hidden -> null
+            locked -> stringResource(R.string.call_note_locked)
+            else -> info.nextTimes.first().text
+        }
+    val zone = info.look?.zone
+    val lastTalk = info.lastTalk
+    val line =
+        when {
+            current != null -> {
+                stringResource(R.string.call_goes_on_hold, current.title(context))
+            }
+
+            !known || hidden -> {
+                null
+            }
+
+            note != null && call.contact.photoUri != null -> {
+                null
+            }
+
+            note == null && info.reminder != null -> {
+                stringResource(R.string.call_owed, phrases.spoken(info.reminder.at))
+            }
+
+            note == null && zone != null -> {
+                stringResource(R.string.its_time_in, phrases.timeThere(ZoneId.of(zone), now), cityOf(zone)) +
+                    "."
+            }
+
+            lastTalk != null -> {
+                phrases.lastTalk(lastTalk, now)
+            }
+
+            else -> {
+                null
+            }
+        }
+    val own = settings.replies ?: stringArrayResource(R.array.replies).toList()
+    return RingingWords(
+        header =
+            stringResource(
+                when {
+                    known -> R.string.call_incoming
+                    call.number != null && info.past.isEmpty() -> R.string.call_first_time
+                    else -> R.string.call_not_in_contacts
+                },
+            ),
+        line = line,
+        note = note,
+        replies =
+            when {
+                !call.canReply -> emptyList()
+                known -> own
+                else -> stringArrayResource(R.array.stranger_replies).toList()
+            },
+        clue = info.clue.takeIf { !locked && !hidden },
+        clueTime =
+            info.clue
+                ?.text
+                ?.at
+                ?.let(phrases::time)
+                .orEmpty(),
+    )
+}
+
+@Composable
+private fun OnTheLine(
+    graph: AppGraph,
+    state: CallsState,
+    call: LiveCall,
+    info: SideInfo,
+    locked: Boolean,
+    onUnlock: (then: () -> Unit) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = graph.scope
+    val calls = graph.calls
+    val elapsed by elapsedSince(call.activeSince)
+    var keypad by rememberSaveable(call.id) { mutableStateOf(false) }
+    val code = info.code
+    if (code != null) {
+        // Covered again whenever the screen is left, because it is never saved.
+        var shown by remember(code) { mutableStateOf(false) }
+        CodeAlertScreen(
+            number = call.title(context),
+            timer = clock(elapsed / 1000).removePrefix("0"),
+            code = code,
+            shown = shown,
+            onShow = { if (locked) onUnlock { shown = true } else shown = true },
+            onEnd = { calls.end(call.id) },
+            onEndAndBlock = {
+                call.number?.let { number -> scope.launch(Dispatchers.IO) { graph.blocked.add(number) } }
+                calls.end(call.id)
+            },
+            onKnown = { graph.side.dismissCode(call.id) },
+        )
+        return
+    }
+    val other = state.calls.find { it.id != call.id && it.phase == Phase.Held }
+    OnCallScreen(
+        title = call.title(context),
+        call = call,
+        timer = if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
+        minutes = elapsed / 60_000f,
+        lastCallMinutes = info.lastTalk?.minutes,
+        on =
+            setOfNotNull(
+                CallControl.Mute.takeIf { state.muted },
+                CallControl.Speaker.takeIf { state.route == AudioRoute.Speaker },
+                CallControl.Hold.takeIf { call.phase == Phase.Held },
+                CallControl.Keypad.takeIf { keypad },
+            ),
+        off =
+            setOfNotNull(
+                CallControl.Hold.takeIf { !call.canHold || call.activeSince == null },
+                CallControl.Keypad.takeIf { call.activeSince == null },
+                CallControl.Add.takeIf { other != null || call.activeSince == null },
+                CallControl.Text.takeIf { call.number == null },
+            ),
+        other = other?.title(context),
+        onControl = { control ->
+            when (control) {
+                CallControl.Mute -> calls.mute(!state.muted)
+                CallControl.Speaker -> calls.speaker(state.route != AudioRoute.Speaker)
+                CallControl.Hold -> calls.hold(call.id, call.phase != Phase.Held)
+                CallControl.Text -> call.number?.let { context.text(it) }
+                CallControl.Keypad -> keypad = !keypad
+                CallControl.Add -> onAdd()
+            }
+        },
+        onSwitch = { other?.let { calls.hold(it.id, false) } },
+        onEnd = { calls.end(call.id) },
+        onKey = if (keypad) ({ calls.tone(call.id, it) }) else null,
+        // Private words stay off a locked screen, and there is no one to note a conference or a private number under.
+        notes =
+            if (keypad || locked || call.person.isEmpty() || call.conference) {
+                null
+            } else {
+                {
+                    NotesCard(
+                        info.nextTimes,
+                        info.note,
+                        onTick = { scope.launch { graph.side.tick(call, it) } },
+                        onNote = { scope.launch { graph.side.saveNote(call, it) } },
+                    )
+                }
+            },
+    )
+}
+
+/** "Who was that?", wired to the stores. */
+@Composable
+fun AfterCall(
+    graph: AppGraph,
+    ended: EndedCall,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
+    val number = ended.call.number.orEmpty()
+    val person = ended.call.person
+    val until = System.currentTimeMillis() + WEEK_MS
+    AfterCallScreen(
+        number = number,
+        length = phrases.minutes(((ended.seconds + 59) / 60).toInt().coerceAtLeast(1)),
+        until = phrases.date(until),
+        suggestedName = ended.suggestedName,
+        onSkip = onDone,
+        onSaveForWeek = { name ->
+            graph.scope.launch { graph.store.save(WeekNumber(person, number, name, until)) }
+            onDone()
+        },
+        onSaveToContacts = {
+            context.openIfAny(newContact(number, ended.suggestedName))
+            onDone()
+        },
+        onBlock = {
+            graph.scope.launch(Dispatchers.IO) { graph.blocked.add(number) }
+            onDone()
+        },
+        onRemind = { choice ->
+            val at = remindAt(choice, System.currentTimeMillis(), ZoneId.systemDefault())
+            graph.scope.launch { graph.reminders.set(Reminder(person, number, at)) }
+        },
+        onNote = { text ->
+            graph.scope.launch {
+                val at = ended.call.startedAt
+                if (text.isBlank()) graph.store.deleteNote(at) else graph.store.save(CallNote(at, person, text))
+            }
+        },
+    )
+}
+
+/** In an hour; tonight at eight, or in an hour once that is near; tomorrow at ten. */
+fun remindAt(
+    choice: RemindIn,
+    now: Long,
+    zone: ZoneId,
+): Long {
+    val here = Instant.ofEpochMilli(now).atZone(zone)
+    val inAnHour = here.plusHours(1)
+    val tonight = here.toLocalDate().atTime(20, 0).atZone(zone)
+    return when (choice) {
+        RemindIn.Hour -> {
+            inAnHour
+        }
+
+        RemindIn.Tonight -> {
+            if (tonight.isAfter(here.plusMinutes(30))) tonight else inAnHour
+        }
+
+        RemindIn.Tomorrow -> {
+            here
+                .toLocalDate()
+                .plusDays(1)
+                .atTime(10, 0)
+                .atZone(zone)
+        }
+    }.toInstant().toEpochMilli()
+}
+
+private const val WEEK_MS = 7 * 24 * 60 * 60 * 1000L
 
 /** An app asked for a call without saying which SIM. */
 @Composable
@@ -151,7 +364,4 @@ fun clock(seconds: Long): String {
     return if (seconds >= 3600) "${seconds / 3600}:$short" else short
 }
 
-private fun Context.text(number: String) {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (intent.resolveActivity(packageManager) != null) startActivity(intent)
-}
+private fun Context.text(number: String) = openIfAny(textIntent(number))

@@ -41,11 +41,16 @@ fun rememberFitted(
     val density = LocalDensity.current
     return remember(text, width, max, density) {
         val probe = 100.dp
-        val style = HeroStyle.copy(fontSize = with(density) { probe.toSp() })
 
         fun fit(lines: List<String>): Dp {
-            val widest = lines.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
-            return minOf(max, probe * (with(density) { width.toPx() } / widest.coerceAtLeast(1)))
+            // The cut depends on the size and the width on the cut, so the second look is with the right one.
+            var size = max
+            repeat(2) {
+                val style = heroStyle(size).copy(fontSize = with(density) { probe.toSp() })
+                val widest = lines.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+                size = minOf(max, probe * (with(density) { width.toPx() } / widest.coerceAtLeast(1)))
+            }
+            return size
         }
         val choices = listOf(listOf(text)) + splits(text)
         val single = fit(choices.first())
@@ -71,14 +76,13 @@ fun HeroText(
         text,
         modifier.lineBox(fitted.size * fitted.line),
         color = color,
-        style = HeroStyle.copy(fontSize = size),
+        style = heroStyle(fitted.size).copy(fontSize = size),
         softWrap = false,
         overflow = TextOverflow.Visible,
     )
 }
 
-/** The largest cut, at whatever size it is drawn. */
-internal val HeroStyle: TextStyle = BubbleType.headline(96f).copy(lineHeight = TextUnit.Unspecified, letterSpacing = 0.em)
+internal fun heroStyle(size: Dp): TextStyle = BubbleType.headline(size.value).copy(lineHeight = TextUnit.Unspecified, letterSpacing = 0.em)
 
 /** One line of text in a box of exactly [height], as CSS sets it: Compose would pad it to the font's own height. */
 internal fun Modifier.lineBox(height: Dp): Modifier =

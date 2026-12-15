@@ -117,6 +117,9 @@ interface PhoneDao {
     @Query("SELECT * FROM week_number WHERE until > :now ORDER BY until")
     fun weekNumbers(now: Long): Flow<List<WeekNumber>>
 
+    @Query("SELECT name FROM week_number WHERE person = :person")
+    suspend fun weekName(person: String): String?
+
     @Upsert
     suspend fun save(number: WeekNumber)
 

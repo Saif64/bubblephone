@@ -23,8 +23,125 @@
     <string name="overlay_body">A banner in the caller\'s colour when the phone rings, and a small pill that takes you back to a call. Without this, Android shows its own plain ones.</string>
     <string name="not_now">Not now</string>
 
+    <string name="channel_missed">Missed calls</string>
+    <string name="channel_reminders">Reminders to call back</string>
+    <string name="reminder_title">Call %s back</string>
+    <string name="reminder_body">You said you would.</string>
+
     <string name="channel_incoming">Incoming calls</string>
     <string name="channel_ongoing">Calls in progress</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_calls">Calls</string>
+    <string name="tab_people">People</string>
+    <string name="search_hint">Search people and calls</string>
+    <string name="sim_both">Both</string>
+    <string name="sim_showing">Showing %s. Swipe to switch</string>
+    <string name="back">Back</string>
+
+    <string-array name="hours">
+        <item>one</item>
+        <item>two</item>
+        <item>three</item>
+        <item>four</item>
+        <item>five</item>
+        <item>six</item>
+        <item>seven</item>
+        <item>eight</item>
+        <item>nine</item>
+        <item>ten</item>
+        <item>eleven</item>
+        <item>twelve</item>
+    </string-array>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="talked_today">Talked today</string>
+    <string name="talked_yesterday">Talked yesterday</string>
+    <string name="talked_on">Talked on %s</string>
+    <string name="talked_in">Talked in %s</string>
+    <string name="call_at">Call at %s</string>
+    <string name="time_morning">%s in the morning</string>
+    <string name="time_afternoon">%s in the afternoon</string>
+    <string name="time_evening">%s in the evening</string>
+    <string name="time_night">%s at night</string>
+    <string name="place_time">%1$s, %2$s</string>
+    <string name="its_time_in">It\'s %1$s in %2$s</string>
+    <string name="minutes_short">%d min</string>
+    <string name="hours_short">%1$d h %2$d min</string>
+    <string name="call_back">Call back</string>
+
+    <string name="rang_once">%s rang</string>
+    <string name="rang_twice">%s rang twice</string>
+    <string name="rang_times">%1$s rang %2$d times</string>
+    <string name="missed_at">Missed at %s</string>
+    <string name="missed_at_both">Missed at %1$s and %2$s</string>
+    <string name="home_two">%1$s, and %2$s</string>
+    <plurals name="home_many">
+        <item quantity="one">%1$s, and %2$d more is waiting</item>
+        <item quantity="other">%1$s, and %2$d more are waiting</item>
+    </plurals>
+    <string name="home_owe">, and you owe %s a call at</string>
+    <string name="home_owe_only">You owe %s a call at</string>
+    <string name="home_next">Show the next person</string>
+    <string name="home_often">You often call around now</string>
+    <string name="home_clear">Nobody is waiting on you.</string>
+    <string name="home_no_talk">No calls yet today.</string>
+    <plurals name="home_people">
+        <item quantity="one">one person</item>
+        <item quantity="other">%s people</item>
+    </plurals>
+    <plurals name="home_talked">
+        <item quantity="one">You talked for %1$d minute today, with %2$s.</item>
+        <item quantity="other">You talked for %1$d minutes today, with %2$s.</item>
+    </plurals>
+    <string name="home_up">%s is up.</string>
+
+    <string name="calls_they">They called</string>
+    <string name="calls_you">You called</string>
+    <string name="filter_all">All</string>
+    <string name="filter_missed">Missed</string>
+    <string name="filter_missed_count">Missed %d</string>
+    <string name="filter_strangers">Strangers</string>
+    <string name="filter_notes">Notes</string>
+    <string name="missed">Missed</string>
+    <string name="missed_twice">Missed twice</string>
+    <string name="missed_times">Missed %d times</string>
+    <string name="declined">Declined</string>
+    <string name="blocked">Blocked</string>
+    <string name="no_answer">No answer</string>
+    <string name="calls_empty">No calls here yet.</string>
+    <string name="calls_empty_filter">Nothing to show for this filter.</string>
+    <string name="calls_they_described">%1$s called, %2$s, %3$s</string>
+    <string name="calls_you_described">%1$s, you called, %2$s, %3$s</string>
+
+    <string name="people_new">New</string>
+    <string name="people_week">Saved for a week</string>
+    <string name="people_everyone">Everyone</string>
+    <string name="people_forgotten">Forgotten on %s, unless you keep it</string>
+    <string name="people_keep">Keep</string>
+    <string name="people_empty">No contacts with a number yet.</string>
+    <string name="search_empty">Nobody and nothing found.</string>
+
+    <string name="person_edit">Edit contact</string>
+    <string name="person_add">Add to contacts</string>
+    <string name="person_call_from">Call from %s</string>
+    <string name="person_next_time">Next time you talk</string>
+    <string name="person_add_something">Add something</string>
+    <string name="person_month">%1$s with %2$s</string>
+    <string name="person_never">You haven\'t talked yet.</string>
+    <string name="rate_once">once</string>
+    <string name="rate_twice">twice</string>
+    <string name="rate_times">%d times</string>
+    <string name="person_weekly">You talk about %1$s a week, for %2$s.</string>
+    <string name="person_monthly">You talk about %1$s a month, for %2$s.</string>
+    <plurals name="minutes_long">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="note_today">Your note from today\'s call</string>
+    <string name="note_yesterday">Your note from yesterday\'s call</string>
+    <string name="note_on">Your note from the call on %s</string>
+    <string name="person_day">%1$s, %2$s</string>
 
     <string name="keypad_hint">Type a number or spell a name</string>
     <string name="keypad_close">Close keypad</string>
@@ -43,12 +160,65 @@
     <string name="call_private_number">Private number</string>
     <string name="call_conference">Conference call</string>
     <string name="call_not_in_contacts">Not in your contacts</string>
+    <string-array name="replies">
+        <item>Can\'t talk, in a meeting</item>
+        <item>I\'ll call at six</item>
+        <item>On my way</item>
+        <item>Call you tonight</item>
+    </string-array>
+    <string-array name="stranger_replies">
+        <item>Leave it with the guard</item>
+        <item>Who is this?</item>
+    </string-array>
+    <string name="call_first_time">First time calling</string>
+    <string name="call_someone_known">Someone you know</string>
+    <string name="call_note_locked">Unlock to see your note</string>
+    <string name="call_owed">You said you would call at %s.</string>
+    <string name="call_talked_today">You talked today, for %s.</string>
+    <string name="call_talked_yesterday">You last talked yesterday, for %s.</string>
+    <string name="call_talked_on">You last talked on %1$s, for %2$s.</string>
+    <string name="call_note_hint">Write something down</string>
+    <string name="ring_say">%s is calling</string>
+
+    <string name="clue_found">Found in a text from %s</string>
+    <string name="clue_rider">Probably your parcel rider, %s</string>
+    <string name="clue_delivery">Probably a delivery</string>
+    <string name="clue_warning">The text is from %s. Anyone can send a text, so check before you share anything.</string>
+
+    <string name="code_from_stranger">%s, not in your contacts</string>
+    <string name="code_title">Don\'t read this code out.</string>
+    <string name="code_body">It arrived while you were on this call. No bank or shop ever needs to hear it from you.</string>
+    <string name="code_from">Code from %s, just now</string>
+    <string name="code_hidden">Code hidden</string>
+    <string name="code_show">Show</string>
+    <string name="code_hang_up">Hang up</string>
+    <string name="code_hang_up_block">Hang up and block</string>
+    <string name="code_known">I know this caller</string>
+
+    <string name="after_skip">Skip</string>
+    <string name="after_title">Who was that?</string>
+    <string name="after_just_now">%s, just now</string>
+    <string name="after_week">Save for a week</string>
+    <string name="after_week_as">As %1$s, until %2$s</string>
+    <string name="after_week_until">Forgotten on %s</string>
+    <string name="after_contacts">Save to contacts</string>
+    <string name="after_contacts_body">Keep the number for good</string>
+    <string name="after_block">Block</string>
+    <string name="after_block_body">This number can\'t ring you again</string>
+    <string name="after_remind">Remind me to call back</string>
+    <string name="after_hour">In an hour</string>
+    <string name="after_tonight">Tonight</string>
+    <string name="after_tomorrow">Tomorrow</string>
+    <string name="after_note">Add a note about this call</string>
+    <string name="after_name_title">Who is it?</string>
+    <string name="after_name_hint">Plumber, rider, new doctor…</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="block_title">Block this number?</string>
+    <string name="block_body">It can\'t ring or text you again. Android also deletes its new texts, codes included, and they can\'t be brought back.</string>
+
     <string name="call_goes_on_hold">%s goes on hold if you answer.</string>
     <string name="call_wanted_to_say">You wanted to say</string>
-    <string name="call_reply_meeting">Can\'t talk, in a meeting</string>
-    <string name="call_reply_six">I\'ll call at six</string>
-    <string name="call_reply_guard">Leave it with the guard</string>
-    <string name="call_reply_who">Who is this?</string>
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
     <string name="call_end">End call</string>

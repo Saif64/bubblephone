@@ -8,8 +8,11 @@ import android.telecom.VideoProfile
 import androidx.core.content.edit
 import io.github.saif64.bubblephone.data.ContactInfo
 import io.github.saif64.bubblephone.data.ContactLookup
+import io.github.saif64.bubblephone.data.PhoneDao
+import io.github.saif64.bubblephone.data.numberKey
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.phone.Sims
+import io.github.saif64.bubblephone.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -30,17 +33,20 @@ interface CallAudio {
 class CallHub(
     private val contacts: ContactLookup,
     private val sims: Sims,
+    private val store: PhoneDao,
+    private val settings: SettingsStore,
     private val prefs: SharedPreferences,
     private val scope: CoroutineScope,
 ) {
     private class Entry(
         val id: Int,
         val call: Call,
-        val palette: CallPalette,
+        var palette: CallPalette,
         val shape: PhotoShape,
     ) {
         var contact = ContactInfo()
         var lookedUp: String? = null
+        var resolved = false
         var activeSince: Long? = null
     }
 
@@ -51,6 +57,9 @@ class CallHub(
 
     /** Whether the call screen is in front. */
     val onScreen = MutableStateFlow(false)
+
+    /** Set when a talk with a stranger ends, until "Who was that?" is closed. */
+    val ended = MutableStateFlow<EndedCall?>(null)
 
     /** Set while Telecom is bound. */
     var audio: CallAudio? = null
@@ -81,10 +90,14 @@ class CallHub(
         return phaseOf(call)
     }
 
-    fun removed(call: Call) {
+    /** Returns the call as it was, if it was known here. */
+    fun removed(call: Call): LiveCall? {
         call.unregisterCallback(callback)
-        entries.removeAll { it.call == call }
+        val entry = entries.find { it.call == call } ?: return null
+        val last = toLive(entry)
+        entries -= entry
         publish()
+        return last
     }
 
     /** Telecom let go of the service: no call is left to show. */
@@ -162,7 +175,16 @@ class CallHub(
         if (number == entry.lookedUp) return
         entry.lookedUp = number
         scope.launch {
-            entry.contact = withContext(Dispatchers.IO) { contacts.find(number) }
+            withContext(Dispatchers.IO) {
+                val found = contacts.find(number)
+                // A number saved for a week has a name too, though not in the phone's contacts.
+                val contact = if (found.name == null) found.copy(name = store.weekName(numberKey(number))) else found
+                val look = store.look(contact.person ?: numberKey(number))
+                val photo = contact.photoUri.takeIf { settings.settings.value.photos && look?.nameOnly != true }
+                entry.contact = contact.copy(photoUri = photo)
+                CallPalette.entries.find { it.name == look?.palette }?.let { entry.palette = it }
+            }
+            entry.resolved = true
             publish()
         }
     }
@@ -183,6 +205,9 @@ class CallHub(
             conference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
             canHold = details.can(Call.Details.CAPABILITY_HOLD),
             canReply = details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+            resolved = entry.resolved || numberOf(entry.call) == null,
+            startedAt = details.creationTimeMillis,
+            quietByAndroid = details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true,
         )
     }
 

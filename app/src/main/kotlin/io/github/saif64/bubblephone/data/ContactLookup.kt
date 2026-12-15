@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.PhoneLookup
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +19,10 @@ data class ContactInfo(
     val thumbnailUri: String? = null,
     /** The full-size photo. Null when the contact only has a thumbnail, which is never stretched. */
     val photoUri: String? = null,
-    /** The contact itself, for Android's contact editor. */
-    val contactUri: Uri? = null,
+    /** The key of their first number, under which this app keeps what belongs to them. */
+    val person: String? = null,
+    /** A ringtone chosen in the contact itself. */
+    val ringtone: String? = null,
 )
 
 /** Resolves phone numbers to contact names and photos. Falls back to the raw number without contacts permission. */
@@ -39,10 +42,14 @@ class ContactLookup(
             override fun onChange(selfChange: Boolean) = clear()
         }
 
+    /** Waits for the permission: the contacts provider refuses observers without it. */
+    fun watch() {
+        if (hasPermission() && watching.compareAndSet(false, true)) resolver.registerContentObserver(Contacts.CONTENT_URI, true, observer)
+    }
+
     fun find(number: String): ContactInfo {
         if (number.isBlank() || !hasPermission()) return ContactInfo()
-        // Watched only once the permission is held: the contacts provider refuses observers without it.
-        if (watching.compareAndSet(false, true)) resolver.registerContentObserver(Contacts.CONTENT_URI, true, observer)
+        watch()
         return cache[number] ?: query(number)?.also { cache[number] = it } ?: ContactInfo()
     }
 
@@ -63,7 +70,7 @@ class ContactLookup(
                 PhoneLookup.PHOTO_URI,
                 PhoneLookup.PHOTO_FILE_ID,
                 PhoneLookup.CONTACT_ID,
-                PhoneLookup.LOOKUP_KEY,
+                PhoneLookup.CUSTOM_RINGTONE,
             )
         return try {
             resolver.query(uri, projection, null, null, null)?.use { c ->
@@ -72,11 +79,18 @@ class ContactLookup(
                     name = c.getString(0),
                     thumbnailUri = c.getString(1),
                     photoUri = if (c.isNull(3)) null else c.getString(2),
-                    contactUri = Contacts.getLookupUri(c.getLong(4), c.getString(5)),
+                    person = firstNumber(c.getLong(4))?.let(::numberKey),
+                    ringtone = c.getString(5),
                 )
             }
         } catch (e: RuntimeException) {
             null
         }
     }
+
+    /** In the same order as [io.github.saif64.bubblephone.data.Contacts] lists them. */
+    private fun firstNumber(contactId: Long): String? =
+        resolver
+            .query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER), "${Phone.CONTACT_ID} = ?", arrayOf("$contactId"), Phone._ID)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
 }

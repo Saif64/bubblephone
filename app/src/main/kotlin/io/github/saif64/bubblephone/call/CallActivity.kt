@@ -1,5 +1,6 @@
 package io.github.saif64.bubblephone.call
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -10,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.MainActivity
@@ -19,8 +22,10 @@ import io.github.saif64.bubblephone.design.ThemeMode
 
 /** The call, over the lock screen too. It closes when the last call ends. */
 class CallActivity : ComponentActivity() {
-    private val calls by lazy { (application as PhoneApp).graph.calls }
-    private val sims by lazy { (application as PhoneApp).graph.sims.all() }
+    private val graph by lazy { (application as PhoneApp).graph }
+    private val calls by lazy { graph.calls }
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+    private var locked by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -28,8 +33,12 @@ class CallActivity : ComponentActivity() {
         if (savedInstanceState == null) answerFrom(intent)
         setContent {
             val state by calls.state.collectAsStateWithLifecycle()
-            val shown = state.ringing ?: state.current
-            LaunchedEffect(shown == null) { if (shown == null) finishAndRemoveTask() }
+            val ended by calls.ended.collectAsStateWithLifecycle()
+            val settings by graph.settings.settings.collectAsStateWithLifecycle()
+            val shown = state.ringing ?: state.current?.takeIf { it.phase != Phase.Ended || ended == null }
+            // Nobody sorts out a stranger on a locked phone: the call is in Calls.
+            val asking = ended.takeIf { shown == null && !locked }
+            LaunchedEffect(shown == null, asking == null) { if (shown == null && asking == null) close() }
             if (shown != null) {
                 val light = shown.colors.ground.luminance() > 0.3f
                 LaunchedEffect(light) {
@@ -38,10 +47,34 @@ class CallActivity : ComponentActivity() {
                     enableEdgeToEdge(bars, bars)
                 }
                 // Call screens bring their own colours, the same by day and by night.
-                BubbleTheme(ThemeMode.Day) { CallScreen(state, calls, sims, onAdd = ::addSomeone) }
+                BubbleTheme(ThemeMode.Day) { CallScreen(graph, state, locked, ::unlock, ::addSomeone) }
+            } else if (asking != null) {
+                LaunchedEffect(Unit) { enableEdgeToEdge() }
+                BubbleTheme(settings.theme) { AfterCall(graph, asking, onDone = ::close) }
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        locked = keyguard.isKeyguardLocked
+    }
+
+    private fun close() {
+        calls.ended.value = null
+        finishAndRemoveTask()
+    }
+
+    private fun unlock(then: () -> Unit) =
+        keyguard.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    locked = false
+                    then()
+                }
+            },
+        )
 
     override fun onStart() {
         super.onStart()
