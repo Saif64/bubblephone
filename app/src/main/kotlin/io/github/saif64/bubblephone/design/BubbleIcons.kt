@@ -1,0 +1,16 @@
+package io.github.saif64.bubblephone.design
+
+import com.composables.icons.lucide.R as Lucide
+
+/** Every Lucide icon bubblePhone uses, named by meaning. */
+object BubbleIcons {
+    val Call = Lucide.drawable.lucide_ic_phone
+    val EndCall = Lucide.drawable.lucide_ic_phone_off
+    val Mute = Lucide.drawable.lucide_ic_mic_off
+    val Speaker = Lucide.drawable.lucide_ic_volume_2
+    val Keypad = Lucide.drawable.lucide_ic_grip
+    val Hold = Lucide.drawable.lucide_ic_pause
+    val AddPerson = Lucide.drawable.lucide_ic_user_plus
+    val Text = Lucide.drawable.lucide_ic_message_circle
+    val Erase = Lucide.drawable.lucide_ic_delete
+}

@@ -1,0 +1,128 @@
+package io.github.saif64.bubblephone.design
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import io.github.saif64.bubblephone.R
+
+/** Colour tokens, from [LocalPalette]. */
+object BubbleColors {
+    val Background: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.background
+
+    val Surface: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.surface
+
+    val Border: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.border
+
+    val TextPrimary: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textPrimary
+
+    val TextSecondary: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.textSecondary
+
+    val Headline: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.headline
+
+    val Accent: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.accent
+
+    val OnAccent: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onAccent
+}
+
+/**
+ * Inter (OFL-1.1, `assets/licenses/LICENSE-inter.txt`), as in the mockups. Characters Inter lacks, such as Bangla,
+ * fall back to the system font.
+ */
+val Inter =
+    FontFamily(
+        Font(R.font.inter_regular, FontWeight.Normal),
+        Font(R.font.inter_medium, FontWeight.Medium),
+        Font(R.font.inter_semibold, FontWeight.SemiBold),
+        Font(R.font.inter_bold, FontWeight.Bold),
+        Font(R.font.inter_extrabold, FontWeight.ExtraBold),
+    )
+
+/** Bricolage Grotesque (OFL-1.1, `assets/licenses/LICENSE-bricolage.txt`): names, headlines and big numbers only. */
+val Display = FontFamily(Font(R.font.bricolage_extrabold, FontWeight.ExtraBold))
+
+/** Type from the mockup CSS, 1px = 1sp. The line height spreads its extra space evenly above and below, as CSS does. */
+object BubbleType {
+    val Default =
+        TextStyle(
+            fontFamily = Inter,
+            fontSize = 15.sp,
+            lineHeight = 1.35.em,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        )
+    val Headline =
+        Default.copy(
+            fontFamily = Display,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 35.sp,
+            lineHeight = 1.05.em,
+            letterSpacing = (-0.02).em,
+        )
+}
+
+private const val MOCKUP_WIDTH_DP = 390f
+
+/** Applies the day or night colours, the type and the springs. */
+@Composable
+fun BubbleTheme(
+    mode: ThemeMode = ThemeMode.Auto,
+    content: @Composable () -> Unit,
+) {
+    val palette = paletteOf(mode, isSystemInDarkTheme())
+    val scheme = if (palette.light) lightColorScheme() else darkColorScheme()
+    MaterialTheme(
+        colorScheme =
+            scheme.copy(
+                primary = palette.accent,
+                onPrimary = palette.onAccent,
+                background = palette.background,
+                onBackground = palette.textPrimary,
+                surface = palette.surface,
+                onSurface = palette.textPrimary,
+            ),
+        motionScheme = MotionScheme.expressive(),
+    ) {
+        // Narrower phones scale down, so no screen is ever laid out narrower than the mockup.
+        val scale = (LocalConfiguration.current.smallestScreenWidthDp / MOCKUP_WIDTH_DP).coerceAtMost(1f)
+        val system = LocalDensity.current
+        CompositionLocalProvider(
+            LocalPalette provides palette,
+            LocalDensity provides Density(system.density * scale, system.fontScale),
+            // Plain Text() gets the mockup's base text rather than Material's bodyLarge.
+            LocalTextStyle provides BubbleType.Default,
+            content = content,
+        )
+    }
+}

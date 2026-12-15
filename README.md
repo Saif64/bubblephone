@@ -2,7 +2,7 @@
 
 A free, open-source phone app for Android, from the maker of [Bubble](https://github.com/Saif64/bubble) and [bubbleMail](https://github.com/Saif64/bubblemail). Calls are drawn as long as they lasted, every call rings in a new colour, and strangers stay quiet unless you expect them.
 
-> **Status:** designed, not built yet. There's no download.
+> **Status:** just started. The app builds and opens, but it can't make calls yet. There's no download.
 
 <table>
   <tr>

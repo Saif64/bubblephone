@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the window before Compose draws: the same ground as Palette.kt, so opening the app never flashes. -->
+    <style name="Theme.BubblePhone" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3F3EE</item>
+    </style>
+</resources>

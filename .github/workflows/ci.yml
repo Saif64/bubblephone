@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  KTLINT_VERSION: "1.8.0"
+  # SHA-256 published by GitHub for the ktlint 1.8.0 release asset; a swapped binary fails the build.
+  KTLINT_SHA256: "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Also validates the Gradle wrapper jar against Gradle's published checksums.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Build, unit and screenshot tests, lint, no-INTERNET gate
+        run: >
+          ./gradlew
+          :app:assembleDebug
+          :app:testDebugUnitTest
+          :app:verifyRoborazziDebug
+          :app:lintDebug
+          :app:checkDebugNoInternet
+          :app:checkReleaseNoInternet
+
+      - name: ktlint
+        run: |
+          curl -sSLo ktlint "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          echo "${KTLINT_SHA256}  ktlint" | sha256sum --check --strict -
+          chmod +x ktlint
+          ./ktlint "app/src/**/*.kt"
+
+      - name: Upload screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roborazzi-diffs
+          path: app/build/outputs/roborazzi
+          if-no-files-found: ignore

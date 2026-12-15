@@ -15,9 +15,9 @@ The owner chose on 2026-12-15 to do this on their personal PC. It doesn't block 
 
 ## Next
 
-**From:** planning · **To:** the owner, this weekend.
+**From:** slice 1, task 1 · **To:** the owner, this weekend.
 
 1. Read "What Android guarantees" and the lines marked **(my call)** in the [spec](specs/2026-12-15-bubblephone-design.md). Correct any of them.
-2. Build the [slice 1 plan](plans/2026-12-15-slice-1-first-call.md), in order. Task 3 is the one that matters: the phone has to ring.
+2. Build the [slice 1 plan](plans/2026-12-15-slice-1-first-call.md), in order. Task 1 is done except for opening the app on your phone; go on with task 2. Task 3 is the one that matters: the phone has to ring.
 
 The signing key is the owner's own task: see the top of this file.

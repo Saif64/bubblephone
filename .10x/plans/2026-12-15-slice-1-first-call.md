@@ -17,7 +17,7 @@
 - JDK 17. Running Gradle on a newer Java made seven of Bubble's time-format tests fail, so don't copy a `gradle/gradle-daemon-jvm.properties`.
 
 ## Rules for the whole slice
-- minSdk 33, application ID `io.github.saif64.bubblephone`, Bubble's versions from `gradle/libs.versions.toml`.
+- minSdk 33, application ID `io.github.saif64.bubblephone`, Bubble's versions from `gradle/libs.versions.toml`, except Gradle 9.9.4 and Roborazzi 1.82.0, the latest on 2026-12-15.
 - No `INTERNET`. Copy Bubble's Gradle check that fails the build if it appears.
 - Never log names or numbers. Copy in `strings.xml`. No `@Suppress`, no lint baseline.
 - Build straight through. Tests are for the plain rules, after the code.
@@ -34,14 +34,15 @@
 ---
 
 ### Task 1: A project that builds
-**Files:** Gradle files, `app/build.gradle.kts`, `AndroidManifest.xml`, `res/`, `.github/workflows/ci.yml`, `PhoneApp.kt` (with `AppGraph`), `MainActivity.kt`, and from **(Bubble)** `design/`: `BubbleTheme.kt`, `Palette.kt`, `Motion.kt`, `BubbleIcons.kt`, `Avatar.kt`, `PrimaryButton.kt`, the fonts with their licences, and `testing/Snap.kt`.
+**Files:** Gradle files, `app/build.gradle.kts`, `AndroidManifest.xml`, `res/`, `.github/workflows/ci.yml`, `MainActivity.kt`, and from **(Bubble)** `design/`: `BubbleTheme.kt`, `Palette.kt`, `Motion.kt`, `BubbleIcons.kt`, `Avatar.kt`, `PrimaryButton.kt`, the fonts with their licences, and `testing/Snap.kt`.
 
-- [ ] Copy the Gradle wrapper, version catalog and CI. Drop what this slice doesn't use: Room, KSP, DataStore.
-- [ ] Trim the copied theme to what compiles here. It reads Bubble's `AppSettings`; replace that with day, night and auto.
-- [ ] Add the plum night colours from `design/screens/02-home-night.png`: ground `#3d112d`, card `#5a2145`, line `#75395d`, soft text `#e6c4d6`, headline `#ffc2a8`.
-- [ ] Copy Bubble's `signingConfigs` block in `app/build.gradle.kts` with `BUBBLEPHONE_` in place of `BUBBLE_`, and its `checkReleaseNoInternet` task. `release.yml` expects both.
-- [ ] Copy Bubble's `data_extraction_rules.xml` and set `allowBackup="false"`. The privacy policy promises it.
-- [ ] `./gradlew :app:assembleDebug :app:lintDebug :app:checkReleaseNoInternet` passes, and the app opens on the phone.
+- [x] Copy the Gradle wrapper, version catalog and CI. Drop what this slice doesn't use: Room, KSP, DataStore.
+- [x] Trim the copied theme to what compiles here. It reads Bubble's `AppSettings`; replace that with day, night and auto. Sizes are the mockup's own: 1 px at its 390 px width is 1 dp.
+- [x] Add the plum night colours from `design/screens/02-home-night.png`: ground `#3d112d`, card `#5a2145`, line `#75395d`, soft text `#e6c4d6`, headline `#ffc2a8`.
+- [x] Copy Bubble's `signingConfigs` block in `app/build.gradle.kts` with `BUBBLEPHONE_` in place of `BUBBLE_`, and its `checkReleaseNoInternet` task. `release.yml` expects both.
+- [x] Copy Bubble's `data_extraction_rules.xml` and set `allowBackup="false"`. The privacy policy promises it.
+- [x] `./gradlew :app:assembleDebug :app:lintDebug :app:checkReleaseNoInternet` passes. Lint's one warning is the missing app icon, which isn't drawn yet.
+- [ ] The app opens on the phone. So far it has opened on an Android 17 emulator.
 
 ### Task 2: Become the phone app
 **Files:** `AndroidManifest.xml`, `phone/PhoneRole.kt` (like Bubble's `sms/SmsRole.kt`), `welcome/WelcomeScreen.kt`, `call/CallService.kt` (empty for now).
@@ -80,7 +81,7 @@
 - [ ] **Don't take the app on a walk yet.** The phone can't show a call until task 3 is done.
 
 ### Task 3: Take a call
-**Files:** `call/CallHub.kt`, `call/CallService.kt`, `call/CallNotifier.kt`, `call/CallActivity.kt`, `call/CallScreens.kt` (plain at first), **(Bubble)** `data/ContactLookup.kt`.
+**Files:** `PhoneApp.kt` (with `AppGraph`, the first things to wire), `call/CallHub.kt`, `call/CallService.kt`, `call/CallNotifier.kt`, `call/CallActivity.kt`, `call/CallScreens.kt` (plain at first), **(Bubble)** `data/ContactLookup.kt`.
 
 **Produces:**
 

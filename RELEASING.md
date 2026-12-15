@@ -2,7 +2,7 @@
 
 A `vMAJOR.MINOR.PATCH` tag builds a signed APK in GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and publishes it as a GitHub Release, the same way as [Bubble](https://github.com/Saif64/bubble/blob/main/RELEASING.md). bubblePhone has its own signing key ([ADR-004](.10x/adrs/004-own-signing-key.md)). Only the owner holds it, and it never goes in the repo.
 
-> **There is nothing to release yet.** You can do the one-time setup now. Releases work once the app project exists (slice 1).
+> **There is nothing to release yet.** You can do the one-time setup now. The app project exists; a release also needs the four secrets below.
 
 ## One-time setup (owner only)
 
@@ -62,6 +62,8 @@ Never commit `*.jks`, `*.keystore` or `keystore.properties`.
 | `versionCode` | `10000` | `MAJOR*10000 + MINOR*100 + PATCH`, so `MINOR` and `PATCH` stay at most 99 |
 
 The workflow fails if the three disagree.
+
+**Branches:** `main` always holds the latest version. An older version we keep gets its own branch, as in Bubble (`v2.1` there holds 2.1.x).
 
 ## Releasing a version
 
