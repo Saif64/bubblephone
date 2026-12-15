@@ -1,0 +1,145 @@
+package io.github.saif64.bubblephone.call
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Person
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
+import android.os.SystemClock
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.net.toUri
+import io.github.saif64.bubblephone.PhoneApp
+import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.design.BubbleIcons
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The call notification, in the call's own colour. */
+class CallNotifier(
+    private val context: Context,
+) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+
+    fun createChannels() {
+        // Silent: Android itself rings and vibrates (ADR-002).
+        val incoming =
+            NotificationChannel(INCOMING, context.getString(R.string.channel_incoming), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+        val ongoing = NotificationChannel(ONGOING, context.getString(R.string.channel_ongoing), NotificationManager.IMPORTANCE_LOW)
+        manager.createNotificationChannels(listOf(incoming, ongoing))
+    }
+
+    suspend fun build(call: LiveCall): Notification {
+        val title = call.title(context)
+        val person =
+            Person
+                .Builder()
+                .setName(title)
+                .setImportant(true)
+                .setIcon(call.contact.thumbnailUri?.let { photo(it) })
+                .build()
+        val open = activity(call.id, CallActivity.intent(context))
+        val ringing = call.phase == Phase.Ringing
+        val builder =
+            Notification
+                .Builder(context, if (ringing) INCOMING else ONGOING)
+                .setSmallIcon(BubbleIcons.Call)
+                .setContentIntent(open)
+                .setContentText(context.getString(call.phase.label))
+                .setCategory(Notification.CATEGORY_CALL)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setColor(call.colors.ground.toArgb())
+                .setColorized(true)
+        if (ringing) {
+            builder
+                .setFullScreenIntent(open, true)
+                .setStyle(
+                    Notification.CallStyle.forIncomingCall(
+                        person,
+                        action(call.id, ACTION_DECLINE),
+                        // An activity, because a notification's broadcast may not open one.
+                        activity(-call.id, CallActivity.answerIntent(context, call.id)),
+                    ),
+                )
+        } else {
+            builder.setStyle(Notification.CallStyle.forOngoingCall(person, action(call.id, ACTION_END)))
+            call.activeSince?.let {
+                builder
+                    .setUsesChronometer(true)
+                    .setShowWhen(true)
+                    .setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - it))
+            }
+        }
+        return builder.build()
+    }
+
+    private suspend fun photo(uri: String): Icon? =
+        withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(uri.toUri())?.use(BitmapFactory::decodeStream) }
+                .getOrNull()
+                ?.let(Icon::createWithBitmap)
+        }
+
+    private fun activity(
+        requestCode: Int,
+        intent: Intent,
+    ) = PendingIntent.getActivity(context, requestCode, intent, FLAGS)
+
+    private fun action(
+        callId: Int,
+        action: String,
+    ): PendingIntent {
+        val intent = Intent(context, CallActionReceiver::class.java).setAction(action).putExtra(EXTRA_CALL, callId)
+        return PendingIntent.getBroadcast(context, callId, intent, FLAGS)
+    }
+
+    companion object {
+        const val ACTION_DECLINE = "decline"
+        const val ACTION_END = "end"
+        const val EXTRA_CALL = "call"
+        private const val INCOMING = "incoming"
+        private const val ONGOING = "ongoing"
+        private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    }
+}
+
+/** Decline and Hang up on the notification. */
+class CallActionReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        val calls = (context.applicationContext as PhoneApp).graph.calls
+        val id = intent.getIntExtra(CallNotifier.EXTRA_CALL, 0)
+        when (intent.action) {
+            CallNotifier.ACTION_DECLINE -> calls.decline(id)
+            CallNotifier.ACTION_END -> calls.end(id)
+        }
+    }
+}
+
+/** Who is calling, in words: never empty. */
+fun LiveCall.title(context: Context): String =
+    when {
+        conference -> context.getString(R.string.call_conference)
+        else -> contact.name ?: number ?: context.getString(R.string.call_private_number)
+    }
+
+val Phase.label: Int
+    get() =
+        when (this) {
+            Phase.ChooseSim -> R.string.call_choose_sim
+            Phase.Ringing -> R.string.call_incoming
+            Phase.Dialing -> R.string.call_calling
+            Phase.Active -> R.string.call_active
+            Phase.Held -> R.string.call_held
+            Phase.Ended -> R.string.call_ended
+        }

@@ -1,4 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">bubblePhone</string>
+
+    <string name="welcome_tagline">Every call in its own colour.</string>
+    <string name="welcome_promise_offline">No internet access. Your calls never leave this phone.</string>
+    <string name="welcome_promise_contacts">Uses the contacts and call history you already have.</string>
+    <string name="welcome_promise_back">Switch back to your old phone app anytime.</string>
+    <string name="welcome_set_default">Make bubblePhone your phone app</string>
+    <string name="welcome_footnote">Next: contacts, calls and notifications.</string>
+    <string name="welcome_blocked_title">Not your phone app yet</string>
+    <string name="welcome_blocked_body">Your old phone app still takes your calls. If Android blocked the change, it needs your OK once, because bubblePhone isn\'t from the Play Store.</string>
+    <string name="welcome_blocked_step1">Tap Open App info below.</string>
+    <string name="welcome_blocked_step2">Tap ⋮ at the top right, then Allow restricted settings, and confirm.</string>
+    <string name="welcome_blocked_step3">Come back and tap Make bubblePhone your phone app again.</string>
+    <string name="welcome_open_app_info">Open App info</string>
+
+    <string name="full_screen_title">Show calls on a locked phone</string>
+    <string name="full_screen_body">Android needs your OK before a call can fill the screen. Without it, calls only show as a notification.</string>
+    <string name="full_screen_action">Open the setting</string>
+
+    <string name="channel_incoming">Incoming calls</string>
+    <string name="channel_ongoing">Calls in progress</string>
+
+    <string name="call_incoming">Incoming call</string>
+    <string name="call_calling">Calling</string>
+    <string name="call_active">On a call</string>
+    <string name="call_held">On hold</string>
+    <string name="call_ended">Call ended</string>
+    <string name="call_choose_sim">Call with</string>
+    <string name="call_private_number">Private number</string>
+    <string name="call_conference">Conference call</string>
+    <string name="call_not_in_contacts">Not in your contacts</string>
+    <string name="call_goes_on_hold">%s goes on hold if you answer.</string>
+    <string name="call_wanted_to_say">You wanted to say</string>
+    <string name="call_reply_meeting">Can\'t talk, in a meeting</string>
+    <string name="call_reply_six">I\'ll call at six</string>
+    <string name="call_reply_guard">Leave it with the guard</string>
+    <string name="call_reply_who">Who is this?</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_end">End call</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_hold">Hold</string>
+    <string name="call_keypad">Keypad</string>
+    <string name="call_add">Add someone</string>
+    <string name="call_text">Text</string>
+    <string name="call_switch">Switch to %s</string>
+    <string name="call_notes">Notes, saved with this call</string>
+    <plurals name="call_last_call">
+        <item quantity="one">The dashes show your last call, %d minute.</item>
+        <item quantity="other">The dashes show your last call, %d minutes.</item>
+    </plurals>
 </resources>

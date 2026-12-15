@@ -1,0 +1,213 @@
+package io.github.saif64.bubblephone.call
+
+import android.content.SharedPreferences
+import android.os.SystemClock
+import android.telecom.Call
+import android.telecom.TelecomManager
+import android.telecom.VideoProfile
+import androidx.core.content.edit
+import io.github.saif64.bubblephone.data.ContactInfo
+import io.github.saif64.bubblephone.data.ContactLookup
+import io.github.saif64.bubblephone.phone.Sim
+import io.github.saif64.bubblephone.phone.Sims
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Mute and speaker belong to the service Telecom binds, not to a call. */
+interface CallAudio {
+    fun mute(on: Boolean)
+
+    fun speaker(on: Boolean)
+}
+
+/** Holds the live calls. The only class that touches Telecom's [Call] (ADR-002). Main thread only. */
+class CallHub(
+    private val contacts: ContactLookup,
+    private val sims: Sims,
+    private val prefs: SharedPreferences,
+    private val scope: CoroutineScope,
+) {
+    private class Entry(
+        val id: Int,
+        val call: Call,
+        val palette: CallPalette,
+        val shape: PhotoShape,
+    ) {
+        var contact = ContactInfo()
+        var lookedUp: String? = null
+        var activeSince: Long? = null
+    }
+
+    private val entries = mutableListOf<Entry>()
+    private var lastId = 0
+    private val live = MutableStateFlow(CallsState())
+    val state: StateFlow<CallsState> = live
+
+    /** Set while Telecom is bound. */
+    var audio: CallAudio? = null
+
+    private val callback =
+        object : Call.Callback() {
+            override fun onStateChanged(
+                call: Call,
+                state: Int,
+            ) = publish()
+
+            override fun onDetailsChanged(
+                call: Call,
+                details: Call.Details,
+            ) = publish()
+
+            override fun onParentChanged(
+                call: Call,
+                parent: Call?,
+            ) = publish()
+        }
+
+    /** Returns the new call's phase. */
+    fun added(call: Call): Phase {
+        entries += Entry(++lastId, call, shuffle(), PhotoShape.entries.random())
+        call.registerCallback(callback)
+        publish()
+        return phaseOf(call)
+    }
+
+    fun removed(call: Call) {
+        call.unregisterCallback(callback)
+        entries.removeAll { it.call == call }
+        publish()
+    }
+
+    /** Telecom let go of the service: no call is left to show. */
+    fun unbound() {
+        audio = null
+        entries.forEach { it.call.unregisterCallback(callback) }
+        entries.clear()
+        live.value = CallsState()
+    }
+
+    fun muteChanged(on: Boolean) = live.update { it.copy(muted = on) }
+
+    fun routeChanged(route: AudioRoute) = live.update { it.copy(route = route) }
+
+    /** Android puts a call that is already active on hold. */
+    fun answer(id: Int) = withCall(id) { answer(VideoProfile.STATE_AUDIO_ONLY) }
+
+    fun decline(
+        id: Int,
+        text: String? = null,
+    ) = withCall(id) { reject(text != null, text) }
+
+    fun end(id: Int) = withCall(id) { disconnect() }
+
+    fun hold(
+        id: Int,
+        on: Boolean,
+    ) = withCall(id) { if (on) hold() else unhold() }
+
+    fun mute(on: Boolean) {
+        audio?.mute(on)
+    }
+
+    fun speaker(on: Boolean) {
+        audio?.speaker(on)
+    }
+
+    fun tone(
+        id: Int,
+        digit: Char,
+    ) = withCall(id) {
+        playDtmfTone(digit)
+        scope.launch {
+            delay(TONE_MS)
+            stopDtmfTone()
+        }
+    }
+
+    fun chooseSim(
+        id: Int,
+        sim: Sim,
+    ) = withCall(id) { phoneAccountSelected(sim.handle, false) }
+
+    /** A call that is already gone is nothing to act on. */
+    private fun withCall(
+        id: Int,
+        action: Call.() -> Unit,
+    ) {
+        entries.find { it.id == id }?.call?.action()
+    }
+
+    private fun shuffle(): CallPalette {
+        val last = CallPalette.entries.find { it.name == prefs.getString(LAST_PALETTE, null) }
+        return nextPalette(last).also { prefs.edit { putString(LAST_PALETTE, it.name) } }
+    }
+
+    private fun publish() {
+        entries.forEach(::lookUp)
+        // The calls inside a conference show as the one conference.
+        live.update { state -> state.copy(calls = entries.filter { it.call.parent == null }.map(::toLive)) }
+    }
+
+    private fun lookUp(entry: Entry) {
+        val number = numberOf(entry.call) ?: return
+        if (number == entry.lookedUp) return
+        entry.lookedUp = number
+        scope.launch {
+            entry.contact = withContext(Dispatchers.IO) { contacts.find(number) }
+            publish()
+        }
+    }
+
+    private fun toLive(entry: Entry): LiveCall {
+        val details = entry.call.details
+        val phase = phaseOf(entry.call)
+        if (phase == Phase.Active && entry.activeSince == null) entry.activeSince = startOf(details)
+        return LiveCall(
+            id = entry.id,
+            number = numberOf(entry.call),
+            contact = entry.contact,
+            sim = sims.of(details.accountHandle),
+            phase = phase,
+            activeSince = entry.activeSince,
+            palette = entry.palette,
+            shape = entry.shape,
+            conference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
+            canHold = details.can(Call.Details.CAPABILITY_HOLD),
+            canReply = details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
+        )
+    }
+
+    /** Now, unless the app restarted during the call: then the time Telecom kept is the best there is. */
+    private fun startOf(details: Call.Details): Long {
+        val sinceConnect = System.currentTimeMillis() - details.connectTimeMillis
+        return SystemClock.elapsedRealtime() - if (details.connectTimeMillis > 0) sinceConnect.coerceAtLeast(0) else 0
+    }
+
+    private fun numberOf(call: Call): String? =
+        call.details
+            .takeIf { it.handlePresentation == TelecomManager.PRESENTATION_ALLOWED }
+            ?.handle
+            ?.schemeSpecificPart
+            ?.takeIf { it.isNotBlank() }
+
+    private fun phaseOf(call: Call): Phase =
+        when (call.details.state) {
+            Call.STATE_SELECT_PHONE_ACCOUNT -> Phase.ChooseSim
+            Call.STATE_RINGING, Call.STATE_SIMULATED_RINGING -> Phase.Ringing
+            Call.STATE_ACTIVE, Call.STATE_AUDIO_PROCESSING -> Phase.Active
+            Call.STATE_HOLDING -> Phase.Held
+            Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> Phase.Ended
+            else -> Phase.Dialing
+        }
+
+    private companion object {
+        const val LAST_PALETTE = "last_palette"
+        const val TONE_MS = 150L
+    }
+}

@@ -1,0 +1,69 @@
+package io.github.saif64.bubblephone.call
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.saif64.bubblephone.PhoneApp
+import io.github.saif64.bubblephone.design.BubbleTheme
+import io.github.saif64.bubblephone.design.ThemeMode
+
+/** The call, over the lock screen too. It closes when the last call ends. */
+class CallActivity : ComponentActivity() {
+    private val calls by lazy { (application as PhoneApp).graph.calls }
+    private val sims by lazy { (application as PhoneApp).graph.sims.all() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) answerFrom(intent)
+        setContent {
+            val state by calls.state.collectAsStateWithLifecycle()
+            val shown = state.ringing ?: state.current
+            LaunchedEffect(shown == null) { if (shown == null) finishAndRemoveTask() }
+            if (shown != null) {
+                val light = shown.colors.ground.luminance() > 0.3f
+                LaunchedEffect(light) {
+                    val bars =
+                        if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                    enableEdgeToEdge(bars, bars)
+                }
+                // Call screens bring their own colours, the same by day and by night.
+                BubbleTheme(ThemeMode.Day) { CallScreen(state, calls, sims, onLeave = ::moveToBack) }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        answerFrom(intent)
+    }
+
+    /** Home, with the call still running behind its notification. */
+    private fun moveToBack() {
+        moveTaskToBack(true)
+    }
+
+    private fun answerFrom(intent: Intent) {
+        if (intent.action == ACTION_ANSWER) calls.answer(intent.getIntExtra(CallNotifier.EXTRA_CALL, 0))
+    }
+
+    companion object {
+        private const val ACTION_ANSWER = "answer"
+
+        fun intent(context: Context): Intent = Intent(context, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        fun answerIntent(
+            context: Context,
+            callId: Int,
+        ): Intent = intent(context).setAction(ACTION_ANSWER).putExtra(CallNotifier.EXTRA_CALL, callId)
+    }
+}
