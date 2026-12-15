@@ -9,4 +9,4 @@
 | 2 Design | ADR-001 to ADR-004 |
 | 3 Planning | Slice order in the spec; slice 1 plan in `plans/` |
 | 4 Implementation, 5 Verification | Not started |
-| 6 Delivery | Privacy policy is live. Release workflow is ready; the owner still has to create the key and add the secrets (`RELEASING.md`) |
+| 6 Delivery | Privacy policy is live. Release workflow is ready; **the owner will create the key and add the secrets on their personal PC: ask them, see `handoff.md`** |

@@ -8,6 +8,9 @@
 
 **If time runs out:** stop after any task. Tasks 1 to 3 already give you an app that takes calls.
 
+## Ask first
+- [ ] **Signing key:** ask the owner whether they are on their personal PC and want to create it now. The steps and what "done" means are in the [handoff](../handoff.md). Tasks 1 to 6 don't need it.
+
 ## Have ready
 - The Android 13+ phone with both SIMs, USB debugging on, and a second phone to call from.
 - Bubble cloned next to this repo at tag `v2.1.0`. Files below marked **(Bubble)** are copied from it, then renamed to `io.github.saif64.bubblephone`.
