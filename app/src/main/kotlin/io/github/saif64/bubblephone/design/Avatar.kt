@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun avatarColor(key: String): Color {
     return AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
 }
 
-/** Decoded contact photos by URI, up to 8 MB, so a picture flying to the next screen is already there when it lands. */
+/** Decoded contact photos by URI, up to 8 MB, so one already seen shows at once. */
 private object Photos : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     override fun sizeOf(
         key: String,
@@ -62,15 +63,18 @@ fun Avatar(
     initialSize: TextUnit = (size.value * 0.45f).sp,
 ) {
     val context = LocalContext.current
-    val photo by produceState(photoUri?.let(Photos::get), photoUri) {
-        value =
-            photoUri?.let { uri ->
-                Photos.get(uri) ?: withContext(Dispatchers.IO) {
-                    runCatching {
-                        context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-                    }.getOrNull()
-                }?.also { Photos.put(uri, it) }
-            }
+    // Keyed, so one person's photo never shows under another's name while the next one loads.
+    val photo by key(photoUri) {
+        produceState(photoUri?.let(Photos::get)) {
+            value =
+                photoUri?.let { uri ->
+                    Photos.get(uri) ?: withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                        }.getOrNull()
+                    }?.also { Photos.put(uri, it) }
+                }
+        }
     }
     Box(modifier.size(size).clip(CircleShape).background(avatarColor(title)), contentAlignment = Alignment.Center) {
         val image = photo
