@@ -103,12 +103,15 @@ Text on the ground and on the reply buttons measures at least 4.5:1 in all seven
 - **Ring as usual**, **Quiet, unless I expect them** (the default, **my call**) or **Always quiet**. Quiet means no sound; the call still shows and can be answered.
 - **Expected:** the number is in a recent delivery text, you called it this week, you saved it for a week, or it is trying again within 3 minutes.
 - A clue from a text says "Probably", shows the text, and says that anyone can send one. It never turns a stranger's screen into a known person's colour.
+- The clue names a person only when the text does so clearly ("Rider Karim"). Otherwise it says "Probably a delivery". **(my call)**
+- **If the clue isn't ready within 2 seconds, the stranger rings as usual.** The call screen never waits for it. **(my call)**
+- **Blocking a number also makes Android delete its new texts**, codes included, with no way back. The button says so before the first block. **(my call)**
 - **Save for a week** keeps a number in this app only, not in the phone's contacts, and forgets it after 7 days.
 
 ### Code alert
-- Shown when Bubble receives a code while a number that is not in your contacts is on the line.
-- The code is covered. **Show** opens Bubble. The digits are never sent to bubblePhone. **(my call)**
-- Without Bubble installed there is no alert and no clue, and Settings says so.
+- Shown when a code arrives by text while a number that is not in your contacts is on the line. It works with any SMS app.
+- The code is covered until you tap **Show**. On a locked phone, Show asks you to unlock first. The code is never stored. **(my call)**
+- If texts can't be read, there is no alert and no clue, and Settings says so.
 
 ### Next time you talk
 A short list per person. It appears when they ring and while you talk. Ticking an item removes it when the call ends.
@@ -131,13 +134,13 @@ Android Telecom ─ CallService (InCallService) ─ CallHub ─ CallActivity: ri
                 └ StrangerService (CallScreeningService)
 CallLog, Contacts, blocked numbers ─ repositories ─ ViewModels ─ Home, Calls, People, Person, Keypad
 Room: notes, next-time lists, reminders, week numbers, looks, packs
-Bubble ─ signature-only provider ─ TextClues
+Android's message store ─ TextClues: only while a stranger rings or is on the line
 ```
 
 - **The phone's own call log, contacts and blocked numbers are the truth** ([ADR-002](../adrs/002-phone-role-and-system-stores.md)). Room holds only what Android has no place for. Uninstalling bubblePhone loses notes, never calls or contacts.
 - **`CallHub`** holds the live calls and is the only class that touches Telecom's `Call`. The screens read its state.
-- **Bubble tells, bubblePhone asks** ([ADR-003](../adrs/003-clues-from-bubble.md)). bubblePhone never asks to read texts.
-- **Permissions:** contacts, call log, phone, notifications, full-screen notifications, vibrate, wake lock. Never internet; the build fails if it appears, as in Bubble.
+- **bubblePhone and Bubble don't sync** ([ADR-005](../adrs/005-read-texts-for-strangers.md)). `TextClues` looks once in the last 3 days of texts when a stranger rings, and watches for a code only during that call. Nothing runs between calls. Numbers are compared by their last ten digits, Bangla digits included, as in Bubble.
+- **Permissions:** contacts, call log, phone, notifications, full-screen notifications, vibrate, wake lock, and reading texts from slice 5. Android grants that last one with the phone role. Never internet; the build fails if it appears, as in Bubble.
 - **Privacy:** the [policy](https://saif64.github.io/bubblephone/privacy.html) is a promise. A change that breaks it changes the policy first. Settings links to it, and the app's data is left out of phone backups.
 
 ## What Android guarantees, and what it doesn't
@@ -151,7 +154,8 @@ Bubble ─ signature-only provider ─ TextClues
 | Another app can hold the call screening role | Strangers may then not be ours to quiet. Settings must show it |
 | `getConnectTimeMillis()` should not drive a call timer | Count from our own clock when the call becomes active |
 | `setAudioRoute` is deprecated from API 34 | Use call endpoints there, the old call on Android 13 |
-| Only the system, the default SMS app, the default phone app and carrier apps can use the blocked list | A number blocked here is blocked in Bubble's view of the phone too |
+| Only the system, the default SMS app, the default phone app and carrier apps can use the blocked list | A number blocked here can't text you either: Android deletes its new texts before any SMS app gets them |
+| The phone role includes the SMS permissions, and Android 17 doesn't delay codes for it | Clues and the code alert need no help from Bubble |
 | Material shapes are experimental in material3 1.5.0 | They need an opt-in and may change with an update |
 
 ## Approaches considered
@@ -172,7 +176,7 @@ Each slice works on its own and ships as small PRs of 10 files or fewer. The pla
 | 2 | **Every day** | Home, Calls, People, Person, search, photos, missed call notifications. Daily use starts here |
 | 3 | **Memory** | Next time you talk, call notes, reminders, after-call, save for a week, block |
 | 4 | **Our own ringing** | Ringtone, buzz, soft start, turn over to hush, ring on silent, the name in earphones |
-| 5 | **Strangers and Bubble** | Quiet unless expected, clues and the code alert. Needs a Bubble release |
+| 5 | **Strangers** | Quiet unless expected, clues and the code alert. First step: update the privacy policy |
 | 6 | **Minutes and the rest** | Minutes, remaining settings, two weeks of daily use, 1.0 |
 
 ## Testing
@@ -186,7 +190,7 @@ Each slice works on its own and ships as small PRs of 10 files or fewer. The pla
 |---|---|
 | A bug silences the phone | Android rings until slice 4, and slice 4 falls back to the system ringtone on any error |
 | Phone makers kill or restrict background apps | Test on the owner's phone in slice 1, before anything else is built |
-| Google Play refuses the link with Bubble | It works for installs from GitHub. Read the policy again before slice 5 |
+| Google Play refuses a phone app that reads texts | It works for installs from GitHub. A Play version asks for approval or leaves out clues and the code alert |
 | A fake delivery text makes a scammer look expected | "Probably", the text itself, a warning, and no colour |
 | Random colours make callers harder to recognise | The name is the largest thing on the screen, and one colour can be kept per person |
 
@@ -195,8 +199,8 @@ Each slice works on its own and ships as small PRs of 10 files or fewer. The pla
 - `*` and `#` codes placed through Telecom behave as in the built-in dialer (slice 1).
 - The default phone app's screening service is used when no other app holds the screening role (slice 5).
 - Ring even on silent works within Do Not Disturb's rules (slice 4).
-- Google Play accepts Bubble passing on a match (slice 5).
-- Bubble's provider opens to bubblePhone by certificate, and to nobody else ([ADR-004](../adrs/004-own-signing-key.md)) (slice 5).
+- The owner's phone grants reading texts with the phone role, and shows a code at once (slice 5).
+- A code that arrives during a call raises the alert, on each SIM. While one SIM is on a call, the other may not receive texts (slice 5).
 
 ## Sources (read 2026-12-15)
-[Default phone app](https://developer.android.com/develop/connectivity/telecom/dialer-app) · [InCallService](https://developer.android.com/reference/android/telecom/InCallService) · [Call](https://developer.android.com/reference/android/telecom/Call) · [Call.Details](https://developer.android.com/reference/android/telecom/Call.Details) · [CallScreeningService](https://developer.android.com/reference/android/telecom/CallScreeningService) · [Screening responses](https://developer.android.com/reference/android/telecom/CallScreeningService.CallResponse.Builder) · [Blocked numbers](https://developer.android.com/reference/android/provider/BlockedNumberContract) · [TelecomManager](https://developer.android.com/reference/android/telecom/TelecomManager) · [Call log](https://developer.android.com/reference/android/provider/CallLog.Calls) · [CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style) · [Full-screen limits](https://source.android.com/docs/core/permissions/fsi-limits) · [Contact photos](https://developer.android.com/reference/android/provider/ContactsContract.Contacts.Photo) · [MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) · [Signature permissions](https://developer.android.com/guide/topics/manifest/permission-element) · [Play SMS and call log policy](https://support.google.com/googleplay/android-developer/answer/10208820)
+[Default phone app](https://developer.android.com/develop/connectivity/telecom/dialer-app) · [InCallService](https://developer.android.com/reference/android/telecom/InCallService) · [Call](https://developer.android.com/reference/android/telecom/Call) · [Call.Details](https://developer.android.com/reference/android/telecom/Call.Details) · [CallScreeningService](https://developer.android.com/reference/android/telecom/CallScreeningService) · [Screening responses](https://developer.android.com/reference/android/telecom/CallScreeningService.CallResponse.Builder) · [Blocked numbers](https://developer.android.com/reference/android/provider/BlockedNumberContract) · [TelecomManager](https://developer.android.com/reference/android/telecom/TelecomManager) · [Call log](https://developer.android.com/reference/android/provider/CallLog.Calls) · [CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style) · [Full-screen limits](https://source.android.com/docs/core/permissions/fsi-limits) · [Contact photos](https://developer.android.com/reference/android/provider/ContactsContract.Contacts.Photo) · [MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) · [Phone role permissions](https://android.googlesource.com/platform/packages/modules/Permission/+/refs/heads/main/PermissionController/res/xml/roles.xml) · [Codes on Android 17](https://developer.android.com/about/versions/17/behavior-changes-17) · [Play SMS and call log policy](https://support.google.com/googleplay/android-developer/answer/10208820)

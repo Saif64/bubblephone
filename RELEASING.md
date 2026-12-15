@@ -36,7 +36,7 @@ Run these yourself, outside the repo. No one else needs to see the key or the pa
 
    Check with `gh secret list --repo Saif64/bubblephone`. It shows names only.
 
-4. **Note the certificate's SHA-256.** It is public. Bubble needs it in slice 5, to trust this app.
+4. **Note the certificate's SHA-256.** It is public. Write it in [ADR-004](.10x/adrs/004-own-signing-key.md), so a release can be checked against it.
 
    ```bash
    keytool -list -v -keystore ~/bubble-keys/bubblephone-release.jks -alias bubblephone | grep SHA256
