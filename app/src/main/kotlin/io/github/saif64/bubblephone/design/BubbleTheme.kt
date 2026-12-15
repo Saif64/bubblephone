@@ -9,9 +9,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -93,6 +96,7 @@ object BubbleType {
 }
 
 private const val MOCKUP_WIDTH_DP = 390f
+private const val NARROWEST_SCALED_DP = 360f
 
 /** Applies the day or night colours, the type and the springs. */
 @Composable
@@ -114,12 +118,22 @@ fun BubbleTheme(
             ),
         motionScheme = MotionScheme.expressive(),
     ) {
-        // Narrower phones scale down, so no screen is ever laid out narrower than the mockup.
-        val scale = (LocalConfiguration.current.smallestScreenWidthDp / MOCKUP_WIDTH_DP).coerceAtMost(1f)
+        // A 360 dp phone scales down to the mockup's width. Anything narrower, such as a larger Display size, wraps instead.
+        val width = LocalConfiguration.current.smallestScreenWidthDp.toFloat()
+        val scale = width.coerceIn(NARROWEST_SCALED_DP, MOCKUP_WIDTH_DP) / MOCKUP_WIDTH_DP
         val system = LocalDensity.current
+        val touch = LocalViewConfiguration.current
+        // Touch targets stay a real 48 dp, whatever the scale.
+        val realTouch =
+            remember(touch, scale) {
+                object : ViewConfiguration by touch {
+                    override val minimumTouchTargetSize = touch.minimumTouchTargetSize / scale
+                }
+            }
         CompositionLocalProvider(
             LocalPalette provides palette,
             LocalDensity provides Density(system.density * scale, system.fontScale),
+            LocalViewConfiguration provides realTouch,
             // Plain Text() gets the mockup's base text rather than Material's bodyLarge.
             LocalTextStyle provides BubbleType.Default,
             content = content,
