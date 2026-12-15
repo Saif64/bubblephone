@@ -1,0 +1,19 @@
+@font-face { font-family: Bricolage; font-weight: 800; font-display: swap; src: url(bricolage_extrabold.ttf); }
+:root { --bg: #f3f3ee; --ink: #111113; --soft: #55555c; --line: #d9d9d0; --link: #2d4bff; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111113; --ink: #f3f3ee; --soft: #b4b4bb; --line: #333338; --link: #8fa3ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 system-ui, sans-serif; }
+main, footer { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+main { padding-top: 40px; }
+h1, h2 { font-family: Bricolage, system-ui, sans-serif; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; text-wrap: balance; }
+h1 { font-size: clamp(40px, 10vw, 68px); margin: 0 0 20px; }
+h2 { font-size: 27px; margin: 48px 0 12px; }
+p, ul { margin: 0 0 16px; }
+ul { padding-left: 22px; }
+li { margin-bottom: 8px; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+.soft { color: var(--soft); }
+footer { margin-top: 56px; padding-top: 20px; padding-bottom: 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 24px; }
