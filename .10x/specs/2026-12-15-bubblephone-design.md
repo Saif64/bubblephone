@@ -1,6 +1,6 @@
 # bubblePhone: design
 
-**Status:** the owner approved the look on 2026-12-15, including the call colours in screens 18 to 23. No app code yet.
+**Status:** the owner approved the look on 2026-12-15, including the call colours in screens 18 to 23. Being built: see [status](../status.md).
 **Screens:** [`design/screens`](../../design/screens), 23 pictures. They are the reference for layout, colour and copy.
 
 Anything marked **(my call)** was not decided by the owner. Correct any of them.

@@ -6,7 +6,7 @@
 A phone app must fill Android's default phone role and stay reliable. It should look and feel related to Bubble and bubbleMail.
 
 ## Decision
-- A separate app and repo, `io.github.saif64.bubblephone`: Kotlin, Compose, one `:app` module, hand-wired `AppGraph`, minSdk 33, the same toolchain versions as Bubble v2.1.0.
+- A separate app and repo, `io.github.saif64.bubblephone`: Kotlin, Compose, one `:app` module, hand-wired `AppGraph`, minSdk 33, the same toolchain versions as Bubble v2.1.0, except Gradle and Roborazzi, which started on newer ones.
 - Design files are copied from Bubble when a screen needs them, not shared through a library. bubbleMail does the same.
 - Material's Expressive shapes come from `MaterialShapes` in material3 1.5.0, the version Bubble already uses. They are experimental and need an opt-in.
 

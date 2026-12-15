@@ -107,4 +107,4 @@ Your calls, contacts and notes stay on your phone. Read the [privacy policy](htt
 
 ## License
 
-[GPL-3.0](LICENSE). Icons: [Lucide](https://lucide.dev) ([ISC](design/icons/LICENSE-lucide)). The pictures use [Inter](https://rsms.me/inter/), [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Noto Sans Bengali](https://fonts.google.com/noto/specimen/Noto+Sans+Bengali), all OFL-1.1 ([the one in `docs/`](docs/LICENSE-bricolage.txt)).
+[GPL-3.0](LICENSE). Icons: [Lucide](https://lucide.dev) ([ISC](design/icons/LICENSE-lucide)). The pictures use [Inter](https://rsms.me/inter/), [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Noto Sans Bengali](https://fonts.google.com/noto/specimen/Noto+Sans+Bengali), all OFL-1.1 ([the one in `docs/`](docs/LICENSE-bricolage.txt)). The app ships the first two, with [their licences](app/src/main/assets/licenses).
