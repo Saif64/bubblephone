@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -28,7 +29,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val AvatarColors =
+internal val AvatarColors =
     listOf(0xFF3A7BD5, 0xFFC9762A, 0xFFE2136E, 0xFF5E5CE6, 0xFFF15A29, 0xFF0A84FF, 0xFFBF5AF2, 0xFF30A46C).map { Color(it) }
 
 /** First letter for an avatar, "#" for numbers and short codes. */
@@ -76,12 +77,20 @@ fun Avatar(
                 }
         }
     }
-    Box(modifier.size(size).clip(CircleShape).background(avatarColor(title)), contentAlignment = Alignment.Center) {
+    val ground = avatarColor(title)
+    Box(modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
         val image = photo
         if (image != null) {
             Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
-            Text(initialOf(title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = initialSize)
+            // The name is always written beside it, so TalkBack skips the letter.
+            Text(
+                initialOf(title),
+                Modifier.clearAndSetSemantics {},
+                color = readableOn(ground),
+                fontWeight = FontWeight.Bold,
+                fontSize = initialSize,
+            )
         }
     }
 }

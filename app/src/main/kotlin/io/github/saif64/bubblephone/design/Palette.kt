@@ -2,6 +2,7 @@ package io.github.saif64.bubblephone.design
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 enum class ThemeMode { Day, Night, Auto }
 
@@ -54,5 +55,8 @@ fun paletteOf(
         ThemeMode.Night -> NightPalette
         ThemeMode.Auto -> if (systemDark) NightPalette else DayPalette
     }
+
+/** White where it reaches 4.5:1 on [ground], otherwise black, which then always does. */
+fun readableOn(ground: Color): Color = if (ground.luminance() <= 0.18f) Color.White else Color.Black
 
 val LocalPalette = staticCompositionLocalOf { DayPalette }
