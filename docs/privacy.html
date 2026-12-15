@@ -21,6 +21,7 @@
     <li><b>Your call history:</b> numbers, times, lengths and which SIM was used.</li>
     <li><b>Your contacts:</b> names, numbers and photos.</li>
     <li><b>Your blocked numbers.</b></li>
+    <li><b>Texts you receive,</b> only while a number that isn't in your contacts is calling. See "Your texts" below.</li>
     <li><b>Your SIMs:</b> their names, so you can choose one for a call.</li>
     <li><b>What you add yourself:</b> notes on calls, things to say next time, reminders, numbers saved for a week, colours and ringtones, and the size of your minute pack.</li>
   </ul>
@@ -33,20 +34,21 @@
     <li>showing who is calling, who you called and for how long;</li>
     <li>keeping strangers quiet, and blocking numbers when you ask it to;</li>
     <li>reminding you to call back, and showing your notes for a person;</li>
-    <li>counting the minutes you have used.</li>
+    <li>counting the minutes you have used;</li>
+    <li>showing a call over other apps, if you allow that.</li>
   </ul>
   <p>It isn't used for ads, for profiling, or for anything else.</p>
 
-  <h2>If you also use Bubble</h2>
-  <p>bubblePhone has no permission to read your texts. If <a href="https://github.com/Saif64/bubble">Bubble</a> is installed as your SMS app, bubblePhone can ask it two things, on your phone only:</p>
+  <h2>Your texts</h2>
+  <p>Android gives the phone app permission to read texts. bubblePhone uses it for two things, and only when a number that isn't in your contacts calls:</p>
   <ul>
-    <li>whether a number that is calling appears in a recent delivery text, and if so, that one text;</li>
-    <li>whether a code has just arrived while a stranger is on the line. Bubble gives the sender and the time, never the code.</li>
+    <li><b>While it rings,</b> it looks once through the texts you received in the last three days for a delivery text with that number, and shows you that one text.</li>
+    <li><b>While you talk,</b> it watches for a text with a one-time code, so it can warn you not to read it out. The code stays covered until you tap Show.</li>
   </ul>
-
+  <p>It keeps no copy of any text or code, and forgets them when the call ends. If you take the permission away, both features are off and everything else works.</p>
   <h2>Where it's stored, and for how long</h2>
   <p>Your call history, contacts and blocked numbers stay where Android keeps them. bubblePhone doesn't make its own copy. They remain if you uninstall the app.</p>
-  <p>What you add yourself is kept in the app's private storage. Other apps can't open it, and it's left out of phone backups. It stays until you delete it, clear the app's data or uninstall the app. Numbers saved for a week are deleted after seven days.</p>
+  <p>What you add yourself is kept in the app's private storage. Other apps can't open it, and it's left out of phone backups. It stays until you delete it, clear the app's data or uninstall the app. Numbers saved for a week are deleted after seven days. For the weekly count of strangers, the app keeps the time of each such call for seven days, without the number.</p>
 
   <h2>Who it's shared with</h2>
   <p>Nobody. Your data isn't sold, and it isn't sent to the app's maker or to any advertising, analytics or AI service. Two things leave your phone because that is what you asked for, and both go through your mobile operator, not through the internet:</p>
