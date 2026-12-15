@@ -18,6 +18,17 @@ data class Palette(
     val onAccent: Color,
     /** Small call icons in lists. */
     val link: Color,
+    /** Smaller text on [accent]. */
+    val onAccentSoft: Color,
+    /** The solid button: Keypad. */
+    val ink: Color,
+    val onInk: Color,
+    /** The outline and the words of a call you missed. */
+    val missed: Color,
+    val missedText: Color,
+    /** The outline of a call nobody answered. */
+    val noAnswer: Color,
+    val firstSim: Color,
     val light: Boolean,
 )
 
@@ -32,6 +43,13 @@ val DayPalette =
         accent = Color(0xFF2D4BFF),
         onAccent = Color(0xFFFFFFFF),
         link = Color(0xFF2D4BFF),
+        onAccentSoft = Color(0xFFE3E7FF),
+        ink = Color(0xFF111113),
+        onInk = Color(0xFFFFFFFF),
+        missed = Color(0xFFC23A1E),
+        missedText = Color(0xFFB3311A),
+        noAnswer = Color(0xFF8B8B92),
+        firstSim = Color(0xFF2D4BFF),
         light = true,
     )
 
@@ -47,6 +65,13 @@ val NightPalette =
         accent = Color(0xFFFFC2A8),
         onAccent = Color(0xFF111113),
         link = Color(0xFFFFC2A8),
+        onAccentSoft = Color(0xFF111113),
+        ink = Color(0xFFFFC2A8),
+        onInk = Color(0xFF111113),
+        missed = Color(0xFFFF8F75),
+        missedText = Color(0xFFFFB3A1),
+        noAnswer = Color(0xFFB58AA3),
+        firstSim = Color(0xFF8FA3FF),
         light = false,
     )
 

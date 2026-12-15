@@ -30,19 +30,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal val AvatarColors =
-    listOf(0xFF3A7BD5, 0xFFC9762A, 0xFFE2136E, 0xFF5E5CE6, 0xFFF15A29, 0xFF0A84FF, 0xFFBF5AF2, 0xFF30A46C).map { Color(it) }
+    listOf(0xFFFF6242, 0xFF0F4A3A, 0xFFF0A552, 0xFFD40F63, 0xFF6A4FD8, 0xFF0B7A5C, 0xFFB5367F, 0xFFA9C9FF).map { Color(it) }
 
-/** First letter for an avatar, "#" for numbers and short codes. */
+/** First letter for an avatar, "?" for numbers and short codes. */
 fun initialOf(title: String): String =
     title
         .trim()
         .firstOrNull()
         ?.takeIf { it.isLetter() }
-        ?.uppercase() ?: "#"
+        ?.uppercase() ?: "?"
 
-/** Stable colour per person, worked out as Bubble does, so a person matches in both apps. */
+/** Stable colour per person, from the pictures' own set. */
 fun avatarColor(key: String): Color {
-    if (initialOf(key) == "#") return Color(0xFF48484A)
+    if (initialOf(key) == "?") return Color(0xFF6A6A71)
     return AvatarColors[Math.floorMod(key.hashCode(), AvatarColors.size)]
 }
 

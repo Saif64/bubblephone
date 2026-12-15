@@ -5,6 +5,7 @@ import com.composables.icons.lucide.R as Lucide
 /** Every Lucide icon bubblePhone uses, named by meaning. */
 object BubbleIcons {
     val Call = Lucide.drawable.lucide_ic_phone
+    val Missed = Lucide.drawable.lucide_ic_phone_missed
     val EndCall = Lucide.drawable.lucide_ic_phone_off
     val Mute = Lucide.drawable.lucide_ic_mic_off
     val Speaker = Lucide.drawable.lucide_ic_volume_2
@@ -18,5 +19,16 @@ object BubbleIcons {
     val Erase = Lucide.drawable.lucide_ic_delete
     val Lock = Lucide.drawable.lucide_ic_lock
     val People = Lucide.drawable.lucide_ic_users
-    val Back = Lucide.drawable.lucide_ic_undo_2
+    val Undo = Lucide.drawable.lucide_ic_undo_2
+    val Back = Lucide.drawable.lucide_ic_chevron_left
+    val Home = Lucide.drawable.lucide_ic_house
+    val Calls = Lucide.drawable.lucide_ic_history
+    val Search = Lucide.drawable.lucide_ic_search
+    val Edit = Lucide.drawable.lucide_ic_square_pen
+    val Plus = Lucide.drawable.lucide_ic_plus
+    val Block = Lucide.drawable.lucide_ic_ban
+    val Week = Lucide.drawable.lucide_ic_clock
+    val Check = Lucide.drawable.lucide_ic_check
+    val Show = Lucide.drawable.lucide_ic_eye
+    val Settings = Lucide.drawable.lucide_ic_settings
 }

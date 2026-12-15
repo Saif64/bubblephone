@@ -235,14 +235,13 @@ private fun Spelled(
             val to = text.getBoundingBox(range.last)
             with(density) {
                 drawRoundRect(
-                    Lime,
+                    BubbleColors.Lime,
                     Offset(from.left - 3.dp.toPx(), from.top),
                     Size(to.right - from.left + 6.dp.toPx(), from.height),
                     CornerRadius(5.dp.toPx()),
                 )
             }
         },
-        // On lime the marked letters are ink in both themes.
         color = BubbleColors.TextPrimary,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
@@ -252,8 +251,6 @@ private fun Spelled(
         onTextLayout = { layout = it },
     )
 }
-
-private val Lime = Color(0xFFD4F54A)
 
 @Composable
 private fun CallButton(

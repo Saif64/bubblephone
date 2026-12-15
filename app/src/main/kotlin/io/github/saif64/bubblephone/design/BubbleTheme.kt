@@ -60,6 +60,42 @@ object BubbleColors {
         @Composable @ReadOnlyComposable
         get() = LocalPalette.current.onAccent
 
+    /** Lime and butter mean the same by day and by night: here, and for now. */
+    val Lime = Color(0xFFD4F54A)
+    val Butter = Color(0xFFFFE27A)
+
+    /** Text on lime, butter and white. */
+    val OnLime = Color(0xFF111113)
+    val SecondSim = Color(0xFFFF6242)
+
+    val OnAccentSoft: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onAccentSoft
+
+    val Ink: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.ink
+
+    val OnInk: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.onInk
+
+    val Missed: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.missed
+
+    val MissedText: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.missedText
+
+    val NoAnswer: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.noAnswer
+
+    val FirstSim: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalPalette.current.firstSim
+
     val Link: Color
         @Composable @ReadOnlyComposable
         get() = LocalPalette.current.link
