@@ -1,6 +1,6 @@
 # bubblePhone: design
 
-**Status:** the owner approved the look on 2026-12-15 and asked for one change, calls in different colours. Those screens (18 to 23) were drawn after that and are waiting for a look. No app code yet.
+**Status:** the owner approved the look on 2026-12-15, including the call colours in screens 18 to 23. No app code yet.
 **Screens:** [`design/screens`](../../design/screens), 23 pictures. They are the reference for layout, colour and copy.
 
 Anything marked **(my call)** was not decided by the owner. Correct any of them.
@@ -138,6 +138,7 @@ Bubble ─ signature-only provider ─ TextClues
 - **`CallHub`** holds the live calls and is the only class that touches Telecom's `Call`. The screens read its state.
 - **Bubble tells, bubblePhone asks** ([ADR-003](../adrs/003-clues-from-bubble.md)). bubblePhone never asks to read texts.
 - **Permissions:** contacts, call log, phone, notifications, full-screen notifications, vibrate, wake lock. Never internet; the build fails if it appears, as in Bubble.
+- **Privacy:** the [policy](https://saif64.github.io/bubblephone/privacy.html) is a promise. A change that breaks it changes the policy first. Settings links to it, and the app's data is left out of phone backups.
 
 ## What Android guarantees, and what it doesn't
 
@@ -195,7 +196,7 @@ Each slice works on its own and ships as small PRs of 10 files or fewer. The pla
 - The default phone app's screening service is used when no other app holds the screening role (slice 5).
 - Ring even on silent works within Do Not Disturb's rules (slice 4).
 - Google Play accepts Bubble passing on a match (slice 5).
-- **Signing:** the link needs both apps signed with the same certificate. If Bubble goes on Google Play first, choose its signing key with this in mind (before that release).
+- Bubble's provider opens to bubblePhone by certificate, and to nobody else ([ADR-004](../adrs/004-own-signing-key.md)) (slice 5).
 
 ## Sources (read 2026-12-15)
 [Default phone app](https://developer.android.com/develop/connectivity/telecom/dialer-app) · [InCallService](https://developer.android.com/reference/android/telecom/InCallService) · [Call](https://developer.android.com/reference/android/telecom/Call) · [Call.Details](https://developer.android.com/reference/android/telecom/Call.Details) · [CallScreeningService](https://developer.android.com/reference/android/telecom/CallScreeningService) · [Screening responses](https://developer.android.com/reference/android/telecom/CallScreeningService.CallResponse.Builder) · [Blocked numbers](https://developer.android.com/reference/android/provider/BlockedNumberContract) · [TelecomManager](https://developer.android.com/reference/android/telecom/TelecomManager) · [Call log](https://developer.android.com/reference/android/provider/CallLog.Calls) · [CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style) · [Full-screen limits](https://source.android.com/docs/core/permissions/fsi-limits) · [Contact photos](https://developer.android.com/reference/android/provider/ContactsContract.Contacts.Photo) · [MaterialShapes](https://developer.android.com/reference/kotlin/androidx/compose/material3/MaterialShapes) · [Signature permissions](https://developer.android.com/guide/topics/manifest/permission-element) · [Play SMS and call log policy](https://support.google.com/googleplay/android-developer/answer/10208820)

@@ -4,8 +4,9 @@
 
 | Phase | State |
 |---|---|
-| 0 Brainstorming | 17 screens approved. Screens 18 to 23 (call colours) were drawn from the owner's last request and wait for a look |
+| 0 Brainstorming | All 23 screens approved |
 | 1 Strategy | Done: build, free, no internet |
-| 2 Design | ADR-001 to ADR-003 |
+| 2 Design | ADR-001 to ADR-004 |
 | 3 Planning | Slice order in the spec; slice 1 plan in `plans/` |
-| 4 Implementation, 5 Verification, 6 Delivery | Not started |
+| 4 Implementation, 5 Verification | Not started |
+| 6 Delivery | Privacy policy is live. Release workflow is ready; the owner still has to create the key and add the secrets (`RELEASING.md`) |

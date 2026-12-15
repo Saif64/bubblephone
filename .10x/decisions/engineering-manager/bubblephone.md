@@ -4,4 +4,4 @@
 
 **Now:** slice 1, plan in `plans/2026-12-15-slice-1-first-call.md`.
 
-**Waiting on the owner:** a look at screens 18 to 23.
+**Waiting on the owner:** the signing key and its secrets (`RELEASING.md`), before the first release.

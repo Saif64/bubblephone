@@ -12,7 +12,6 @@
 - The Android 13+ phone with both SIMs, USB debugging on, and a second phone to call from.
 - Bubble cloned next to this repo at tag `v2.1.0`. Files below marked **(Bubble)** are copied from it, then renamed to `io.github.saif64.bubblephone`.
 - JDK 17. Running Gradle on a newer Java made seven of Bubble's time-format tests fail, so don't copy a `gradle/gradle-daemon-jvm.properties`.
-- Your yes or no on screens [18 to 23](../../design/screens), the new call colours.
 
 ## Rules for the whole slice
 - minSdk 33, application ID `io.github.saif64.bubblephone`, Bubble's versions from `gradle/libs.versions.toml`.
@@ -37,7 +36,9 @@
 - [ ] Copy the Gradle wrapper, version catalog and CI. Drop what this slice doesn't use: Room, KSP, DataStore.
 - [ ] Trim the copied theme to what compiles here. It reads Bubble's `AppSettings`; replace that with day, night and auto.
 - [ ] Add the plum night colours from `design/screens/02-home-night.png`: ground `#3d112d`, card `#5a2145`, line `#75395d`, soft text `#e6c4d6`, headline `#ffc2a8`.
-- [ ] `./gradlew :app:assembleDebug :app:lintDebug` passes, and the app opens on the phone.
+- [ ] Copy Bubble's `signingConfigs` block in `app/build.gradle.kts` with `BUBBLEPHONE_` in place of `BUBBLE_`, and its `checkReleaseNoInternet` task. `release.yml` expects both.
+- [ ] Copy Bubble's `data_extraction_rules.xml` and set `allowBackup="false"`. The privacy policy promises it.
+- [ ] `./gradlew :app:assembleDebug :app:lintDebug :app:checkReleaseNoInternet` passes, and the app opens on the phone.
 
 ### Task 2: Become the phone app
 **Files:** `AndroidManifest.xml`, `phone/PhoneRole.kt` (like Bubble's `sms/SmsRole.kt`), `welcome/WelcomeScreen.kt`, `call/CallService.kt` (empty for now).
