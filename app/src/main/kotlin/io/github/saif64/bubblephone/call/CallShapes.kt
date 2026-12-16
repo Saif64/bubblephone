@@ -56,3 +56,18 @@ val KnobShape = LobedShape(8, 0.885f)
 
 /** A control that is on changes shape as well as colour. */
 val SwitchedOnShape = LobedShape(8, 0.868f)
+
+/**
+ * Material 3 Expressive shapes for the faces on the home tab's pills: a cookie, a clover, a sun and a burst.
+ * Each person keeps theirs, so the row reads the same every day.
+ */
+val PeopleShapes =
+    listOf(
+        PhotoShape.Cookie.shape,
+        PhotoShape.Clover.shape,
+        LobedShape(12, 0.9f),
+        LobedShape(16, 0.84f),
+    )
+
+/** The same expressive shape for [key] every time. */
+fun peopleShape(key: String): LobedShape = PeopleShapes[Math.floorMod(key.hashCode(), PeopleShapes.size)]

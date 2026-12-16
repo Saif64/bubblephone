@@ -334,6 +334,16 @@
     <string name="call_add">Add someone</string>
     <string name="call_text">Text</string>
     <string name="call_back_to">Back to the call</string>
+    <string name="call_ringing">Ringing</string>
+    <string name="call_ringing_on">Ringing on %s</string>
+    <string name="call_speaker_on">speaker on</string>
+    <string name="call_muted">muted</string>
+    <string name="call_open">Open</string>
+    <string name="call_end_short">End</string>
+    <string name="call_hang_up">Hang up</string>
+    <string name="call_ongoing">Ongoing call</string>
+    <string name="call_island_open">Open the island</string>
+    <string name="call_island_close">Close the island</string>
     <string name="call_switch">Switch to %s</string>
     <string name="call_notes">Notes, saved with this call</string>
     <plurals name="call_last_call">

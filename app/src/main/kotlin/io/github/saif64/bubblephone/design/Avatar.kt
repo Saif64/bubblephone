@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -113,10 +116,21 @@ fun Avatar(
     size: Dp,
     modifier: Modifier = Modifier,
     initialSize: TextUnit = (size.value * 0.45f).sp,
+    shape: Shape = CircleShape,
+    ground: Color = avatarColor(title),
+    ring: Color? = null,
 ) {
     val photo = rememberPhoto(photoUri, size)
-    val ground = avatarColor(title)
-    Box(modifier.size(size).clip(CircleShape).background(ground), contentAlignment = Alignment.Center) {
+    // A photo gets a thin ring in the page's colour, so it stands off a coloured pill.
+    val edge = if (photo != null && ring != null) Modifier.border(2.dp, ring, shape) else Modifier
+    Box(
+        modifier
+            .size(size)
+            .clip(shape)
+            .background(ground)
+            .then(edge),
+        contentAlignment = Alignment.Center,
+    ) {
         if (photo != null) {
             Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
         } else {
@@ -125,7 +139,7 @@ fun Avatar(
                 initialOf(title),
                 Modifier.clearAndSetSemantics {},
                 color = readableOn(ground),
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = initialSize,
             )
         }

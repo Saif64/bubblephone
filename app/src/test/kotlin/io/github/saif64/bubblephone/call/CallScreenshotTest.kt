@@ -182,6 +182,21 @@ class CallScreenshotTest {
             CallPill(call("Nusrat", CallPalette.Violet).copy(phase = Phase.Dialing), IslandFit(gap = 26.dp), {})
         }
 
+    @Test
+    fun island() =
+        compose.snap {
+            CallIsland(
+                call("Ammu", CallPalette.Coral).copy(phase = Phase.Dialing),
+                muted = false,
+                speaker = true,
+                onCollapse = {},
+                onOpen = {},
+                onMute = {},
+                onSpeaker = {},
+                onEnd = {},
+            )
+        }
+
     private fun ringing(
         name: String?,
         palette: CallPalette,
