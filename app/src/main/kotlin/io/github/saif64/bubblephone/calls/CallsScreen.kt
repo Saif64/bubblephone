@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +48,7 @@ import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleColors
+import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.Chip
 import io.github.saif64.bubblephone.design.dashedPill
 import io.github.saif64.bubblephone.design.squashClickable
@@ -197,7 +201,7 @@ private fun CallPillRow(
                 Arrangement.spacedBy(9.dp),
                 Alignment.CenterVertically,
             ) {
-                Avatar(name, state.contact(call.key)?.thumbnailUri, 38.dp, initialSize = 16.sp)
+                Avatar(name, state.contact(call.key)?.let { it.photoUri ?: it.thumbnailUri }, 38.dp, initialSize = 16.sp)
                 Column {
                     Text(
                         name,
@@ -207,18 +211,23 @@ private fun CallPillRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        what,
-                        color =
-                            when {
-                                call.kind == CallKind.Missed -> BubbleColors.MissedText
-                                call.talked && mine -> BubbleColors.OnAccentSoft
-                                else -> BubbleColors.TextSecondary
-                            },
-                        fontSize = 13.sp,
-                        lineHeight = 1.22.em,
-                        maxLines = 1,
-                    )
+                    val detail =
+                        when {
+                            call.kind == CallKind.Missed -> BubbleColors.MissedText
+                            call.talked && mine -> BubbleColors.OnAccentSoft
+                            else -> BubbleColors.TextSecondary
+                        }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Which way it went, as on every phone. The row's description already says it in words.
+                        Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(13.dp), detail)
+                        Text(
+                            what,
+                            color = detail,
+                            fontSize = 13.sp,
+                            lineHeight = 1.22.em,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
             if (!mine) Text(time, color = BubbleColors.TextSecondary, fontSize = 13.sp)
@@ -228,6 +237,16 @@ private fun CallPillRow(
         }
     }
 }
+
+/** Dialled, received, missed, declined or blocked, as an arrow on a phone. */
+fun kindIcon(kind: CallKind): Int =
+    when (kind) {
+        CallKind.Outgoing -> BubbleIcons.Outgoing
+        CallKind.Incoming -> BubbleIcons.Incoming
+        CallKind.Missed -> BubbleIcons.Missed
+        CallKind.Declined -> BubbleIcons.EndCall
+        CallKind.Blocked -> BubbleIcons.Block
+    }
 
 @Composable
 fun whatHappened(

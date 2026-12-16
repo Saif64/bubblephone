@@ -74,7 +74,7 @@ Text on the ground and on the reply buttons measures at least 4.5:1 in all seven
 
 ### Shape and motion
 - **With a photo:** it sits in a cookie, clover or flower, picked at random for each call, over two turned copies of the same shape. This goes for coral too, where pictures 7 and 12 still show a pill.
-- **Over other apps**, if allowed: a banner in the caller's colour while the phone is in use, and a small pill with the name and time when you leave a call. Android's own banner shows otherwise.
+- **Over other apps**, if allowed: a banner in the caller's colour while the phone is in use, and, when you leave a call, one black island around the camera hole with the name on one side and the time on the other, as on iPhone (changed 2026-12-16: a coloured pill under the camera read as a second island). On a phone whose hole is in a corner, or with none, the island sits at the top middle. Android's own banner shows otherwise.
 - **Without one:** the name is the picture. It is sized to fill the width and echoes three times as the phone rings. Bangla names get taller lines.
 - A control that is switched on changes shape as well as colour, so colour is never the only sign.
 - Springs come from `MotionScheme.expressive()`, as in Bubble. With "Remove animations" on, the echoes stand still.

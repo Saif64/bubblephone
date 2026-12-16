@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -96,7 +98,7 @@ fun PeopleScreen(
                         border = BubbleColors.Border,
                     )
                 }
-                val photos = favourites.any { it.thumbnailUri != null }
+                val photos = favourites.any { it.photoUri != null || it.thumbnailUri != null }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (pair in favourites.chunked(2)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -128,7 +130,7 @@ fun PeopleScreen(
             PersonRow(
                 person.name,
                 detail(state, person, phrases) ?: person.numbers.first(),
-                person.thumbnailUri,
+                person.photoUri ?: person.thumbnailUri,
                 onOpen = { onPerson(numberKey(person.numbers.first())) },
                 onCall = { onCall(person.numbers.first()) },
             )
@@ -159,6 +161,9 @@ private fun Section(title: Int) {
     )
 }
 
+/** Wide enough for a photo tile's window on the largest phones, so its photo is decoded sharp. */
+private val PHOTO_WINDOW_WIDTH: Dp = 240.dp
+
 @Composable
 private fun Tile(
     person: Contact,
@@ -169,7 +174,7 @@ private fun Tile(
 ) {
     val ground = avatarColor(person.name)
     val ink = readableOn(ground)
-    val photo = rememberPhoto(person.photoUri ?: person.thumbnailUri)
+    val photo = rememberPhoto(person.photoUri ?: person.thumbnailUri, PHOTO_WINDOW_WIDTH)
     Column(
         modifier
             .squashClickable(
@@ -182,10 +187,13 @@ private fun Tile(
     ) {
         if (withPhotos) {
             if (photo != null) {
+                // A pill-shaped window, as in screen 13. A contact photo is square and the face sits high in it,
+                // so the crop keeps the upper part instead of cutting through the forehead.
                 Image(
                     photo,
                     contentDescription = null,
-                    Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(22.dp)),
+                    Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(percent = 50)),
+                    alignment = BiasAlignment(0f, -0.35f),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -254,7 +262,7 @@ private fun Week(
 fun PersonRow(
     name: String,
     detail: String,
-    thumbnailUri: String?,
+    photoUri: String?,
     onOpen: () -> Unit,
     onCall: () -> Unit,
 ) {
@@ -270,7 +278,7 @@ fun PersonRow(
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Avatar(name, thumbnailUri, 38.dp, initialSize = 16.sp)
+        Avatar(name, photoUri, 38.dp, initialSize = 16.sp)
         Column(Modifier.weight(1f)) {
             Text(
                 name,

@@ -179,7 +179,7 @@ private fun GrowingPill(
             Arrangement.spacedBy(9.dp),
             Alignment.CenterVertically,
         ) {
-            Avatar(title, call.contact.thumbnailUri, 46.dp)
+            Avatar(title, call.contact.photoUri ?: call.contact.thumbnailUri, 46.dp)
             Text(title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -11,6 +11,12 @@
 - **Settings** opens from the search page. No picture shows a way in.
 - **The app icon** was never drawn. It is the answer button with its echoes.
 
+## Changed on 2026-12-16, after the owner's first look
+- **The pill became an island.** It is black and sits over the camera hole, which it reads from the display cutout, so the hole looks like part of it. It no longer drags. The status bar lies above every app's overlay and takes touches over it, so the island reaches 12 dp below the status bar, where a tap lands. Android's own green call chip in the status bar is the system's and stays.
+- **Photos at full size everywhere**, decoded at the size they are drawn (`rememberPhoto(uri, size)`). The 96 px thumbnail was blurry at 38 dp.
+- **Favourite tiles** show the photo in a pill-shaped window, as in picture 13, cropped from the upper part so faces aren't cut.
+- **Calls and a person's page** show which way each call went: an outgoing, incoming, missed, declined or blocked icon beside the words.
+
 ## Not drawn, kept plain
 A second call (Hold and answer, then Switch to), choosing a SIM for another app's call, search results, welcome and permissions.
 

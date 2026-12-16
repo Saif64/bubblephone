@@ -207,7 +207,7 @@ private fun Match(
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Avatar(contact.name, contact.thumbnailUri, 38.dp, initialSize = 16.sp)
+        Avatar(contact.name, contact.photoUri ?: contact.thumbnailUri, 38.dp, initialSize = 16.sp)
         Column(Modifier.weight(1f)) {
             Spelled(contact.name, row.match.range)
             Text(row.detail, color = BubbleColors.TextSecondary, fontSize = 13.sp, lineHeight = 1.3.em, maxLines = 1)

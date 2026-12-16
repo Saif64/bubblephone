@@ -64,6 +64,7 @@ import io.github.saif64.bubblephone.call.paper
 import io.github.saif64.bubblephone.call.rememberFitted
 import io.github.saif64.bubblephone.calls.CallRow
 import io.github.saif64.bubblephone.calls.callDays
+import io.github.saif64.bubblephone.calls.kindIcon
 import io.github.saif64.bubblephone.calls.whatHappened
 import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.NextTime
@@ -305,12 +306,16 @@ private fun Bar(
     val mine = call.kind == CallKind.Outgoing
     val what = whatHappened(row, phrases)
     val label = @Composable {
-        Text(
-            stringResource(R.string.person_day, day, if (call.talked) what else what.replaceFirstChar(Char::lowercase)),
-            color = BubbleColors.TextSecondary,
-            fontSize = 13.sp,
-            maxLines = 1,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val ink = if (call.kind == CallKind.Missed) BubbleColors.MissedText else BubbleColors.TextSecondary
+            Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(13.dp), ink)
+            Text(
+                stringResource(R.string.person_day, day, if (call.talked) what else what.replaceFirstChar(Char::lowercase)),
+                color = BubbleColors.TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+            )
+        }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, if (mine) Alignment.End else Alignment.Start), Alignment.CenterVertically) {
         if (mine) label()

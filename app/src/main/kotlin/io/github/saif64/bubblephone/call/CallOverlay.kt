@@ -5,17 +5,18 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -26,16 +27,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +64,8 @@ import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.text.Clue
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 enum class OverlayKind { Banner, Pill }
@@ -100,6 +105,15 @@ class CallOverlay(
                 PixelFormat.TRANSLUCENT,
             )
         params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        if (kind == OverlayKind.Pill) {
+            // The island sits in the status bar, around the camera, so its window may go there.
+            params.flags = params.flags or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            params.fitInsetsTypes = 0
+            place(params)
+        }
         val view = ComposeView(window)
         view.setViewTreeLifecycleOwner(owner)
         view.setViewTreeSavedStateRegistryOwner(owner)
@@ -118,19 +132,51 @@ class CallOverlay(
                     }
 
                     OverlayKind.Pill -> {
-                        state.current?.let { call ->
-                            CallPill(call, onOpen, onDrag = { by ->
-                                params.x += by.x.roundToInt()
-                                params.y = (params.y + by.y.roundToInt()).coerceAtLeast(0)
-                                manager.updateViewLayout(view, params)
-                            })
-                        }
+                        // Turning the phone moves the camera, so the island follows it.
+                        val turned = LocalConfiguration.current.orientation
+                        val fit = remember(turned) { place(params) }
+                        LaunchedEffect(fit) { if (view.isAttachedToWindow) manager.updateViewLayout(view, params) }
+                        state.current?.let { call -> CallPill(call, fit, onOpen) }
                     }
                 }
             }
         }
         manager.addView(view, params)
         return Shown(kind, view, owner)
+    }
+
+    /**
+     * Puts the island's window over the camera hole when the hole is near the middle of the top edge, as
+     * iPhone's island sits over its cameras, and returns its size. One black shape then holds both the
+     * camera and the call, instead of a second island under the first. A phone with the hole in a corner,
+     * or with none, gets a plain island at the top middle.
+     */
+    private fun place(params: WindowManager.LayoutParams): IslandFit {
+        val density = window.resources.displayMetrics.density
+        val metrics = manager.currentWindowMetrics
+        val screen = metrics.bounds
+        val statusBar = metrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top
+        val hole =
+            metrics.windowInsets.displayCutout
+                ?.boundingRectTop
+                ?.takeUnless { it.isEmpty || abs(it.exactCenterX() - screen.exactCenterX()) > screen.width() * 0.15f }
+        val margin = ISLAND_MARGIN.value * density
+        var height = max(ISLAND_HEIGHT.value * density, (hole?.height() ?: 0) + 2 * margin)
+        val top =
+            if (hole != null) {
+                max(0f, hole.exactCenterY() - height / 2)
+            } else {
+                max(margin, (statusBar - height) / 2)
+            }
+        // The status bar lies above every app's overlay and takes the touches over it, so the island
+        // reaches a little below it, where a tap can open the call.
+        height = max(height, statusBar + ISLAND_TOUCH.value * density - top)
+        params.x = hole?.let { (it.exactCenterX() - screen.exactCenterX()).roundToInt() } ?: 0
+        params.y = top.roundToInt()
+        return IslandFit(
+            gap = hole?.let { ((it.width() + 2 * margin) / density).dp } ?: 0.dp,
+            height = (height / density).dp,
+        )
     }
 
     private class Shown(
@@ -185,7 +231,7 @@ fun CallBanner(
             Arrangement.spacedBy(10.dp),
             Alignment.CenterVertically,
         ) {
-            rememberPhoto(call.contact.photoUri ?: call.contact.thumbnailUri)?.let {
+            rememberPhoto(call.contact.photoUri ?: call.contact.thumbnailUri, 56.dp)?.let {
                 Image(it, contentDescription = null, Modifier.size(56.dp).clip(call.shape.shape), contentScale = ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
@@ -250,44 +296,75 @@ private fun RoundAction(
     }
 }
 
-/** The call on the line, small: who, and for how long. Tap to go back, drag it out of the way. */
+/** How wide the camera in the island's middle is, and how tall the island is. */
+data class IslandFit(
+    val gap: Dp = 0.dp,
+    val height: Dp = ISLAND_HEIGHT,
+)
+
+private val ISLAND_HEIGHT = 36.dp
+
+/** Black all round the camera hole, so the hole reads as part of the island. */
+private val ISLAND_MARGIN = 7.dp
+
+/** How far below the status bar the island reaches, to take a tap. */
+private val ISLAND_TOUCH = 12.dp
+
+/**
+ * The call on the line, as one black island around the camera: who on one side of the hole, how long on
+ * the other, like iPhone's. Tap to go back to the call.
+ */
 @Composable
 fun CallPill(
     call: LiveCall,
+    fit: IslandFit,
     onOpen: () -> Unit,
-    onDrag: (Offset) -> Unit,
 ) {
     val colors = call.colors
     val name = call.title(LocalContext.current)
     val elapsed by elapsedSince(call.activeSince)
-    Row(
-        Modifier
-            .padding(6.dp)
-            .pointerInput(Unit) {
-                detectDragGestures { change, by ->
-                    change.consume()
-                    onDrag(by)
-                }
-            }.squashClickable(Modifier.clip(CircleShape).background(colors.ground), stringResource(R.string.call_back_to), onOpen)
-            .heightIn(min = 48.dp)
-            .padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-        Arrangement.spacedBy(9.dp),
-        Alignment.CenterVertically,
-    ) {
-        Avatar(name, call.contact.thumbnailUri, 36.dp)
-        Text(
-            name,
-            Modifier.widthIn(max = 150.dp),
-            color = colors.text,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
-            color = colors.text,
-            fontWeight = FontWeight.SemiBold,
-            style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
-        )
+    val avatar = 24.dp
+    Layout(
+        content = {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(name, call.contact.photoUri ?: call.contact.thumbnailUri, avatar, initialSize = 11.sp)
+                Text(
+                    name,
+                    Modifier.widthIn(max = 96.dp),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
+                color = colors.knob,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+            )
+        },
+        modifier =
+            Modifier
+                .squashClickable(Modifier.clip(CircleShape).background(Color.Black), stringResource(R.string.call_back_to), onOpen)
+                .height(fit.height),
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val who = measurables[0].measure(loose)
+        val time = measurables[1].measure(loose)
+        val tall = constraints.minHeight
+        // The avatar sits in the round end like a ball in a cup; the time keeps the same distance on its side.
+        val start = ((tall - avatar.roundToPx()) / 2).coerceAtLeast(6.dp.roundToPx())
+        val end = start + 6.dp.roundToPx()
+        val side = maxOf(start + who.width, end + time.width) + 10.dp.roundToPx()
+        // Both sides as wide as the wider, so the camera stays in the middle.
+        val width = side * 2 + fit.gap.roundToPx()
+        layout(width, tall) {
+            who.place(start, (tall - who.height) / 2)
+            time.place(width - end - time.width, (tall - time.height) / 2)
+        }
     }
 }

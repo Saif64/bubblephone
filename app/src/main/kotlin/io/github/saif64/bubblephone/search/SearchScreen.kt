@@ -55,7 +55,7 @@ data class Found(
     val number: String,
     val name: String,
     val detail: String?,
-    val thumbnailUri: String?,
+    val photoUri: String?,
 )
 
 /** People by name, number or a note about them, then strangers in the call log. */
@@ -78,10 +78,11 @@ fun search(
         state.contacts.mapNotNull { person ->
             val key = numberKey(person.numbers.first())
             val matched = person.numbers.find(::hit)
+            val photo = person.photoUri ?: person.thumbnailUri
             when {
-                person.name.contains(words, ignoreCase = true) -> Found(key, person.numbers.first(), person.name, null, person.thumbnailUri)
-                matched != null -> Found(key, matched, person.name, matched, person.thumbnailUri)
-                key in noted -> Found(key, person.numbers.first(), person.name, noted[key]?.text, person.thumbnailUri)
+                person.name.contains(words, ignoreCase = true) -> Found(key, person.numbers.first(), person.name, null, photo)
+                matched != null -> Found(key, matched, person.name, matched, photo)
+                key in noted -> Found(key, person.numbers.first(), person.name, noted[key]?.text, photo)
                 else -> null
             }
         }
@@ -168,7 +169,7 @@ fun SearchScreen(
                 PersonRow(
                     hit.name,
                     hit.detail ?: state.lastTalk(hit.key)?.let { phrases.talked(it.at, state.now) } ?: hit.number,
-                    hit.thumbnailUri,
+                    hit.photoUri,
                     onOpen = { onPerson(hit.key) },
                     onCall = { onCall(hit.number) },
                 )

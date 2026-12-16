@@ -41,6 +41,7 @@ object BubbleIcons {
     val Shuffle = Lucide.drawable.lucide_ic_shuffle
     val Parcel = Lucide.drawable.lucide_ic_package
     val Outgoing = Lucide.drawable.lucide_ic_phone_outgoing
+    val Incoming = Lucide.drawable.lucide_ic_phone_incoming
     val Again = Lucide.drawable.lucide_ic_repeat
     val Settings = Lucide.drawable.lucide_ic_settings
 }

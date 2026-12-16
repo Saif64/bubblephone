@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.telecom.PhoneAccountHandle
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.data.ContactInfo
 import io.github.saif64.bubblephone.data.NextTime
 import io.github.saif64.bubblephone.design.ThemeMode
@@ -178,7 +179,7 @@ class CallScreenshotTest {
     @Test
     fun pill() =
         compose.snap {
-            CallPill(call("Nusrat", CallPalette.Violet).copy(phase = Phase.Dialing), {}, {})
+            CallPill(call("Nusrat", CallPalette.Violet).copy(phase = Phase.Dialing), IslandFit(gap = 26.dp), {})
         }
 
     private fun ringing(
