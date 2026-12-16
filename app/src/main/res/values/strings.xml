@@ -122,7 +122,8 @@
     <string name="calls_they_described">%1$s called, %2$s, %3$s</string>
     <string name="calls_you_described">%1$s, you called, %2$s, %3$s</string>
 
-    <string name="people_new">New</string>
+    <string name="people_favourites">Favourites</string>
+    <string name="people_add">Add</string>
     <string name="people_week">Saved for a week</string>
     <string name="people_everyone">Everyone</string>
     <string name="people_forgotten">Forgotten on %s, unless you keep it</string>

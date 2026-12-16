@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -23,11 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -81,15 +84,15 @@ fun PeopleScreen(
         item(key = "top") {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 top()
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.tab_people),
+                        stringResource(if (favourites.isEmpty()) R.string.tab_people else R.string.people_favourites),
                         Modifier.semantics { heading() },
                         color = BubbleColors.TextPrimary,
-                        style = BubbleType.headline(32f, 1f),
+                        style = BubbleType.headline(40f, 1f).copy(letterSpacing = (-1).sp),
                     )
                     PillButton(
-                        stringResource(R.string.people_new),
+                        stringResource(R.string.people_add),
                         onNew,
                         BubbleColors.Surface,
                         BubbleColors.TextPrimary,
@@ -99,9 +102,9 @@ fun PeopleScreen(
                     )
                 }
                 val photos = favourites.any { it.photoUri != null || it.thumbnailUri != null }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (pair in favourites.chunked(2)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (person in pair) {
                                 Tile(
                                     person,
@@ -175,56 +178,28 @@ private fun Tile(
     val ground = avatarColor(person.name)
     val ink = readableOn(ground)
     val photo = rememberPhoto(person.photoUri ?: person.thumbnailUri, PHOTO_WINDOW_WIDTH)
+    if (withPhotos) {
+        PhotoTile(person, detail, photo, ground, ink, modifier, onCall)
+        return
+    }
     Column(
         modifier
             .squashClickable(
-                Modifier.clip(RoundedCornerShape(if (withPhotos) 28.dp else 24.dp)).background(ground),
+                Modifier.clip(RoundedCornerShape(24.dp)).background(ground),
                 stringResource(R.string.call_person, person.name),
                 onCall,
-            ).heightIn(min = if (withPhotos) 164.dp else 104.dp)
-            .padding(if (withPhotos) PaddingValues(8.dp) else PaddingValues(horizontal = 14.dp, vertical = 13.dp)),
+            ).heightIn(min = 104.dp)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         Arrangement.SpaceBetween,
     ) {
-        if (withPhotos) {
-            if (photo != null) {
-                // A pill-shaped window, as in screen 13. A contact photo is square and the face sits high in it,
-                // so the crop keeps the upper part instead of cutting through the forehead.
-                Image(
-                    photo,
-                    contentDescription = null,
-                    Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(percent = 50)),
-                    alignment = BiasAlignment(0f, -0.35f),
-                    contentScale = ContentScale.Crop,
-                )
-            } else {
-                Text(
-                    initialOf(person.name),
-                    Modifier
-                        .height(92.dp)
-                        .padding(start = 8.dp)
-                        .alpha(0.28f)
-                        .clearAndSetSemantics {},
-                    color = ink,
-                    style = BubbleType.headline(92f, 1f),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (withPhotos) 8.dp else 0.dp), Arrangement.SpaceBetween) {
-            Headline(
-                AnnotatedString(person.name.substringBefore(' ')),
-                if (withPhotos) 24f else 26f,
-                Modifier.weight(1f),
-                ink,
-                line = 1f,
-                maxLines = 1,
-            )
-            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(if (withPhotos) 18.dp else 19.dp), ink)
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Headline(AnnotatedString(person.name.substringBefore(' ')), 26f, Modifier.weight(1f), ink, line = 1f, maxLines = 1)
+            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(19.dp), ink)
         }
         Text(
             detail,
-            Modifier.padding(horizontal = if (withPhotos) 8.dp else 0.dp).padding(bottom = if (withPhotos) 4.dp else 0.dp),
             color = ink,
-            fontSize = if (withPhotos) 12.5.sp else 13.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -232,32 +207,57 @@ private fun Tile(
     }
 }
 
+/** A favourite with a photo window on top, or their letter on a light tint, as in the favourites mockup. */
 @Composable
-private fun Week(
-    number: WeekNumber,
-    phrases: Phrases,
-    onOpen: () -> Unit,
-    onKeep: () -> Unit,
+private fun PhotoTile(
+    person: Contact,
+    detail: String,
+    photo: ImageBitmap?,
+    ground: Color,
+    ink: Color,
+    modifier: Modifier,
+    onCall: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(BubbleColors.Butter)
-            .clickable(onClick = onOpen)
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-        Arrangement.spacedBy(10.dp),
-        Alignment.CenterVertically,
+    Column(
+        modifier
+            .squashClickable(
+                Modifier.clip(RoundedCornerShape(28.dp)).background(ground),
+                stringResource(R.string.call_person, person.name),
+                onCall,
+            ).height(196.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(number.name, color = BubbleColors.OnLime, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.people_forgotten, phrases.weekday(number.until)), color = BubbleColors.OnLime, fontSize = 13.sp)
+        val window = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(22.dp))
+        if (photo != null) {
+            // A contact photo is square and the face sits high in it, so the crop keeps the upper part.
+            Image(photo, contentDescription = null, window, alignment = BiasAlignment(0f, -0.5f), contentScale = ContentScale.Crop)
+        } else {
+            Box(window.background(lerp(ground, Color.White, 0.65f)).clearAndSetSemantics {}, Alignment.Center) {
+                Text(initialOf(person.name), color = lerp(ground, Color.Black, 0.25f), style = BubbleType.headline(64f, 1f))
+            }
         }
-        PillButton(stringResource(R.string.people_keep), onKeep, Color.Transparent, BubbleColors.OnLime, height = 44.dp, side = 12.dp)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.spacedBy(6.dp), Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Headline(AnnotatedString(person.name.substringBefore(' ')), 26f, Modifier, ink, line = 1f, maxLines = 1)
+                Text(
+                    detail,
+                    Modifier.padding(top = 4.dp),
+                    color = ink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(Modifier.size(40.dp).background(ink, CircleShape), Alignment.Center) {
+                val phone = if (ink == Color.White) ground else Color.White
+                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(18.dp), phone)
+            }
+        }
     }
 }
 
-/** A name in a list, with a call button of its own. */
 @Composable
 fun PersonRow(
     name: String,
@@ -273,16 +273,17 @@ fun PersonRow(
             .background(BubbleColors.Surface)
             .drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
             .clickable(onClick = onOpen)
-            .heightIn(min = 63.dp)
-            .padding(horizontal = 14.dp),
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Avatar(name, photoUri, 38.dp, initialSize = 16.sp)
+        Avatar(name, photoUri, 44.dp, initialSize = 17.sp)
         Column(Modifier.weight(1f)) {
             Text(
                 name,
                 color = BubbleColors.TextPrimary,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 1.3.em,
                 maxLines = 1,
