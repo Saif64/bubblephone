@@ -37,8 +37,9 @@ jobs:
             echo "Goldens already match."
             exit 0
           fi
-          git -c user.name="github-actions[bot]" -c user.email="41898099+github-actions[bot]@users.noreply.github.com" \
-            commit -m "test: re-record screenshot goldens"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: re-record screenshot goldens"
           # The branch may have moved on while this ran; goldens are files of their own, so a rebase is safe.
           git pull --rebase origin "${BRANCH}"
           git push origin "HEAD:${BRANCH}"

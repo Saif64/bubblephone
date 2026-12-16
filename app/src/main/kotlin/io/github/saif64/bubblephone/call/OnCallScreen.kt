@@ -27,14 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
-import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.dashedPill
@@ -92,15 +85,15 @@ fun OnCallScreen(
 ) {
     val colors = call.colors
     Column(Modifier.fillMaxSize().background(colors.ground).padding(callPadding())) {
-        CallHeader(title, call.sim, colors)
+        CallHeader(title, call.sim, colors, photo = call.contact.photoUri ?: call.contact.thumbnailUri)
         // Scrolls only on a short screen or with large text, so End call is always in reach.
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 16.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp),
         ) {
             val fitted = rememberFitted(timer, TIMER_WIDTH, MAX_TIMER)
             val size = with(LocalDensity.current) { fitted.size.toSp() }
@@ -112,14 +105,14 @@ fun OnCallScreen(
                 softWrap = false,
                 overflow = TextOverflow.Visible,
             )
-            GrowingPill(title, call, minutes, lastCallMinutes, Modifier.padding(top = 16.dp))
+            GrowingPill(call, minutes, lastCallMinutes, Modifier.padding(top = 10.dp))
             if (lastCallMinutes != null) {
                 Text(
                     pluralStringResource(R.plurals.call_last_call, lastCallMinutes, lastCallMinutes),
-                    Modifier.padding(start = 2.dp, end = 2.dp, top = 10.dp),
+                    Modifier.padding(top = 8.dp),
                     color = colors.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
             if (other != null) {
@@ -135,12 +128,12 @@ fun OnCallScreen(
                 }
             }
             notes?.let {
-                Spacer(Modifier.height(35.dp))
+                Spacer(Modifier.height(20.dp))
                 it()
                 Spacer(Modifier.height(20.dp))
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(14.dp)) {
             if (onKey != null) Keys(colors.reply, Color.Transparent, colors.text, colors.text, onKey)
             val shown = if (onKey != null) listOf(CallControl.Mute, CallControl.Speaker, CallControl.Keypad) else CallControl.entries
             for (row in shown.chunked(3)) {
@@ -150,7 +143,7 @@ fun OnCallScreen(
                     }
                 }
             }
-            EndCall(colors, onEnd, Modifier.padding(top = 8.dp))
+            EndCall(colors, onEnd, Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -158,32 +151,26 @@ fun OnCallScreen(
 /** As long as the call so far, on the same scale as Calls. The dashes are the last call with that person. */
 @Composable
 private fun GrowingPill(
-    title: String,
     call: LiveCall,
     minutes: Float,
     lastCallMinutes: Int?,
     modifier: Modifier,
 ) {
     val colors = call.colors
-    BoxWithConstraints(modifier.fillMaxWidth().height(60.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(PILL_HEIGHT).clearAndSetSemantics {}) {
         if (lastCallMinutes != null) {
-            Box(Modifier.width(pillWidth(lastCallMinutes.toFloat()).coerceAtMost(maxWidth)).height(60.dp).dashedPill(colors.bar))
+            Box(Modifier.width(pillWidth(lastCallMinutes.toFloat()).coerceAtMost(maxWidth)).height(PILL_HEIGHT).dashedPill(colors.bar))
         }
-        Row(
+        Box(
             Modifier
                 .width(pillWidth(minutes).coerceAtMost(maxWidth))
-                .height(60.dp)
-                .background(colors.bar, RoundedCornerShape(30.dp))
-                .padding(start = 7.dp, end = 12.dp)
-                .clearAndSetSemantics {},
-            Arrangement.spacedBy(9.dp),
-            Alignment.CenterVertically,
-        ) {
-            Avatar(title, call.contact.photoUri ?: call.contact.thumbnailUri, 46.dp)
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+                .height(PILL_HEIGHT)
+                .background(colors.bar, RoundedCornerShape(PILL_HEIGHT / 2)),
+        )
     }
 }
+
+private val PILL_HEIGHT = 40.dp
 
 /** A call's length as a pill: 112 dp, and 4.2 dp more for each minute (spec, "Calls"). */
 fun pillWidth(minutes: Float): Dp = 112.dp + 4.2.dp * minutes
@@ -202,27 +189,27 @@ private fun Control(
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(26.dp))
             .toggleable(on, enabled, Role.Switch) { onClick() },
-        Arrangement.spacedBy(5.dp),
+        Arrangement.spacedBy(6.dp),
         Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier
-                .size(72.dp)
-                .background(if (on) colors.bar else colors.reply, if (on) SwitchedOnShape else RoundedCornerShape(26.dp)),
+                .size(68.dp)
+                .background(if (on) colors.knob else colors.reply, RoundedCornerShape(if (on) 22.dp else 34.dp)),
             Alignment.Center,
         ) {
             Icon(
                 painterResource(control.icon),
                 contentDescription = null,
-                Modifier.size(25.dp),
-                tint = if (on) colors.knob else colors.text,
+                Modifier.size(24.dp),
+                tint = if (on) OnInk else colors.text,
             )
         }
         Text(
             stringResource(control.label),
             color = colors.text,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
     }
@@ -237,13 +224,13 @@ internal fun EndCall(
     Row(
         modifier
             .fillMaxWidth()
-            .squashClickable(Modifier.clip(RoundedCornerShape(36.dp)).background(colors.bar), onClick = onEnd)
-            .heightIn(min = 72.dp),
-        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            .squashClickable(Modifier.clip(RoundedCornerShape(32.dp)).background(colors.bar), onClick = onEnd)
+            .heightIn(min = 64.dp),
+        Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
-        Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(18.dp), tint = Color.White)
-        Text(stringResource(R.string.call_end), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(24.dp), tint = Color.White)
+        Text(stringResource(R.string.call_end), color = Color.White, style = BubbleType.headline(20f, 1.2f))
     }
 }
 
@@ -253,6 +240,9 @@ internal fun Modifier.paper(): Modifier {
     return dropShadow(shape, Shadow(radius = 18.dp, spread = (-10).dp, color = Color.Black, offset = DpOffset(0.dp, 10.dp), alpha = 0.45f))
         .background(Color(0xFFFFFDF6), shape)
 }
+
+/** The icon on a switched-on control, which sits on the lime knob colour. */
+private val OnInk = Color(0xFF111113)
 
 internal val PaperInk = Color(0xFF111113)
 internal val PaperSoft = Color(0xFF55555C)

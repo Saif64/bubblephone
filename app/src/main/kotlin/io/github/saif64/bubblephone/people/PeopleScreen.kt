@@ -259,6 +259,32 @@ private fun PhotoTile(
 }
 
 @Composable
+private fun Week(
+    number: WeekNumber,
+    phrases: Phrases,
+    onOpen: () -> Unit,
+    onKeep: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(BubbleColors.Butter)
+            .clickable(onClick = onOpen)
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(number.name, color = BubbleColors.OnLime, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.people_forgotten, phrases.weekday(number.until)), color = BubbleColors.OnLime, fontSize = 13.sp)
+        }
+        PillButton(stringResource(R.string.people_keep), onKeep, Color.Transparent, BubbleColors.OnLime, height = 44.dp, side = 12.dp)
+    }
+}
+
+/** A name in a list, with a call button of its own. */
+@Composable
 fun PersonRow(
     name: String,
     detail: String,

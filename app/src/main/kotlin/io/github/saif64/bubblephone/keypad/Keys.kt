@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.call.lineBox
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.pressSquash
@@ -45,9 +47,9 @@ fun Keys(
 ) {
     // Phone keys read 1 2 3 in every language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(modifier, Arrangement.spacedBy(9.dp)) {
+        Column(modifier, Arrangement.spacedBy(10.dp)) {
             for (row in listOf("123", "456", "789", "*0#")) {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (key in row) Key(key, ground, border, text, soft, onKey, Modifier.weight(1f))
                 }
             }
@@ -67,11 +69,11 @@ private fun Key(
     modifier: Modifier,
 ) {
     val source = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(37.dp)
+    val shape = RoundedCornerShape(31.dp)
     Column(
         modifier
             .pressSquash(source)
-            .height(74.dp)
+            .height(62.dp)
             .clip(shape)
             .background(ground)
             .border(1.dp, border, shape)
@@ -90,22 +92,22 @@ private fun Key(
             "$key",
             Modifier.lineBox(
                 with(LocalDensity.current) {
-                    30.sp.toDp()
+                    28.sp.toDp()
                 },
             ),
             text,
-            style = BubbleType.headline(30f, 1f).copy(letterSpacing = 0.em),
+            style = BubbleType.headline(28f, 1f).copy(letterSpacing = 0.em),
         )
-        val letters = if (key == '0') "+" else KeyLetters[key]
+        val letters = if (key == '0') stringResource(R.string.keypad_zero_hold) else KeyLetters[key]
         if (letters != null) {
             Text(
                 letters,
                 // TalkBack says the digit; the letters under it are for the eye.
-                Modifier.padding(top = 3.dp).clearAndSetSemantics {},
+                Modifier.padding(top = 1.dp).clearAndSetSemantics {},
                 color = soft,
-                fontSize = 12.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.06.em,
+                letterSpacing = 0.15.em,
                 lineHeight = 1.em,
             )
         }

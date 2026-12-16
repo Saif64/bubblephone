@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -57,6 +58,7 @@ import io.github.saif64.bubblephone.call.rememberFitted
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
+import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.phone.Sim
 
@@ -95,7 +97,7 @@ fun KeypadScreen(
                 Modifier
                     .squashClickable(
                         Modifier
-                            .size(50.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(BubbleColors.Surface)
                             .border(1.dp, BubbleColors.Border, CircleShape),
@@ -106,7 +108,7 @@ fun KeypadScreen(
                 Icon(
                     painterResource(BubbleIcons.Close),
                     stringResource(R.string.keypad_close),
-                    Modifier.size(21.dp),
+                    Modifier.size(20.dp),
                     BubbleColors.TextPrimary,
                 )
             }
@@ -115,7 +117,12 @@ fun KeypadScreen(
         Typed(typed, onErase, onEraseAll)
         Box(Modifier.fillMaxWidth().height(1.dp).background(BubbleColors.Border))
         LazyColumn(Modifier.weight(1f)) {
-            items(rows, key = { it.match.contact.id }) { row -> Match(row) { onCall(row.match.number, null) } }
+            itemsIndexed(rows, key = {
+                _,
+                row,
+                ->
+                row.match.contact.id
+            }) { index, row -> Match(row, first = index == 0) { onCall(row.match.number, null) } }
         }
         Keys(
             BubbleColors.Surface,
@@ -125,7 +132,7 @@ fun KeypadScreen(
             onKey,
             Modifier.padding(top = 9.dp),
         )
-        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
             val enabled = typed.isNotEmpty()
             if (sims.size < 2) {
                 val label = sims.firstOrNull()?.label ?: stringResource(R.string.keypad_call)
@@ -145,6 +152,7 @@ fun KeypadScreen(
                         if (first) BubbleColors.OnAccent else BubbleColors.Surface,
                         enabled,
                         Modifier.weight(1f),
+                        badge = if (first) BubbleColors.OnAccent else BubbleColors.Lime,
                     ) { onCall(typed, sim) }
                 }
             }
@@ -159,18 +167,18 @@ private fun Typed(
     onErase: () -> Unit,
     onEraseAll: () -> Unit,
 ) {
-    Row(Modifier.padding(top = 20.dp, bottom = 8.dp).height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 22.dp, bottom = 16.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         // Shrinks for a long number, so every digit stays in view.
         BoxWithConstraints(Modifier.weight(1f)) {
             if (typed.isNotEmpty()) {
-                val size = rememberFitted(typed, maxWidth, 64.dp).size
+                val size = rememberFitted(typed, maxWidth, 48.dp).size
                 HeroText(typed, FittedText(listOf(typed), size, 1f), BubbleColors.TextPrimary)
             }
         }
         if (typed.isNotEmpty()) {
             Box(
                 Modifier
-                    .size(52.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .combinedClickable(
                         role = Role.Button,
@@ -194,6 +202,7 @@ private fun Typed(
 @Composable
 private fun Match(
     row: KeypadRow,
+    first: Boolean,
     onCall: () -> Unit,
 ) {
     val contact = row.match.contact
@@ -207,13 +216,25 @@ private fun Match(
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Avatar(contact.name, contact.photoUri ?: contact.thumbnailUri, 38.dp, initialSize = 16.sp)
+        Avatar(contact.name, contact.photoUri ?: contact.thumbnailUri, 44.dp, initialSize = 18.sp)
         Column(Modifier.weight(1f)) {
             Spelled(contact.name, row.match.range)
             Text(row.detail, color = BubbleColors.TextSecondary, fontSize = 13.sp, lineHeight = 1.3.em, maxLines = 1)
         }
-        Box(Modifier.size(44.dp), Alignment.Center) {
-            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(20.dp), BubbleColors.Link)
+        // The closest match gets the filled button, as in the mockup.
+        val button =
+            if (first) {
+                Modifier.background(BubbleColors.Link, CircleShape)
+            } else {
+                Modifier.border(1.dp, BubbleColors.Border, CircleShape).background(BubbleColors.Surface, CircleShape)
+            }
+        Box(Modifier.size(44.dp).then(button), Alignment.Center) {
+            Icon(
+                painterResource(BubbleIcons.Call),
+                contentDescription = null,
+                Modifier.size(20.dp),
+                if (first) Color.White else BubbleColors.Link,
+            )
         }
     }
 }
@@ -259,19 +280,40 @@ private fun CallButton(
     text: Color,
     enabled: Boolean,
     modifier: Modifier,
+    badge: Color? = null,
     onClick: () -> Unit,
 ) {
     val described = stringResource(R.string.keypad_call_with, label)
     Row(
         modifier
-            .squashClickable(Modifier.clip(RoundedCornerShape(31.dp)).background(ground), onClick = { if (enabled) onClick() })
-            .heightIn(min = 62.dp)
+            .squashClickable(Modifier.clip(RoundedCornerShape(30.dp)).background(ground), onClick = { if (enabled) onClick() })
+            .heightIn(min = 60.dp)
             .padding(horizontal = 18.dp)
             .semantics(mergeDescendants = true) { contentDescription = described },
-        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
-        Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(18.dp), text)
-        Text(label, color = text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (badge != null) {
+            // The SIM's first letter on a small square, as on the SIM label everywhere else.
+            Box(Modifier.size(22.dp).background(badge, RoundedCornerShape(6.dp)).clearAndSetSemantics {}, Alignment.Center) {
+                Text(
+                    label.take(1).uppercase(),
+                    color =
+                        if (badge ==
+                            BubbleColors.Lime
+                        ) {
+                            BubbleColors.OnLime
+                        } else {
+                            ground
+                        },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 1.em,
+                )
+            }
+        } else {
+            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(20.dp), text)
+        }
+        Text(label, color = text, style = BubbleType.headline(20f, 1.2f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -273,6 +273,7 @@
     <string name="keypad_erase">Delete the last digit</string>
     <string name="keypad_erase_all">Delete everything</string>
     <string name="keypad_call">Call</string>
+    <string name="keypad_zero_hold">+ HOLD</string>
     <string name="keypad_call_with">Call with %s</string>
     <string name="call_person">Call %s</string>
 
@@ -366,6 +367,7 @@
     <string name="call_island_close">Close the island</string>
     <string name="call_switch">Switch to %s</string>
     <string name="call_notes">Notes, saved with this call</string>
+    <string name="call_autosaved">Autosaved</string>
     <plurals name="call_last_call">
         <item quantity="one">The dashes show your last call, %d minute.</item>
         <item quantity="other">The dashes show your last call, %d minutes.</item>
