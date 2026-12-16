@@ -96,6 +96,14 @@
     </plurals>
     <string name="home_up">%s is up.</string>
 
+    <plurals name="calls_day_total">
+        <item quantity="one">%1$d call, %2$s</item>
+        <item quantity="other">%1$d calls, %2$s</item>
+    </plurals>
+    <plurals name="calls_day_count">
+        <item quantity="one">%d call</item>
+        <item quantity="other">%d calls</item>
+    </plurals>
     <string name="calls_they">They called</string>
     <string name="calls_you">You called</string>
     <string name="filter_all">All</string>
@@ -124,6 +132,17 @@
 
     <string name="person_edit">Edit contact</string>
     <string name="person_add">Add to contacts</string>
+    <string name="person_edit_short">Edit</string>
+    <string name="person_photo">%s\'s photo</string>
+    <string name="person_colour_from">Colour picked from the %1$s in %2$s\'s photo</string>
+    <string name="colour_red">red</string>
+    <string name="colour_orange">orange</string>
+    <string name="colour_yellow">yellow</string>
+    <string name="colour_green">green</string>
+    <string name="colour_teal">teal</string>
+    <string name="colour_blue">blue</string>
+    <string name="colour_purple">purple</string>
+    <string name="colour_pink">pink</string>
     <string name="person_call_from">Call from %s</string>
     <string name="person_next_time">Next time you talk</string>
     <string name="person_add_something">Add something</string>

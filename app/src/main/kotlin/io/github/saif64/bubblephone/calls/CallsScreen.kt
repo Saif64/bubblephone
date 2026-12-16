@@ -27,14 +27,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,8 +120,10 @@ fun CallsScreen(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.calls_they), color = BubbleColors.TextSecondary, fontSize = 13.sp)
-                Text(stringResource(R.string.calls_you), color = BubbleColors.TextSecondary, fontSize = 13.sp)
+                val side = Modifier.semantics { heading() }
+                val look = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+                Text("← " + stringResource(R.string.calls_they).uppercase(), side, BubbleColors.TextSecondary, style = look)
+                Text(stringResource(R.string.calls_you).uppercase() + " →", side, BubbleColors.TextSecondary, style = look)
             }
         }
         if (days.isEmpty() && state.loaded) {
@@ -132,13 +137,29 @@ fun CallsScreen(
         }
         days.forEachIndexed { i, day ->
             item(key = "day ${day.date}") {
-                Text(
-                    phrases.day(day.date, state.now),
-                    Modifier.padding(top = if (i == 0) 0.dp else 7.dp, bottom = 1.dp).semantics { heading() },
-                    color = BubbleColors.TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+                    Arrangement.SpaceBetween,
+                    Alignment.Bottom,
+                ) {
+                    Text(
+                        phrases.day(day.date, state.now),
+                        color = BubbleColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val count = day.rows.sumOf { it.times }
+                    val talked = day.rows.sumOf { row -> row.calls.filter { it.talked }.sumOf { it.minutes } }
+                    Text(
+                        if (talked > 0) {
+                            pluralStringResource(R.plurals.calls_day_total, count, count, phrases.minutes(talked))
+                        } else {
+                            pluralStringResource(R.plurals.calls_day_count, count, count)
+                        },
+                        color = BubbleColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
             }
             items(day.rows, key = { it.call.id }) { row ->
                 CallPillRow(state, row, phrases, notes[row.call.at]?.text.takeIf { filter == CallFilter.Notes }, onPerson)
@@ -176,7 +197,7 @@ private fun CallPillRow(
             Alignment.CenterVertically,
         ) {
             if (mine) Text(time, color = BubbleColors.TextSecondary, fontSize = 13.sp)
-            val shape = RoundedCornerShape(27.dp)
+            val shape = RoundedCornerShape(26.dp)
             val drawn =
                 when {
                     call.talked && mine -> {
@@ -195,17 +216,25 @@ private fun CallPillRow(
                 Modifier
                     .weight(1f, fill = false)
                     .squashClickable(drawn) { if (call.number != null) onPerson(call.key) }
-                    .heightIn(min = 54.dp)
-                    .widthIn(min = if (call.talked) pillWidth(call.minutes.toFloat()) else 0.dp)
-                    .padding(start = 8.dp, end = 20.dp),
-                Arrangement.spacedBy(9.dp),
+                    .heightIn(min = 52.dp)
+                    .widthIn(min = if (call.talked) pillWidth(call.minutes.toFloat()) else 150.dp)
+                    .padding(start = 6.dp, end = 14.dp),
+                Arrangement.spacedBy(10.dp),
                 Alignment.CenterVertically,
             ) {
-                Avatar(name, state.contact(call.key)?.let { it.photoUri ?: it.thumbnailUri }, 38.dp, initialSize = 16.sp)
+                // A photo gets a thin white ring, so it stands off the blue of your own calls.
+                Avatar(
+                    name,
+                    state.contact(call.key)?.let { it.photoUri ?: it.thumbnailUri },
+                    40.dp,
+                    initialSize = 16.sp,
+                    ring = Color.White,
+                )
                 Column {
                     Text(
                         name,
                         color = if (call.talked && mine) BubbleColors.OnAccent else BubbleColors.TextPrimary,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         lineHeight = 1.22.em,
                         maxLines = 1,
@@ -219,11 +248,12 @@ private fun CallPillRow(
                         }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         // Which way it went, as on every phone. The row's description already says it in words.
-                        Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(13.dp), detail)
+                        Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(12.dp), detail)
                         Text(
                             what,
                             color = detail,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             lineHeight = 1.22.em,
                             maxLines = 1,
                         )
