@@ -1,55 +1,41 @@
 # Releasing bubblePhone
 
-A `vMAJOR.MINOR.PATCH` tag builds a signed APK in GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and publishes it as a GitHub Release, the same way as [Bubble](https://github.com/Saif64/bubble/blob/main/RELEASING.md). bubblePhone has its own signing key ([ADR-004](.10x/adrs/004-own-signing-key.md)). Only the owner holds it, and it never goes in the repo.
+A `vMAJOR.MINOR.PATCH` tag builds an APK in GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and publishes it as a GitHub Release, the same way as [Bubble](https://github.com/Saif64/bubble/blob/main/RELEASING.md). bubblePhone is signed with **bubble's key** ([ADR-006](.10x/adrs/006-sign-with-bubbles-key.md)). Only the owner holds it, and it never goes in the repo.
 
-> **There is nothing to release yet.** You can do the one-time setup now. The app project exists; a release also needs the four secrets below.
+Without the signing secrets a tag still publishes, but the APK is unsigned (`bubblephone-vX.Y.Z-unsigned.apk`) and **Android won't install it**. Set the secrets, then run **Actions → Release → Run workflow** and pick the tag (not a branch): the run replaces the unsigned APK with a signed one.
 
 ## One-time setup (owner only)
 
-Run these yourself, outside the repo. No one else needs to see the key or the password.
+GitHub secrets belong to one repository, so bubble's four secrets must be added here too, with the same values and the same names. Run these yourself, on the computer that holds `~/bubble-keys/bubble-release.jks`. The password commands ask for the value, so nothing lands in your shell history.
 
-1. **Create the key.** It asks for a password; choose a strong one. The key uses the same password.
+```bash
+base64 -i ~/bubble-keys/bubble-release.jks | gh secret set BUBBLE_KEYSTORE_BASE64 --repo Saif64/bubblephone
+```
 
-   ```bash
-   mkdir -p ~/bubble-keys && keytool -genkeypair -v -keystore ~/bubble-keys/bubblephone-release.jks -storetype PKCS12 -alias bubblephone -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=bubblePhone"
-   ```
+```bash
+gh secret set BUBBLE_KEYSTORE_PASSWORD --repo Saif64/bubblephone
+```
 
-2. **Back it up now.** Copy `bubblephone-release.jks` and its password to two offline places. **If the key is lost, nobody can update bubblePhone in place:** they must uninstall it, which deletes their notes.
+```bash
+gh secret set BUBBLE_KEY_ALIAS --repo Saif64/bubblephone --body bubble
+```
 
-3. **Add the four repository secrets.** The password commands ask for the value, so nothing lands in your shell history. Use the same password for both.
+```bash
+gh secret set BUBBLE_KEY_PASSWORD --repo Saif64/bubblephone
+```
 
-   ```bash
-   base64 -i ~/bubble-keys/bubblephone-release.jks | gh secret set BUBBLEPHONE_KEYSTORE_BASE64 --repo Saif64/bubblephone
-   ```
+Check with `gh secret list --repo Saif64/bubblephone`. It shows names only.
 
-   ```bash
-   gh secret set BUBBLEPHONE_KEYSTORE_PASSWORD --repo Saif64/bubblephone
-   ```
+**One key, two apps:** if the key leaks or is lost, both apps are affected. Keep the two offline backups that bubble's setup asked for.
 
-   ```bash
-   gh secret set BUBBLEPHONE_KEY_PASSWORD --repo Saif64/bubblephone
-   ```
+**Optional, to test a signed build on your computer:** create `keystore.properties` in the repo root. It is gitignored. Without it, release builds are unsigned and debug builds are unaffected.
 
-   ```bash
-   gh secret set BUBBLEPHONE_KEY_ALIAS --repo Saif64/bubblephone --body bubblephone
-   ```
-
-   Check with `gh secret list --repo Saif64/bubblephone`. It shows names only.
-
-4. **Note the certificate's SHA-256.** It is public. Write it in [ADR-004](.10x/adrs/004-own-signing-key.md), so a release can be checked against it.
-
-   ```bash
-   keytool -list -v -keystore ~/bubble-keys/bubblephone-release.jks -alias bubblephone | grep SHA256
-   ```
-
-5. **Optional, to test a signed build on your computer:** create `keystore.properties` in the repo root. It is gitignored. Without it, release builds are unsigned and debug builds are unaffected.
-
-   ```properties
-   storeFile=/Users/you/bubble-keys/bubblephone-release.jks
-   storePassword=your-password
-   keyAlias=bubblephone
-   keyPassword=your-password
-   ```
+```properties
+storeFile=/Users/you/bubble-keys/bubble-release.jks
+storePassword=your-password
+keyAlias=bubble
+keyPassword=your-password
+```
 
 Never commit `*.jks`, `*.keystore` or `keystore.properties`.
 
@@ -72,7 +58,7 @@ The workflow fails if the three disagree.
 3. **Bump the version** in `app/build.gradle.kts`, commit it as `chore(release): 1.0.0` and push. Wait for CI.
 4. **Tag that commit and push the tag:** `git tag v1.0.0 && git push origin v1.0.0`.
 5. **Watch the run** in the Actions tab. It builds with the signing secrets, checks the version, the signature and that the app has no internet permission, then publishes. The job that publishes holds no secrets.
-6. **Check the Release.** The certificate SHA-256 in its notes must match step 4 of the setup. Download the APK, run `shasum -a 256 -c bubblephone-v1.0.0.apk.sha256`, install it, and make a call.
+6. **Check the Release.** The certificate SHA-256 in its notes must match bubble's: `keytool -list -v -keystore ~/bubble-keys/bubble-release.jks -alias bubble | grep SHA256`. Download the APK, run `shasum -a 256 -c bubblephone-v1.0.0.apk.sha256`, install it, and make a call.
 
 A debug build and a release build have different keys, so Android won't install one over the other. Uninstall the debug build first.
 

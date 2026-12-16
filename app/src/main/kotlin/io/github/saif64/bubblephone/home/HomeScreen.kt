@@ -342,7 +342,8 @@ private fun OftenPill(
             overflow = TextOverflow.Ellipsis,
         )
         Box(Modifier.size(32.dp).clip(RoundedCornerShape(corner)).background(ink), Alignment.Center) {
-            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(16.dp), ground)
+            // A dark button takes a white phone; a white one takes the pill's own colour.
+            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(16.dp), if (ink == Color.White) ground else Color.White)
         }
     }
 }
