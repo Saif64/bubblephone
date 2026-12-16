@@ -1,9 +1,13 @@
 name: Release
 
-# A tag like v1.0.0 builds the signed APK and publishes it as a GitHub Release (ADR-004, RELEASING.md).
+# A tag like v1.0.0 builds the APK and publishes it as a GitHub Release (ADR-006, RELEASING.md).
+# It is signed with bubble's key, from secrets named as in bubble's own repository. Without them the
+# release still goes out, unsigned, and says so. Run it again by hand on the tag, once the secrets are
+# set, to replace the APK with a signed one.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions: {}
 
@@ -42,30 +46,42 @@ jobs:
         with:
           cache-disabled: true
 
-      - name: Build signed release APK and run the no-INTERNET gate
+      # bubble's secret names: the two apps share one key (ADR-006). The build reads its own names.
+      - name: Build release APK and run the no-INTERNET gate
         env:
-          BUBBLEPHONE_KEYSTORE_BASE64: ${{ secrets.BUBBLEPHONE_KEYSTORE_BASE64 }}
-          BUBBLEPHONE_KEYSTORE_PASSWORD: ${{ secrets.BUBBLEPHONE_KEYSTORE_PASSWORD }}
-          BUBBLEPHONE_KEY_ALIAS: ${{ secrets.BUBBLEPHONE_KEY_ALIAS }}
-          BUBBLEPHONE_KEY_PASSWORD: ${{ secrets.BUBBLEPHONE_KEY_PASSWORD }}
+          BUBBLE_KEYSTORE_BASE64: ${{ secrets.BUBBLE_KEYSTORE_BASE64 }}
+          BUBBLEPHONE_KEYSTORE_PASSWORD: ${{ secrets.BUBBLE_KEYSTORE_PASSWORD }}
+          BUBBLEPHONE_KEY_ALIAS: ${{ secrets.BUBBLE_KEY_ALIAS }}
+          BUBBLEPHONE_KEY_PASSWORD: ${{ secrets.BUBBLE_KEY_PASSWORD }}
         run: |
-          for name in BUBBLEPHONE_KEYSTORE_BASE64 BUBBLEPHONE_KEYSTORE_PASSWORD BUBBLEPHONE_KEY_ALIAS BUBBLEPHONE_KEY_PASSWORD; do
-            if [ -z "${!name}" ]; then
-              echo "::error::Repository secret $name is not set (see RELEASING.md)"
-              exit 1
-            fi
+          missing=""
+          for name in BUBBLE_KEYSTORE_BASE64 BUBBLEPHONE_KEYSTORE_PASSWORD BUBBLEPHONE_KEY_ALIAS BUBBLEPHONE_KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
           done
-          printf '%s' "$BUBBLEPHONE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bubblephone-release.jks"
-          BUBBLEPHONE_KEYSTORE_FILE="$RUNNER_TEMP/bubblephone-release.jks" ./gradlew :app:assembleRelease :app:checkReleaseNoInternet
+          if [ -n "$missing" ]; then
+            echo "::warning::Signing secrets are not set (see RELEASING.md), so this release is unsigned"
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            ./gradlew :app:assembleRelease :app:checkReleaseNoInternet
+          else
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+            printf '%s' "$BUBBLE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bubblephone-release.jks"
+            BUBBLEPHONE_KEYSTORE_FILE="$RUNNER_TEMP/bubblephone-release.jks" ./gradlew :app:assembleRelease :app:checkReleaseNoInternet
+          fi
 
       - name: Verify the APK and write release files
         env:
           TAG: ${{ github.ref_name }}
         run: |
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          apk=app/build/outputs/apk/release/app-release.apk
+          if [ "$SIGNED" = true ]; then
+            apk=app/build/outputs/apk/release/app-release.apk
+            name="bubblephone-$TAG.apk"
+          else
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+            name="bubblephone-$TAG-unsigned.apk"
+          fi
           if [ ! -f "$apk" ]; then
-            echo "::error::$apk is missing, the release build was not signed"
+            echo "::error::$apk is missing"
             exit 1
           fi
 
@@ -79,20 +95,28 @@ jobs:
             echo "::error::The APK requests android.permission.INTERNET (see the design spec)"
             exit 1
           fi
-          certs=$("$build_tools/apksigner" verify --print-certs "$apk")
-          # Newer build-tools word the line "Signer (minSdkVersion=…) certificate …" rather than "Signer #1 certificate …".
-          cert_sha256=$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
-          [ -n "$cert_sha256" ] || cert_sha256=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
-          [ -n "$cert_sha256" ] || { echo "::error::Could not read the signing certificate"; exit 1; }
+          if [ "$SIGNED" = true ]; then
+            certs=$("$build_tools/apksigner" verify --print-certs "$apk")
+            # Newer build-tools word the line "Signer (minSdkVersion=…) certificate …" rather than "Signer #1 certificate …".
+            cert_sha256=$(sed -n 's/^Signer .*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
+            [ -n "$cert_sha256" ] || cert_sha256=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$certs" | head -n 1)
+            [ -n "$cert_sha256" ] || { echo "::error::Could not read the signing certificate"; exit 1; }
+          fi
 
           mkdir dist
-          cp "$apk" "dist/bubblephone-$TAG.apk"
-          (cd dist && sha256sum "bubblephone-$TAG.apk" > "bubblephone-$TAG.apk.sha256")
+          cp "$apk" "dist/$name"
+          (cd dist && sha256sum "$name" > "$name.sha256")
           {
-            echo "Download the APK below and open it to install. Updates: add this repository in Obtainium. See the README."
-            echo
-            echo "- APK SHA-256: \`$(cut -d' ' -f1 "dist/bubblephone-$TAG.apk.sha256")\`"
-            echo "- Signing certificate SHA-256: \`$cert_sha256\` (the same on every release)"
+            if [ "$SIGNED" = true ]; then
+              echo "Download the APK below and open it to install. Updates: add this repository in Obtainium. See the README."
+              echo
+              echo "- APK SHA-256: \`$(cut -d' ' -f1 "dist/$name.sha256")\`"
+              echo "- Signing certificate SHA-256: \`$cert_sha256\` (the same as bubble's, on every release)"
+            else
+              echo "This APK is **unsigned**, so Android will not install it yet. A signed APK replaces it once the signing secrets are set (RELEASING.md)."
+              echo
+              echo "- APK SHA-256: \`$(cut -d' ' -f1 "dist/$name.sha256")\`"
+            fi
             echo
           } > dist/notes.md
 
@@ -115,11 +139,20 @@ jobs:
           name: release
           path: dist
 
-      - name: Create the GitHub Release
+      # A second run on the same tag replaces the files and the notes, so a signed APK can follow an unsigned one.
+      - name: Create or update the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: >
-          gh release create "$TAG" "dist/bubblephone-$TAG.apk" "dist/bubblephone-$TAG.apk.sha256"
-          --repo "$GITHUB_REPOSITORY" --verify-tag
-          --title "bubblePhone $TAG" --notes-file dist/notes.md --generate-notes
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            for old in $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes
+            done
+            gh release upload "$TAG" dist/*.apk dist/*.sha256 --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file dist/notes.md
+          else
+            gh release create "$TAG" dist/*.apk dist/*.sha256 \
+              --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "bubblePhone $TAG" --notes-file dist/notes.md --generate-notes
+          fi

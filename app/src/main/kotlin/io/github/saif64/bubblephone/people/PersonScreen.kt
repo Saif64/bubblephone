@@ -1,5 +1,7 @@
 package io.github.saif64.bubblephone.people
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -33,12 +37,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -64,6 +78,7 @@ import io.github.saif64.bubblephone.call.paper
 import io.github.saif64.bubblephone.call.rememberFitted
 import io.github.saif64.bubblephone.calls.CallRow
 import io.github.saif64.bubblephone.calls.callDays
+import io.github.saif64.bubblephone.calls.kindIcon
 import io.github.saif64.bubblephone.calls.whatHappened
 import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.NextTime
@@ -78,6 +93,7 @@ import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
 import io.github.saif64.bubblephone.design.dashedPill
 import io.github.saif64.bubblephone.design.readableOn
+import io.github.saif64.bubblephone.design.rememberPhoto
 import java.time.Duration
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -113,54 +129,98 @@ fun PersonScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = bottom),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(ground, RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-                .padding(start = 16.dp, end = 16.dp, top = top, bottom = 20.dp),
-        ) {
-            val glass = Color.White.copy(alpha = 0.34f)
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, glass, ink, iconSize = 22.dp)
-                RoundButton(
-                    if (contact == null) BubbleIcons.AddPerson else BubbleIcons.Edit,
-                    stringResource(if (contact == null) R.string.person_add else R.string.person_edit),
-                    onEdit,
-                    glass,
-                    ink,
-                )
+        val photoUri = contact?.photoUri ?: contact?.thumbnailUri
+        val photo = rememberPhoto(photoUri, HERO_HEIGHT)
+        val picked = remember(photo) { photo?.let(::pickColour) }
+        val sim = state.simFor(key).takeIf { state.sims.size > 1 }
+        val callLabel = sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call)
+        if (photo != null) {
+            PhotoHero(photo, name, habit(calls, state.now, phrases), top, contact != null, onBack, onEdit)
+            val callGround = picked?.color ?: ground
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillButton(
+                        callLabel,
+                        { onCall(number) },
+                        callGround,
+                        readableOn(callGround),
+                        Modifier.weight(1f),
+                        BubbleIcons.Call,
+                        height = 54.dp,
+                        size = 16.sp,
+                    )
+                    PillButton(
+                        stringResource(R.string.call_text),
+                        { onText(number) },
+                        Color.White,
+                        BubbleColors.OnLime,
+                        Modifier.width(104.dp),
+                        icon = BubbleIcons.Text,
+                        height = 54.dp,
+                        size = 16.sp,
+                        border = Color(0xFFDCDAD2),
+                    )
+                }
+                if (picked != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(18.dp).background(picked.color, CircleShape))
+                        Text(
+                            stringResource(R.string.person_colour_from, stringResource(picked.name), name),
+                            color = Color(0xFF4A4945),
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
             }
-            BoxWithConstraints(Modifier.padding(top = 8.dp, bottom = 2.dp).semantics { heading() }) {
-                val fitted = rememberFitted(name, maxWidth, 100.dp)
-                Column { for (line in fitted.lines) HeroText(line, fitted, ink) }
-            }
-            Text(habit(calls, state.now, phrases), Modifier.padding(bottom = 16.dp), color = ink, fontWeight = FontWeight.Medium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val sim = state.simFor(key).takeIf { state.sims.size > 1 }
-                PillButton(
-                    sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call),
-                    { onCall(number) },
-                    BubbleColors.OnLime,
-                    Color.White,
-                    Modifier.weight(1f),
-                    BubbleIcons.Call,
-                    height = 54.dp,
-                    size = 16.sp,
-                )
-                PillButton(
-                    stringResource(R.string.call_text),
-                    { onText(number) },
-                    Color.White,
-                    BubbleColors.OnLime,
-                    icon = BubbleIcons.Text,
-                    height = 54.dp,
-                    size = 16.sp,
-                )
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(ground, RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
+                    .padding(start = 16.dp, end = 16.dp, top = top, bottom = 20.dp),
+            ) {
+                val glass = Color.White.copy(alpha = 0.34f)
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, glass, ink, iconSize = 22.dp)
+                    RoundButton(
+                        if (contact == null) BubbleIcons.AddPerson else BubbleIcons.Edit,
+                        stringResource(if (contact == null) R.string.person_add else R.string.person_edit),
+                        onEdit,
+                        glass,
+                        ink,
+                    )
+                }
+                BoxWithConstraints(Modifier.padding(top = 8.dp, bottom = 2.dp).semantics { heading() }) {
+                    val fitted = rememberFitted(name, maxWidth, 100.dp)
+                    Column { for (line in fitted.lines) HeroText(line, fitted, ink) }
+                }
+                Text(habit(calls, state.now, phrases), Modifier.padding(bottom = 16.dp), color = ink, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(
+                        callLabel,
+                        { onCall(number) },
+                        BubbleColors.OnLime,
+                        Color.White,
+                        Modifier.weight(1f),
+                        BubbleIcons.Call,
+                        height = 54.dp,
+                        size = 16.sp,
+                    )
+                    PillButton(
+                        stringResource(R.string.call_text),
+                        { onText(number) },
+                        Color.White,
+                        BubbleColors.OnLime,
+                        icon = BubbleIcons.Text,
+                        height = 54.dp,
+                        size = 16.sp,
+                    )
+                }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp).padding(top = 20.dp)) {
-            NextTimeCard(state.kept.nextTimes.filter { it.person == person }, onAdd, onTick)
-            Month(state, name, calls, ground, phrases)
+        Column(Modifier.padding(horizontal = if (photo != null) 20.dp else 16.dp).padding(top = if (photo != null) 16.dp else 20.dp)) {
+            NextTimeCard(state.kept.nextTimes.filter { it.person == person }, onAdd, onTick, flat = photo != null)
+            Month(state, name, calls, picked?.color ?: ground, phrases)
             val mine = remember(state.kept.notes, calls) { state.kept.notes.firstOrNull { it.person == person } }
             if (mine != null) LatestNote(mine.text, phrases.noteFrom(mine.callAt, state.now))
             if (contact != null) {
@@ -206,21 +266,21 @@ private fun NextTimeCard(
     items: List<NextTime>,
     onAdd: (String) -> Unit,
     onTick: (NextTime) -> Unit,
+    flat: Boolean = false,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     Column(
         Modifier
             .fillMaxWidth()
-            .rotate(-0.8f)
-            .paper()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+            .then(if (flat) Modifier.flatPaper() else Modifier.rotate(-0.8f).paper())
+            .padding(start = if (flat) 18.dp else 16.dp, end = 16.dp, top = if (flat) 16.dp else 14.dp, bottom = 12.dp),
     ) {
         Text(
             stringResource(R.string.person_next_time),
             Modifier.padding(bottom = 6.dp).semantics { heading() },
             color = PaperInk,
-            style = BubbleType.headline(21f, 1.2f),
+            style = BubbleType.headline(if (flat) 20f else 21f, 1.2f),
         )
         for (item in items) {
             Row(
@@ -305,12 +365,16 @@ private fun Bar(
     val mine = call.kind == CallKind.Outgoing
     val what = whatHappened(row, phrases)
     val label = @Composable {
-        Text(
-            stringResource(R.string.person_day, day, if (call.talked) what else what.replaceFirstChar(Char::lowercase)),
-            color = BubbleColors.TextSecondary,
-            fontSize = 13.sp,
-            maxLines = 1,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val ink = if (call.kind == CallKind.Missed) BubbleColors.MissedText else BubbleColors.TextSecondary
+            Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(13.dp), ink)
+            Text(
+                stringResource(R.string.person_day, day, if (call.talked) what else what.replaceFirstChar(Char::lowercase)),
+                color = BubbleColors.TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+            )
+        }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, if (mine) Alignment.End else Alignment.Start), Alignment.CenterVertically) {
         if (mine) label()
@@ -353,3 +417,124 @@ private fun LatestNote(
         }
     }
 }
+
+private val HERO_HEIGHT = 452.dp
+
+/** The card under a photo page: square-ish and straight, unlike the note pinned to the call screen. */
+private fun Modifier.flatPaper(): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return shadow(18.dp, shape, ambientColor = Color(0x14111113), spotColor = Color(0x14111113)).background(Color(0xFFFFFDF6), shape)
+}
+
+/** Their photo, big, with their name over it: as in the contact page with a photo. */
+@Composable
+private fun PhotoHero(
+    photo: ImageBitmap,
+    name: String,
+    habit: String,
+    top: Dp,
+    saved: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(HERO_HEIGHT)
+            .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .background(Color(0xFFB8D6E4)),
+    ) {
+        Image(
+            photo,
+            contentDescription = stringResource(R.string.person_photo, name),
+            Modifier.fillMaxSize(),
+            alignment = BiasAlignment(0f, -0.64f),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x59111113),
+                    0.24f to Color(0x00111113),
+                    0.46f to Color(0x00111113),
+                    1f to Color(0xD1111113),
+                ),
+            ),
+        )
+        val glass = Color.White.copy(alpha = 0.88f)
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = top + 8.dp), Arrangement.SpaceBetween) {
+            RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, glass, BubbleColors.OnLime, size = 44.dp, iconSize = 22.dp)
+            PillButton(
+                stringResource(if (saved) R.string.person_edit_short else R.string.person_add),
+                onEdit,
+                glass,
+                BubbleColors.OnLime,
+                icon = if (saved) BubbleIcons.Camera else BubbleIcons.AddPerson,
+                height = 44.dp,
+                size = 14.sp,
+                side = 16.dp,
+            )
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 22.dp)) {
+            BoxWithConstraints(Modifier.semantics { heading() }) {
+                val fitted = rememberFitted(name, maxWidth, 72.dp)
+                Column { for (line in fitted.lines) HeroText(line, fitted, Color.White) }
+            }
+            Text(habit, Modifier.padding(top = 8.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** The colour the call button takes from a photo, and its name for the line under it. */
+data class PickedColour(
+    val color: Color,
+    @StringRes val name: Int,
+)
+
+/**
+ * The strongest colour in a photo: the hue that covers the most of it, among pixels that are neither grey nor
+ * near black or white, darkened until white text reads on it. Null for a photo without one, such as black and white.
+ */
+fun pickColour(photo: ImageBitmap): PickedColour? {
+    val steps = 24
+    val pixels = photo.toPixelMap()
+    val weight = FloatArray(HUES)
+    val sums = Array(HUES) { FloatArray(3) }
+    val hsv = FloatArray(3)
+    for (i in 0 until steps) {
+        for (j in 0 until steps) {
+            val c = pixels[i * (photo.width - 1) / (steps - 1), j * (photo.height - 1) / (steps - 1)]
+            android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+            if (hsv[1] < 0.35f || hsv[2] < 0.25f || hsv[2] > 0.97f) continue
+            val bucket = (hsv[0] / (360f / HUES)).toInt().coerceIn(0, HUES - 1)
+            val w = hsv[1] * hsv[2]
+            weight[bucket] += w
+            sums[bucket][0] += c.red * w
+            sums[bucket][1] += c.green * w
+            sums[bucket][2] += c.blue * w
+        }
+    }
+    val best = weight.indices.maxBy { weight[it] }
+    if (weight[best] < steps * steps * 0.02f) return null
+    val w = weight[best]
+    var color = Color(sums[best][0] / w, sums[best][1] / w, sums[best][2] / w)
+    // White text needs a dark enough ground: about 4.5 to 1.
+    while (color.luminance() > 0.18f) color = lerp(color, Color.Black, 0.12f)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    return PickedColour(color, hueName(hsv[0]))
+}
+
+private const val HUES = 12
+
+@StringRes
+private fun hueName(hue: Float): Int =
+    when {
+        hue < 15f || hue >= 345f -> R.string.colour_red
+        hue < 40f -> R.string.colour_orange
+        hue < 65f -> R.string.colour_yellow
+        hue < 160f -> R.string.colour_green
+        hue < 195f -> R.string.colour_teal
+        hue < 255f -> R.string.colour_blue
+        hue < 290f -> R.string.colour_purple
+        else -> R.string.colour_pink
+    }

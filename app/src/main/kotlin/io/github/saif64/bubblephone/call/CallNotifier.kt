@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
@@ -19,7 +20,10 @@ import io.github.saif64.bubblephone.design.BubbleIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The call notification, in the call's own colour. */
+/**
+ * The call notification: in the call's own colour while it rings, and Android's own grey call card once you
+ * talk, so Android 16 can show it as a Live Update with the green chip in the status bar.
+ */
 class CallNotifier(
     private val context: Context,
 ) {
@@ -60,13 +64,13 @@ class CallNotifier(
                 .Builder(context, if (ringing && !quiet) INCOMING else ONGOING)
                 .setSmallIcon(BubbleIcons.Call)
                 .setContentIntent(open)
-                .setContentText(context.getString(call.phase.label))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
                 .setColor(call.colors.ground.toArgb())
-                .setColorized(true)
+        call.sim?.let { builder.setSubText(it.label) }
         if (ringing) {
+            builder.setContentText(context.getString(call.phase.label)).setColorized(true)
             if (!quiet) builder.setFullScreenIntent(open, true)
             builder
                 .setStyle(
@@ -78,7 +82,19 @@ class CallNotifier(
                     ),
                 )
         } else {
-            builder.setStyle(Notification.CallStyle.forOngoingCall(person, action(call.id, ACTION_END)))
+            builder
+                .setContentText(context.getString(if (call.phase == Phase.Active) R.string.call_ongoing else call.phase.label))
+                .setStyle(Notification.CallStyle.forOngoingCall(person, action(call.id, ACTION_END)))
+                .addAction(
+                    Notification.Action
+                        .Builder(
+                            Icon.createWithResource(context, BubbleIcons.Speaker),
+                            context.getString(R.string.call_speaker),
+                            action(call.id, ACTION_SPEAKER),
+                        ).build(),
+                )
+            // An ongoing call may stay in the status bar as a Live Update; colourised notifications may not.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) builder.setRequestPromotedOngoing(true)
             call.activeSince?.let {
                 builder
                     .setUsesChronometer(true)
@@ -113,6 +129,7 @@ class CallNotifier(
         const val ACTION_DECLINE = "decline"
         const val ACTION_END = "end"
         const val ACTION_CALL = "call"
+        const val ACTION_SPEAKER = "speaker"
         const val EXTRA_CALL = "call"
         private const val INCOMING = "incoming"
         private const val ONGOING = "ongoing"
@@ -120,7 +137,7 @@ class CallNotifier(
     }
 }
 
-/** Decline and Hang up on the call's notification, and Call on a missed call or a reminder. */
+/** Decline, Speaker and Hang up on the call's notification, and Call on a missed call or a reminder. */
 class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
@@ -132,6 +149,7 @@ class CallActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             CallNotifier.ACTION_DECLINE -> calls.decline(id)
             CallNotifier.ACTION_END -> calls.end(id)
+            CallNotifier.ACTION_SPEAKER -> calls.speaker(calls.state.value.route != AudioRoute.Speaker)
             CallNotifier.ACTION_CALL -> intent.data?.schemeSpecificPart?.let { graph.dialer.call(it) }
         }
     }

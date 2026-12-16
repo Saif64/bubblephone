@@ -25,6 +25,7 @@ object BubbleIcons {
     val Calls = Lucide.drawable.lucide_ic_history
     val Search = Lucide.drawable.lucide_ic_search
     val Edit = Lucide.drawable.lucide_ic_square_pen
+    val Camera = Lucide.drawable.lucide_ic_camera
     val Plus = Lucide.drawable.lucide_ic_plus
     val Block = Lucide.drawable.lucide_ic_ban
     val Week = Lucide.drawable.lucide_ic_clock
@@ -41,6 +42,7 @@ object BubbleIcons {
     val Shuffle = Lucide.drawable.lucide_ic_shuffle
     val Parcel = Lucide.drawable.lucide_ic_package
     val Outgoing = Lucide.drawable.lucide_ic_phone_outgoing
+    val Incoming = Lucide.drawable.lucide_ic_phone_incoming
     val Again = Lucide.drawable.lucide_ic_repeat
     val Settings = Lucide.drawable.lucide_ic_settings
 }

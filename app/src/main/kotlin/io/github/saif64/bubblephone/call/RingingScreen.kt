@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.squashClickable
@@ -155,9 +156,13 @@ internal fun CallHeader(
     text: String,
     sim: Sim?,
     colors: CallColors,
+    photo: String? = null,
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween) {
-        Text(text, Modifier.weight(1f, fill = false), color = colors.text, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Row(Modifier.weight(1f, fill = false), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            if (photo != null) Avatar(text, photo, 36.dp)
+            Text(text, color = colors.text, fontWeight = if (photo != null) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+        }
         if (sim != null) SimLabel(sim, colors.text, Modifier.padding(start = 12.dp))
     }
 }

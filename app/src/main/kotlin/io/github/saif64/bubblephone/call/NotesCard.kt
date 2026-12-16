@@ -20,7 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -46,13 +46,12 @@ fun NotesCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .rotate(0.8f)
-            .paper()
-            .padding(start = 17.dp, end = 17.dp, top = 14.dp, bottom = 18.dp),
+            .notesPaper()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(R.string.call_notes), color = PaperSoft, fontSize = 13.sp)
-            Icon(painterResource(BubbleIcons.Note), contentDescription = null, Modifier.size(17.dp), PaperSoft)
+            Text(stringResource(R.string.call_autosaved), color = PaperSoft, fontSize = 13.sp)
         }
         for (item in items) {
             Row(
@@ -96,4 +95,10 @@ fun TickBox(done: Boolean) {
     Box(Modifier.size(20.dp).then(drawn), Alignment.Center) {
         if (done) Icon(painterResource(BubbleIcons.Check), contentDescription = null, Modifier.size(14.dp), Color.White)
     }
+}
+
+/** The notes card as in the mockup: flat cream with a soft shadow. */
+private fun Modifier.notesPaper(): Modifier {
+    val shape = RoundedCornerShape(18.dp)
+    return shadow(20.dp, shape, ambientColor = Color(0x26111113), spotColor = Color(0x26111113)).background(Color(0xFFFFFDF6), shape)
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ fun Headline(
     color: Color = BubbleColors.Headline,
     line: Float = 1.05f,
     maxLines: Int = Int.MAX_VALUE,
+    inlineContent: Map<String, InlineTextContent> = emptyMap(),
 ) = Text(
     text,
     modifier.layout { measurable, constraints ->
@@ -57,6 +59,7 @@ fun Headline(
     style = BubbleType.headline(size, line),
     maxLines = maxLines,
     overflow = if (maxLines == 1) TextOverflow.Ellipsis else TextOverflow.Visible,
+    inlineContent = inlineContent,
 )
 
 /** Bricolage's own line height, in ems. */
