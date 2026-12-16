@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -79,6 +81,8 @@ fun KeypadScreen(
     onEraseAll: () -> Unit,
     onCall: (number: String, sim: Sim?) -> Unit,
     onClose: () -> Unit,
+    hint: String? = null,
+    onSave: () -> Unit = {},
 ) {
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     Column(
@@ -116,13 +120,13 @@ fun KeypadScreen(
         }
         Typed(typed, onErase, onEraseAll)
         Box(Modifier.fillMaxWidth().height(1.dp).background(BubbleColors.Border))
-        LazyColumn(Modifier.weight(1f)) {
-            itemsIndexed(rows, key = {
-                _,
-                row,
-                ->
-                row.match.contact.id
-            }) { index, row -> Match(row, first = index == 0) { onCall(row.match.number, null) } }
+        LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
+            itemsIndexed(rows, key = { _, row -> row.match.contact.id }) { index, row ->
+                Match(row, first = index == 0) { onCall(row.match.number, null) }
+            }
+            if (typed.count(Char::isDigit) >= SAVE_FROM && typed.none { it == '*' || it == '#' }) {
+                item(key = "save") { SaveLink(typed, onSave) }
+            }
         }
         Keys(
             BubbleColors.Surface,
@@ -157,7 +161,61 @@ fun KeypadScreen(
                 }
             }
         }
+        if (hint != null && typed.isNotEmpty()) {
+            Text(
+                hint,
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                color = BubbleColors.TextSecondary,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
+}
+
+/** Typed this far, a number is worth offering to save. */
+private const val SAVE_FROM = 5
+
+/** "+ Save 01712 34… as a new contact", as a link. */
+@Composable
+private fun SaveLink(
+    typed: String,
+    onSave: () -> Unit,
+) {
+    Text(
+        stringResource(R.string.keypad_save, spaced(typed)),
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onSave)
+            .heightIn(min = 44.dp)
+            .wrapContentHeight(Alignment.CenterVertically),
+        color = BubbleColors.Link,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** "Mobile, Bangladesh" once the digits tell: 013 to 019, or +880 then 13 to 19. Null rather than a guess. */
+fun numberPlace(typed: String): Int? {
+    if (typed.any { !it.isDigit() && it != '+' }) return null
+    val digits = typed.filter(Char::isDigit)
+    val local =
+        when {
+            typed.startsWith("+880") || (typed.startsWith("880") && digits.length > 3) -> "0" + digits.drop(3)
+            typed.startsWith("+") -> return null
+            else -> digits
+        }
+    return if (local.length >= 3 && local.startsWith("01") && local[2] in '3'..'9') R.string.keypad_mobile_bd else null
+}
+
+/** 01712 345678, split after the operator code as people write it. Anything else stays as typed. */
+fun spaced(typed: String): String {
+    if (typed.length <= 5 || typed.any { !it.isDigit() } || !typed.startsWith("01")) return typed
+    return typed.substring(0, 5) + " " + typed.substring(5)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -167,12 +225,18 @@ private fun Typed(
     onErase: () -> Unit,
     onEraseAll: () -> Unit,
 ) {
-    Row(Modifier.padding(top = 22.dp, bottom = 16.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(top = 22.dp, bottom = 16.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.Bottom) {
         // Shrinks for a long number, so every digit stays in view.
         BoxWithConstraints(Modifier.weight(1f)) {
             if (typed.isNotEmpty()) {
-                val size = rememberFitted(typed, maxWidth, 48.dp).size
-                HeroText(typed, FittedText(listOf(typed), size, 1f), BubbleColors.TextPrimary)
+                val shown = spaced(typed)
+                val size = rememberFitted(shown, maxWidth, 48.dp).size
+                Column {
+                    HeroText(shown, FittedText(listOf(shown), size, 1f), BubbleColors.TextPrimary)
+                    numberPlace(typed)?.let {
+                        Text(stringResource(it), Modifier.padding(top = 6.dp), color = BubbleColors.TextSecondary, fontSize = 13.sp)
+                    }
+                }
             }
         }
         if (typed.isNotEmpty()) {

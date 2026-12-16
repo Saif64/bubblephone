@@ -55,6 +55,18 @@
     </string-array>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
+    <string name="when_today">today</string>
+    <string name="when_yesterday">yesterday</string>
+    <string name="when_on">on %s</string>
+    <string name="when_in">in %s</string>
+    <string name="last_you_called_for">You called %1$s, %2$s</string>
+    <string name="last_you_called">You called %s</string>
+    <string name="last_they_called_for">Called you %1$s, %2$s</string>
+    <string name="last_they_called">Called you %s</string>
+    <plurals name="minutes_short">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
     <string name="talked_today">Talked today</string>
     <string name="talked_yesterday">Talked yesterday</string>
     <string name="talked_on">Talked on %s</string>
@@ -275,6 +287,9 @@
     <string name="keypad_erase_all">Delete everything</string>
     <string name="keypad_call">Call</string>
     <string name="keypad_zero_hold">+ HOLD</string>
+    <string name="keypad_mobile_bd">Mobile, Bangladesh</string>
+    <string name="keypad_save">+ Save %s… as a new contact</string>
+    <string name="keypad_last_sim">You last called %1$s from %2$s</string>
     <string name="keypad_call_with">Call with %s</string>
     <string name="call_person">Call %s</string>
 
