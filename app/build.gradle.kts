@@ -42,7 +42,7 @@ androidComponents {
     }
 }
 
-// Release signing (ADR-004). Values come from BUBBLEPHONE_* environment variables (CI) or a gitignored
+// Release signing (ADR-006: bubble's key). Values come from BUBBLEPHONE_* environment variables (CI) or a gitignored
 // keystore.properties at the repo root (local). If any of the four is missing the release build stays
 // unsigned, so debug builds and CI need no key.
 val keystoreProperties = providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
@@ -64,8 +64,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // MAJOR*10000 + MINOR*100 + PATCH (RELEASING.md).
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 10000
+        versionName = "1.0.0"
     }
 
     signingConfigs {
