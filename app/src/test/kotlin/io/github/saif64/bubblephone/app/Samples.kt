@@ -72,11 +72,11 @@ object Samples {
             person(7, "ছোট মামা", MAMA),
         )
 
-    /** Screen 1: Ammu rang twice, and Rafi is owed a call at six. */
+    /** Screen 1: Ammu rang twice, a stranger rang at 10:20, and Rafi is owed a call at six. */
     val waiting =
         state(
             at(15, 10, 30),
-            listOf(call(AMMU, Missed, at(15, 9, 31)), call(AMMU, Missed, at(15, 9, 12))) +
+            listOf(call(RIDER, Missed, at(15, 10, 20)), call(AMMU, Missed, at(15, 9, 31)), call(AMMU, Missed, at(15, 9, 12))) +
                 listOf(NUSRAT to 5, ABBU to 4, TANVIR to 3, SADIA to 2).flatMap { (n, times) ->
                     (1..times).map { call(n, Outgoing, at(14 - it, 10, 10), 3) }
                 },

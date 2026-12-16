@@ -89,7 +89,7 @@ fun CallsScreen(
                 }
             Row(
                 Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()),
-                Arrangement.spacedBy(7.dp),
+                Arrangement.spacedBy(8.dp),
             ) {
                 for (item in CallFilter.entries) {
                     Chip(
@@ -99,11 +99,7 @@ fun CallsScreen(
                             }
 
                             CallFilter.Missed -> {
-                                if (missedToday > 0 && filter == CallFilter.All) {
-                                    stringResource(R.string.filter_missed_count, missedToday)
-                                } else {
-                                    stringResource(R.string.filter_missed)
-                                }
+                                stringResource(R.string.filter_missed)
                             }
 
                             CallFilter.Strangers -> {
@@ -116,6 +112,13 @@ fun CallsScreen(
                         },
                         item == filter,
                         { filter = item },
+                        badge = missedToday.takeIf { item == CallFilter.Missed && it > 0 && filter == CallFilter.All },
+                        spoken =
+                            if (item == CallFilter.Missed && missedToday > 0 && filter == CallFilter.All) {
+                                stringResource(R.string.filter_missed_count, missedToday)
+                            } else {
+                                null
+                            },
                     )
                 }
             }
