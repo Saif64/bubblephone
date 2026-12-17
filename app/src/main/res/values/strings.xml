@@ -101,6 +101,48 @@
     <string name="home_owe">, and you owe %s a call at</string>
     <string name="home_owe_only">You owe %s a call at</string>
     <string name="home_next">Show the next person</string>
+    <string name="widget_birthday">Birthday today</string>
+    <string name="widget_turns">%1$s turns %2$d</string>
+    <string name="widget_drift">%1$s with %2$s</string>
+    <plurals name="widget_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="widget_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="widget_usually">
+        <item quantity="one">You usually talk every day</item>
+        <item quantity="other">You usually talk every %d days</item>
+    </plurals>
+    <string name="widget_left">%s left</string>
+    <string name="widget_minutes_open">Open minutes</string>
+    <string name="widget_pack_tonight">%s pack, ends tonight</string>
+    <plurals name="widget_pack_days">
+        <item quantity="one">%1$s pack, %2$d day to go</item>
+        <item quantity="other">%1$s pack, %2$d days to go</item>
+    </plurals>
+    <string name="widget_week_number">Saved for a week</string>
+    <string name="widget_keep_open">Keep %s or let it go</string>
+    <string name="widget_goes_tonight">Goes tonight</string>
+    <string name="widget_goes_tomorrow">Goes tomorrow</string>
+    <string name="widget_week_title">Your week in calls</string>
+    <string name="widget_week_total">%1$s with %2$s</string>
+    <string name="widget_week_busiest">Minutes by day, most on %s</string>
+    <string name="widget_week_top">Most with %1$s, %2$s</string>
+    <plurals name="widget_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="widget_strangers">
+        <item quantity="one">%d stranger</item>
+        <item quantity="other">%d strangers</item>
+    </plurals>
+    <plurals name="widget_blocked">
+        <item quantity="one">%d blocked</item>
+        <item quantity="other">%d blocked</item>
+    </plurals>
     <string name="home_often">You often call around now</string>
     <string name="home_clear">Nobody is waiting on you.</string>
     <string name="home_no_talk">No calls yet today.</string>
