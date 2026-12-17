@@ -41,10 +41,10 @@ class CallScreenshotTest {
         ringing("Rafi", CallPalette.Violet, RingingWords("Incoming call", "You said you would call at six.", null, busy), sim = work)
 
     @Test
-    fun pink_19() =
+    fun sky_19() =
         ringing(
             "Nusrat",
-            CallPalette.Pink,
+            CallPalette.Sky,
             RingingWords("Incoming call", "You talked today, for 12 minutes.", null, listOf("On my way", "Call you tonight")),
             PhotoShape.Cookie,
             "19-call-pink",
@@ -65,10 +65,10 @@ class CallScreenshotTest {
         )
 
     @Test
-    fun berry_23() =
+    fun amber_23() =
         ringing(
             "Ammu",
-            CallPalette.Berry,
+            CallPalette.Amber,
             RingingWords("Incoming call", "Ask about Thursday's check-up.", null, busy),
             PhotoShape.Flower,
             "23-call-berry",
@@ -106,7 +106,7 @@ class CallScreenshotTest {
         compose.snap {
             OnCallScreen(
                 title = "Nusrat",
-                call = call("Nusrat", CallPalette.Pink).copy(phase = Phase.Active),
+                call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
                 timer = "06:20",
                 minutes = 6.33f,
                 lastCallMinutes = 12,
@@ -178,7 +178,7 @@ class CallScreenshotTest {
     @Test
     fun banner() =
         compose.snap {
-            CallBanner(call("Nusrat", CallPalette.Pink), null, {}, {}, {})
+            CallBanner(call("Nusrat", CallPalette.Sky), null, {}, {}, {})
         }
 
     @Test
