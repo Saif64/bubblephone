@@ -225,6 +225,7 @@ fun Shell(
                             onStrangers = { open(STRANGERS) },
                             onMinutes = { open(MINUTES) },
                             onPrivacy = { context.openIfAny(Intent(Intent.ACTION_VIEW, POLICY.toUri())) },
+                            onForgetKeys = graph.keys::forgetAll,
                         )
                     }
 
@@ -293,7 +294,15 @@ fun Shell(
                                                 .padding(horizontal = 16.dp),
                                         ) {
                                             bar()
-                                            HomeScreen(state, onCall, onText, onPerson, onMinutes = { open(MINUTES) })
+                                            val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                                            HomeScreen(
+                                                state,
+                                                onCall,
+                                                onText,
+                                                onPerson,
+                                                widgets = settings.widgets,
+                                                onMinutes = { open(MINUTES) },
+                                            )
                                         }
                                     }
 
