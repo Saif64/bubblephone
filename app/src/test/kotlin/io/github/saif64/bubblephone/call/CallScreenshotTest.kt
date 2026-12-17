@@ -1,6 +1,5 @@
 package io.github.saif64.bubblephone.call
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.telecom.PhoneAccountHandle
 import androidx.compose.ui.graphics.asImageBitmap
@@ -47,7 +46,7 @@ class CallScreenshotTest {
             CallPalette.Sky,
             RingingWords("Incoming call", "You talked today, for 12 minutes.", null, listOf("On my way", "Call you tonight")),
             PhotoShape.Cookie,
-            "19-call-pink",
+            "nusrat",
         )
 
     @Test
@@ -61,7 +60,7 @@ class CallScreenshotTest {
             CallPalette.Forest,
             RingingWords("Incoming call", "It's 3:41 at night in Toronto.", null, listOf("Is everything ok?", "I'll call at six")),
             PhotoShape.Clover,
-            "22-call-forest",
+            "bhaiya",
         )
 
     @Test
@@ -71,7 +70,7 @@ class CallScreenshotTest {
             CallPalette.Amber,
             RingingWords("Incoming call", "Ask about Thursday's check-up.", null, busy),
             PhotoShape.Flower,
-            "23-call-berry",
+            "ammu-flower",
         )
 
     @Test
@@ -206,7 +205,7 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
-                photo = photoIn("12-ringing-photo"),
+                photo = photoIn("ammu"),
                 ring = 0.35f,
             )
         }
@@ -234,7 +233,7 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
-                photo = photoIn("12-ringing-photo"),
+                photo = photoIn("ammu"),
                 ring = 0.35f,
             )
         }
@@ -318,9 +317,8 @@ class CallScreenshotTest {
         palette: CallPalette,
     ) = LiveCall(1, "01000482019", ContactInfo(name), personal, Phase.Ringing, null, palette, PhotoShape.Cookie)
 
-    /** The face drawn in a mockup, cut out where the photo lies. */
-    private fun photoIn(screen: String) =
-        Bitmap.createBitmap(BitmapFactory.decodeFile("../design/screens/$screen.png"), 84, 202, 644, 644).asImageBitmap()
+    /** A face cut from the first mockups, with their pink turned blue. */
+    private fun photoIn(name: String) = BitmapFactory.decodeFile("src/test/resources/faces/$name.png").asImageBitmap()
 
     private companion object {
         val PHONE_SPEAKER = listOf(RouteOption(AudioRoute.Earpiece), RouteOption(AudioRoute.Speaker))

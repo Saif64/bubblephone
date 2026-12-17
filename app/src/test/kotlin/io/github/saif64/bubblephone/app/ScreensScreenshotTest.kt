@@ -1,15 +1,20 @@
 package io.github.saif64.bubblephone.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.calls.CallsScreen
 import io.github.saif64.bubblephone.data.Look
+import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.ThemeMode
+import io.github.saif64.bubblephone.home.GlanceWidgets
 import io.github.saif64.bubblephone.home.HomeScreen
 import io.github.saif64.bubblephone.look.LookScreen
 import io.github.saif64.bubblephone.minutes.MinutesScreen
@@ -75,6 +80,16 @@ class ScreensScreenshotTest {
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun calls_360x800_font130() = tab(Tab.Calls, fontScale = 1.3f) { CallsScreen(Samples.calls, it, { Bar(Samples.calls) }, {}) }
+
+    @Test
+    fun widgets_24() =
+        compose.snap {
+            val state = Samples.waiting
+            val phrases = Phrases(LocalContext.current, state.zone)
+            Column(Modifier.fillMaxSize().background(BubbleColors.Background).padding(top = 44.dp).padding(horizontal = 16.dp)) {
+                GlanceWidgets(state, phrases, {}, {}, {})
+            }
+        }
 
     @Test
     fun look_14() = compose.snap { Looks() }
