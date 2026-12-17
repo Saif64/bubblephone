@@ -204,6 +204,7 @@ private fun OnTheLine(
         )
         return
     }
+    val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val other = state.calls.find { it.id != call.id && it.phase == Phase.Held }
     val heldFor by elapsedSince(other?.heldSince)
     var replayed by rememberSaveable(call.id) { mutableStateOf(false) }
@@ -236,6 +237,8 @@ private fun OnTheLine(
             ),
         held = other?.let { HeldCall(it.title(context), clock(heldFor / 1000).removePrefix("0"), call.canMerge || it.canMerge) },
         keys = if (replayed || locked) emptyList() else info.keys,
+        photo = rememberPhoto(call.contact.photoUri.takeIf { !(locked && settings.hideNames) }, PHOTO_SIZE),
+        ring = info.lastTalk?.takeIf { call.activeSince != null && it.seconds > 0 }?.let { elapsed / (it.seconds * 1000f) },
         routes = state.routes,
         route = if (state.route == AudioRoute.Wired) AudioRoute.Wired else state.route,
         onControl = { control ->
@@ -431,3 +434,6 @@ internal fun withKind(
         line == null -> kind
         else -> kind + " \u00B7 " + line.removeSuffix(".").replaceFirstChar { it.lowercaseChar() }
     }
+
+/** As big as the on-call picture gets, so the photo is decoded once at the size it is shown. */
+private val PHOTO_SIZE = 220.dp

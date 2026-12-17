@@ -2,9 +2,11 @@ package io.github.saif64.bubblephone.call
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -30,12 +32,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -103,6 +115,8 @@ fun OnCallScreen(
     onLater: (RemindIn) -> Unit,
     onEnd: () -> Unit,
     onKey: ((Char) -> Unit)? = null,
+    photo: ImageBitmap? = null,
+    ring: Float? = null,
     notes: (@Composable () -> Unit)? = null,
 ) {
     val colors = call.colors
@@ -122,29 +136,38 @@ fun OnCallScreen(
                 call.sim != null -> SimLabel(call.sim, colors.text)
             }
         }
-        // Scrolls only on a short screen or with large text, so End call is always in reach.
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 14.dp),
-            Arrangement.spacedBy(12.dp),
-        ) {
-            val fitted = rememberFitted(timer, TIMER_WIDTH, MAX_TIMER)
-            val size = with(LocalDensity.current) { fitted.size.toSp() }
-            Text(
-                timer,
-                Modifier.semantics { heading() }.lineBox(fitted.size),
-                color = colors.text,
-                style = heroStyle(fitted.size).copy(fontSize = size, letterSpacing = (-0.035).em, fontFeatureSettings = "tnum"),
-                softWrap = false,
-                overflow = TextOverflow.Visible,
-            )
-            if (held != null) HeldBar(held, colors, onSwap, onMerge)
-            if (keys.isNotEmpty() && onKey == null) PressedLast(keys, onPressAgain)
-            notes?.invoke()
+        // Scrolls only on a short screen or with large text, so End call is always in reach. The picture takes
+        // whatever room the rest leaves, and steps aside when there is too little.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val room = constraints.maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                PictureOverRest(
+                    room = room,
+                    picture = { Picture(title, call, photo, ring) },
+                ) {
+                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+                        val fitted = rememberFitted(timer, TIMER_WIDTH, MAX_TIMER)
+                        val size = with(LocalDensity.current) { fitted.size.toSp() }
+                        Text(
+                            timer,
+                            Modifier.semantics { heading() }.lineBox(fitted.size),
+                            color = colors.text,
+                            style =
+                                heroStyle(fitted.size).copy(
+                                    fontSize = size,
+                                    letterSpacing = (-0.035).em,
+                                    fontFeatureSettings = "tnum",
+                                    textAlign = TextAlign.Center,
+                                ),
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                        )
+                        if (held != null) HeldBar(held, colors, onSwap, onMerge)
+                        if (keys.isNotEmpty() && onKey == null) PressedLast(keys, onPressAgain)
+                        notes?.invoke()
+                    }
+                }
+            }
         }
         Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), Arrangement.spacedBy(14.dp)) {
             if (onKey != null) Keys(colors.reply, Color.Transparent, colors.text, colors.text, onKey)
@@ -163,6 +186,94 @@ fun OnCallScreen(
                 }
             }
             EndCall(colors, onEnd, Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/**
+ * [picture] above [rest], centred. [rest] is measured first; the picture is as big as the room left over allows,
+ * up to [MAX_PICTURE], and is left out below [MIN_PICTURE] so a short screen keeps the time and the controls.
+ */
+@Composable
+private fun PictureOverRest(
+    room: Int,
+    picture: @Composable () -> Unit,
+    rest: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(picture, rest)) { (pictures, rests), constraints ->
+        val gap = PICTURE_GAP.roundToPx()
+        val top = PICTURE_TOP.roundToPx()
+        val below = rests.first().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val side =
+            minOf(MAX_PICTURE.roundToPx(), room - below.height - gap - top - BOTTOM_AIR.roundToPx(), constraints.maxWidth)
+        val shown = side >= MIN_PICTURE.roundToPx()
+        val above = if (shown) pictures.first().measure(Constraints.fixed(side, side)) else null
+        val pictureHeight = above?.let { it.height + gap + top } ?: top
+        layout(constraints.maxWidth, pictureHeight + below.height) {
+            above?.place((constraints.maxWidth - above.width) / 2, top)
+            below.place((constraints.maxWidth - below.width) / 2, pictureHeight)
+        }
+    }
+}
+
+/**
+ * The caller's photo in the call's expressive shape, or their first letter in it, inside a ring that fills
+ * towards how long you talked last time.
+ */
+@Composable
+private fun Picture(
+    title: String,
+    call: LiveCall,
+    photo: ImageBitmap?,
+    ring: Float?,
+) {
+    val colors = call.colors
+    val shape = call.shape.shape
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics {}
+            .drawBehind {
+                if (ring == null) return@drawBehind
+                val stroke = RING_WIDTH.toPx()
+                val inset = stroke / 2
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                drawArc(colors.reply, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                drawArc(
+                    colors.bar,
+                    -90f,
+                    360f * ring.coerceIn(0f, 1f),
+                    false,
+                    Offset(inset, inset),
+                    arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }.padding(RING_WIDTH + RING_GAP),
+        Alignment.Center,
+    ) {
+        if (photo != null) {
+            Image(
+                photo,
+                contentDescription = null,
+                Modifier.fillMaxSize().clip(shape),
+                contentScale = ContentScale.Crop,
+                alignment = FaceAlignment,
+            )
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize().background(colors.reply, shape), Alignment.Center) {
+                val letter = title.firstOrNull { it.isLetter() }
+                if (call.contact.name != null && letter != null) {
+                    val size = with(LocalDensity.current) { (maxWidth * LETTER_SHARE).toSp() }
+                    Text(
+                        letter.uppercase(),
+                        color = colors.text,
+                        style = BubbleType.headline(LETTER_OPSZ, 1f).copy(fontSize = size),
+                        maxLines = 1,
+                    )
+                } else {
+                    Icon(painterResource(BubbleIcons.People), contentDescription = null, Modifier.size(maxWidth * 0.36f), colors.text)
+                }
+            }
         }
     }
 }
@@ -456,4 +567,14 @@ internal val PaperSoft = Color(0xFF55555C)
 private val Tile = Color(0xFFF1F0EA)
 
 private val TIMER_WIDTH = 350.dp
-private val MAX_TIMER = 96.dp
+private val MAX_TIMER = 72.dp
+private val MAX_PICTURE = 220.dp
+private val MIN_PICTURE = 96.dp
+private val PICTURE_TOP = 12.dp
+private val PICTURE_GAP = 14.dp
+private val BOTTOM_AIR = 12.dp
+private val RING_WIDTH = 6.dp
+private val RING_GAP = 6.dp
+private const val LETTER_SHARE = 0.42f
+private const val LETTER_OPSZ = 72f
+private val FaceAlignment = BiasAlignment(0f, -0.4f)
