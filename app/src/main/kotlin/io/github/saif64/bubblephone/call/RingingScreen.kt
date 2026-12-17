@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
@@ -433,57 +434,53 @@ private fun SlideBar(
                 .fillMaxWidth()
                 .height(BAR)
                 .background(colors.bar, RoundedCornerShape(BAR / 2))
-                .padding(horizontal = 24.dp),
+                .padding(start = 26.dp, end = 10.dp),
             Alignment.Center,
         ) {
-            // From the middle to either end, less the knob's own half and a little of the bar's edge.
-            val reach = constraints.maxWidth / 2f - with(LocalDensity.current) { (KNOB / 2 - 14.dp).toPx() }
-            // Two equal halves around the knob, so it sits in the very middle whatever the words' lengths.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Row(
-                        Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClick = onDecline),
-                        Arrangement.spacedBy(8.dp),
-                        Alignment.CenterVertically,
-                    ) {
-                        Icon(painterResource(BubbleIcons.Close), contentDescription = null, Modifier.size(18.dp), tint = Color.White)
-                        Text(stringResource(R.string.call_decline), color = Color.White, style = big, maxLines = 1)
-                    }
-                    Text("\u2039 \u2039", Modifier.padding(end = 8.dp).clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
+            // From its place near the middle to either end of the bar.
+            val reach = (constraints.maxWidth - with(LocalDensity.current) { KNOB.toPx() }) / 2f
+            // Spread as on the board: Decline, the arrows, the knob, the arrows, Answer.
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(
+                    Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClick = onDecline),
+                    Arrangement.spacedBy(8.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(BubbleIcons.Close), contentDescription = null, Modifier.size(18.dp), tint = Color.White)
+                    Text(stringResource(R.string.call_decline), color = Color.White, style = big, maxLines = 1)
                 }
-                Box(Modifier.size(KNOB))
-                Row(Modifier.weight(1f), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text("\u203A \u203A", Modifier.padding(start = 8.dp).clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
-                    Text(answer, Modifier.clearAndSetSemantics {}, color = Color.White, style = big, maxLines = 1)
-                }
-            }
-            Box(
-                Modifier
-                    .offset { IntOffset(knob.value.roundToInt(), 0) }
-                    .draggable(
-                        rememberDraggableState { delta ->
-                            scope.launch { knob.snapTo((knob.value + delta).coerceIn(-reach, reach)) }
-                        },
-                        Orientation.Horizontal,
-                        onDragStopped = {
-                            if (abs(knob.value) > reach * FAR_ENOUGH) {
-                                if (knob.value > 0) onAnswer() else onDecline()
+                Text("\u2039 \u2039", Modifier.clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
+                Box(
+                    Modifier
+                        .offset { IntOffset(knob.value.roundToInt(), 0) }
+                        .draggable(
+                            rememberDraggableState { delta ->
+                                scope.launch { knob.snapTo((knob.value + delta).coerceIn(-reach, reach)) }
+                            },
+                            Orientation.Horizontal,
+                            onDragStopped = {
+                                if (abs(knob.value) > reach * FAR_ENOUGH) {
+                                    if (knob.value > 0) onAnswer() else onDecline()
+                                }
+                                scope.launch { knob.animateTo(0f, back) }
+                            },
+                        ).zIndex(1f)
+                        .size(KNOB)
+                        .background(colors.knob, CircleShape)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = answer
+                            onClick(answer) {
+                                onAnswer()
+                                true
                             }
-                            scope.launch { knob.animateTo(0f, back) }
                         },
-                    ).size(KNOB)
-                    .background(colors.knob, CircleShape)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = answer
-                        onClick(answer) {
-                            onAnswer()
-                            true
-                        }
-                    },
-                Alignment.Center,
-            ) {
-                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(26.dp), tint = colors.bar)
+                    Alignment.Center,
+                ) {
+                    Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(26.dp), tint = colors.bar)
+                }
+                Text("\u203A \u203A", Modifier.clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
+                Text(answer, Modifier.padding(end = 12.dp).clearAndSetSemantics {}, color = Color.White, style = big, maxLines = 1)
             }
         }
     }
