@@ -308,8 +308,7 @@ fun PersonRow(
                 onLongClickLabel = onLong?.let { stringResource(R.string.menu_more, name) },
                 onLongClick = onLong,
                 onClick = onOpen,
-            )
-            .heightIn(min = 60.dp)
+            ).heightIn(min = 60.dp)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,

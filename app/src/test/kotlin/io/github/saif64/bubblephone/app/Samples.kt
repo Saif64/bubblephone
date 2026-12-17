@@ -15,6 +15,7 @@ import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.data.Reminder
 import io.github.saif64.bubblephone.data.WeekNumber
 import io.github.saif64.bubblephone.phone.Sim
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -83,7 +84,7 @@ object Samples {
                 },
             Kept(
                 reminders = listOf(Reminder("1000000002", RAFI, at(15, 18))),
-                packs = listOf(Pack("1", 300, at(1, 0), java.time.LocalDate.of(2026, 12, 18).toEpochDay())),
+                packs = listOf(Pack("1", 300, at(1, 0), LocalDate.of(2026, 12, 18).toEpochDay())),
             ),
         )
 

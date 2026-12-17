@@ -11,7 +11,13 @@ import java.time.ZoneId
 
 class GlanceTest {
     private val zone = ZoneId.of("Asia/Dhaka")
-    private val now = LocalDate.of(2026, 12, 15).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+    private val now =
+        LocalDate
+            .of(2026, 12, 15)
+            .atTime(12, 0)
+            .atZone(zone)
+            .toInstant()
+            .toEpochMilli()
     private val day = 86_400_000L
 
     private fun call(

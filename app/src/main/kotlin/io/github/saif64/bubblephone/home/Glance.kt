@@ -41,12 +41,10 @@ internal fun parseBirthday(raw: String): Triple<Int?, Int, Int>? {
     val text = raw.trim().substringBefore('T')
     val parts =
         when {
-            text.startsWith("--") -> listOf(null) + text.removePrefix("--").split('-').map(String::toIntOrNull)
-            text.length == 8 && text.all(Char::isDigit) -> {
-                listOf(text.take(4), text.substring(4, 6), text.substring(6)).map(String::toIntOrNull)
-            }
-            else -> text.split('-').map(String::toIntOrNull)
-        }
+            text.startsWith("--") -> listOf(null) + text.removePrefix("--").split('-')
+            text.length == 8 && text.all(Char::isDigit) -> listOf(text.take(4), text.substring(4, 6), text.substring(6))
+            else -> text.split('-')
+        }.map { it?.toIntOrNull() }
     if (parts.size != 3) return null
     val month = parts[1] ?: return null
     val day = parts[2] ?: return null
@@ -73,12 +71,12 @@ fun drifting(
     now: Long,
     zone: ZoneId,
 ): Drift? {
-    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+    val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone).toEpochDay()
     val since = now - WINDOW_DAYS * DAY_MS
     val days = HashMap<String, MutableSet<Long>>()
     for (call in calls) {
         if (call.at < since || !call.talked || call.key.isEmpty()) continue
-        days.getOrPut(call.key) { HashSet() } += Instant.ofEpochMilli(call.at).atZone(zone).toLocalDate().toEpochDay()
+        days.getOrPut(call.key) { HashSet() } += LocalDate.ofInstant(Instant.ofEpochMilli(call.at), zone).toEpochDay()
     }
     var best: Drift? = null
     var bestRatio = 0f
