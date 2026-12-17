@@ -180,6 +180,62 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
+                ring = 0.62f,
+            )
+        }
+
+    /** A saved contact's real photo in the call's shape, with the ring, and nothing else on the line. */
+    @Test
+    fun onCall_photo() =
+        compose.snap {
+            OnCallScreen(
+                title = "Nusrat",
+                call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
+                timer = "02:48",
+                chip = null,
+                on = setOf(CallControl.Mute),
+                off = emptySet(),
+                held = null,
+                keys = emptyList(),
+                routes = PHONE_SPEAKER,
+                route = AudioRoute.Earpiece,
+                onControl = {},
+                onRoute = {},
+                onSwap = {},
+                onMerge = {},
+                onPressAgain = {},
+                onLater = {},
+                onEnd = {},
+                photo = photoIn("12-ringing-photo"),
+                ring = 0.35f,
+            )
+        }
+
+    /** The same on a small phone with large text: the picture shrinks or steps aside, and End call stays in reach. */
+    @Test
+    @Config(qualifiers = PHONE_SMALL)
+    fun onCall_photo_360x800_font130() =
+        compose.snap(1.3f) {
+            OnCallScreen(
+                title = "Nusrat",
+                call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
+                timer = "02:48",
+                chip = "6 min left on your pack",
+                on = emptySet(),
+                off = emptySet(),
+                held = HeldCall("Rafi", "1:05", canMerge = false),
+                keys = emptyList(),
+                routes = PHONE_SPEAKER,
+                route = AudioRoute.Earpiece,
+                onControl = {},
+                onRoute = {},
+                onSwap = {},
+                onMerge = {},
+                onPressAgain = {},
+                onLater = {},
+                onEnd = {},
+                photo = photoIn("12-ringing-photo"),
+                ring = 0.35f,
             )
         }
 
