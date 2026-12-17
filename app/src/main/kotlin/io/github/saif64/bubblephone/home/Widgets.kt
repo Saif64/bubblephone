@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,7 +44,6 @@ import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.minutes.packUse
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** One widget on Home: half the width, or the whole of it. */
 private class Tile(
@@ -280,7 +280,7 @@ private fun WeekTile(
     val ink = BubbleColors.OnInk
     val most = week.minutes.max().coerceAtLeast(1)
     val busiest = week.days[week.minutes.indexOf(most)]
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val summary = stringResource(R.string.widget_week_busiest, busiest.dayOfWeek.getDisplayName(TextStyle.FULL, locale))
     Column(
         modifier
