@@ -128,12 +128,12 @@ class CallHub {
 
 - [ ] `nextPalette` never returns `last`. Remember the last one in preferences. Choose it once, in `CallHub`, when the call is added.
 - [ ] **No photo** ([18](../../design/screens/18-call-violet.png), [21](../../design/screens/21-call-mint.png)): the name sized to fill the width, three echoes behind it. Cap the size so a short name stays below 158 px at the mockup's 390 px width.
-- [ ] **With a photo** ([19](../../design/screens/19-call-pink.png), [22](../../design/screens/22-call-forest.png), [23](../../design/screens/23-call-berry.png)): `MaterialShapes` cookie, clover or flower, with two turned copies behind. Keep every use of the experimental API in `CallShapes.kt`.
+- [ ] **With a photo** ([19](../../design/screens/19-call-sky.png), [22](../../design/screens/22-call-forest.png), [23](../../design/screens/12-ringing-photo.png)): `MaterialShapes` cookie, clover or flower, with two turned copies behind. Keep every use of the experimental API in `CallShapes.kt`.
 - [ ] Copy `ContactLookup` reads thumbnails only. Add the full-size `PHOTO_URI` for this screen, and keep a small round picture when there is only a thumbnail.
 - [ ] **Not in contacts** ([09](../../design/screens/09-stranger.png)): grey, the number large, and no clue card yet.
 - [ ] Slide to answer or decline. Answer and Decline also work as taps and with TalkBack.
 - [ ] Reply buttons: `decline(text)`, with the two texts from the mockup.
-- [ ] **On a call** ([20](../../design/screens/20-on-call-pink.png)): same palette, timer, six controls, End call. Leave out the notes card, and the pill with its dashed outline; they need slices 2 and 3.
+- [ ] **On a call** ([20](../../design/screens/20-on-call-sky.png)): same palette, timer, six controls, End call. Leave out the notes card, and the pill with its dashed outline; they need slices 2 and 3.
 - [ ] Echoes arrive one by one on the expressive spring, and stand still with "Remove animations" on.
 - [ ] Tests: 200 shuffles never repeat the one before and reach all seven; text contrast is at least 4.5:1 in each. Screenshots: name, photo, Bangla, stranger, on a call, 130% text.
 
