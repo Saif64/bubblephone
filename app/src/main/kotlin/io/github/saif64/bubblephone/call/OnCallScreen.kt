@@ -235,8 +235,8 @@ internal fun EndCall(
 }
 
 /** The cream paper that notes are written on. */
-internal fun Modifier.paper(): Modifier {
-    val shape = RoundedCornerShape(8.dp)
+internal fun Modifier.paper(corner: Dp = 8.dp): Modifier {
+    val shape = RoundedCornerShape(corner)
     return dropShadow(shape, Shadow(radius = 18.dp, spread = (-10).dp, color = Color.Black, offset = DpOffset(0.dp, 10.dp), alpha = 0.45f))
         .background(Color(0xFFFFFDF6), shape)
 }

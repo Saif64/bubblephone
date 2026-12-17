@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -230,7 +231,8 @@ private fun Rows(
                     },
                     BubbleColors.Surface,
                     BubbleColors.TextPrimary,
-                    Modifier.semantics { contentDescription = next },
+                    // One width for every kind, so the fields above and below line up.
+                    Modifier.widthIn(min = 72.dp).semantics { contentDescription = next },
                     height = 44.dp,
                     size = 13.sp,
                     border = BubbleColors.Border,

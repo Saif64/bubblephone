@@ -79,7 +79,12 @@ class CallScreenshotTest {
         ringing(
             "Ammu",
             CallPalette.Coral,
-            RingingWords("Incoming call", "You last talked yesterday, for 24 minutes.", "Ask about Thursday's check-up", busy),
+            RingingWords(
+                "Incoming call",
+                withKind("Mobile", "You last talked yesterday, for 24 minutes."),
+                "Ask about Thursday's check-up",
+                busy,
+            ),
         )
 
     @Test
