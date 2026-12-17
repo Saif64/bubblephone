@@ -1,6 +1,6 @@
 # ADR-006: bubblePhone is signed with bubble's key
 
-**Status:** Accepted · **Date:** 2026-12-16 · **Feature:** bubblephone · **Author:** 10x-Team (DevOps + Security)
+**Status:** Superseded by ADR-010
 
 Replaces the signing part of [ADR-004](004-own-signing-key.md). The rest of ADR-004 stands.
 

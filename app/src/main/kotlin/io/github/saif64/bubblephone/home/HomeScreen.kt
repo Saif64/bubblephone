@@ -79,6 +79,9 @@ import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
 import io.github.saif64.bubblephone.design.dashedPill
+import io.github.saif64.bubblephone.design.heroFrom
+import io.github.saif64.bubblephone.design.heroPick
+import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.design.readableOn
 import io.github.saif64.bubblephone.design.squashClickable
 import java.time.Instant
@@ -295,7 +298,8 @@ private fun MissedStack(
                                 },
                             )
                     }
-                }.squashClickable(Modifier.clip(shape).background(ground)) { onPerson(person.key) }
+                }.heroPick("missed/${person.key}")
+                .squashClickable(Modifier.clip(shape).background(ground)) { onPerson(person.key) }
                 .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -314,7 +318,7 @@ private fun MissedStack(
                     name,
                     state.contact(person.key)?.let { it.photoUri ?: it.thumbnailUri },
                     64.dp,
-                    Modifier.rotate(-6f),
+                    Modifier.heroFrom(personHeroKey(person.key), "missed/${person.key}").rotate(-6f),
                     initialSize = 36.sp,
                     shape = RoundedCornerShape(24.dp),
                     ground = lerp(ground, Color.White, 0.6f),
@@ -536,6 +540,7 @@ private fun DayPill(
         Row(
             Modifier
                 .weight(1f, fill = false)
+                .heroPick("day/${call.at}")
                 .squashClickable(drawn) { if (call.number != null) onPerson(call.key) }
                 .height(44.dp)
                 .widthIn(min = maxOf(168.dp, pillWidth(call.minutes.toFloat())))
@@ -544,7 +549,14 @@ private fun DayPill(
             Alignment.CenterVertically,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(name, photo, 32.dp, initialSize = 14.sp, shape = peopleShape(call.key))
+                Avatar(
+                    name,
+                    photo,
+                    32.dp,
+                    Modifier.heroFrom(personHeroKey(call.key), "day/${call.at}"),
+                    initialSize = 14.sp,
+                    shape = peopleShape(call.key),
+                )
                 Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(14.dp), detail)
                 Text(name, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

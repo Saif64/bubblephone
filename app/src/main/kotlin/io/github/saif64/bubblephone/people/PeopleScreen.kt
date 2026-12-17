@@ -61,7 +61,10 @@ import io.github.saif64.bubblephone.design.Headline
 import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
+import io.github.saif64.bubblephone.design.heroFrom
+import io.github.saif64.bubblephone.design.heroPick
 import io.github.saif64.bubblephone.design.initialOf
+import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.design.readableOn
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.design.squashClickable
@@ -140,6 +143,7 @@ fun PeopleScreen(
                     onOpen = { onPerson(numberKey(person.numbers.first())) },
                     onCall = { onCall(person.numbers.first()) },
                     onLong = { onLong(person) },
+                    hero = numberKey(person.numbers.first()),
                 )
             }
         }
@@ -297,10 +301,14 @@ fun PersonRow(
     onOpen: () -> Unit,
     onCall: () -> Unit,
     onLong: (() -> Unit)? = null,
+    hero: String? = null,
 ) {
     val line = BubbleColors.Border
+    // With [hero], the key of the page it opens, the picture flies into that page when this row is tapped.
+    val pick = "row/$hero"
     Row(
         Modifier
+            .then(if (hero != null) Modifier.heroPick(pick) else Modifier)
             .fillMaxWidth()
             .background(BubbleColors.Surface)
             .drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
@@ -313,7 +321,13 @@ fun PersonRow(
         Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        Avatar(name, photoUri, 44.dp, initialSize = 17.sp)
+        Avatar(
+            name,
+            photoUri,
+            44.dp,
+            if (hero != null) Modifier.heroFrom(personHeroKey(hero), pick) else Modifier,
+            initialSize = 17.sp,
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 name,

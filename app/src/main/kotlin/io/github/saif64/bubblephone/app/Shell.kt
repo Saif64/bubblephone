@@ -15,6 +15,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateDp
@@ -42,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -70,6 +72,10 @@ import io.github.saif64.bubblephone.calls.CallsScreen
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.data.numberKey
 import io.github.saif64.bubblephone.design.BubbleColors
+import io.github.saif64.bubblephone.design.LocalBackSwipe
+import io.github.saif64.bubblephone.design.LocalHeroPick
+import io.github.saif64.bubblephone.design.LocalHeroVisibility
+import io.github.saif64.bubblephone.design.LocalSharedScope
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.edit.EditAsk
 import io.github.saif64.bubblephone.home.HomeScreen
@@ -127,10 +133,12 @@ fun Shell(
     LaunchedEffect(shown) { seek.animateTo(shown) }
     val motion = rememberCoroutineScope()
     var fromRight by remember { mutableStateOf(false) }
+    var swiping by remember { mutableStateOf(false) }
     PredictiveBackHandler(enabled = stack.size > 1) { events ->
         val under = topOf(stack.dropLast(1))
         try {
             events.collect { event ->
+                swiping = true
                 fromRight = event.swipeEdge == BackEventCompat.EDGE_RIGHT
                 seek.seekTo(event.progress, under)
             }
@@ -139,8 +147,12 @@ fun Shell(
             // Let go without going back: the screen springs home.
             motion.launch { seek.animateTo(shown) }
             throw cancelled
+        } finally {
+            swiping = false
         }
     }
+    // The row pressed last, whose picture flies into the person's page and back (design/Hero.kt).
+    val heroPick = remember { mutableStateOf<String?>(null) }
 
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val top = maxOf(44.dp, bars.calculateTopPadding() + 8.dp)
@@ -150,182 +162,202 @@ fun Shell(
     val onPerson = { key: String -> open(PERSON + key) }
     var menu by remember { mutableStateOf<MenuFor?>(null) }
 
-    rememberTransition(seek, label = "screens").AnimatedContent(
-        Modifier.fillMaxSize(),
-        transitionSpec = { screenMotion(fromRight) },
-        contentKey = { it.route },
-    ) { at ->
-        val here = at.route
-        // A screen on its way out rounds its corners, as a card being put away.
-        val corner by transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) LEAVING_CORNER else 0.dp }
-        // The tabs keep one saved state, whichever is showing, so a swipe never rebuilds the pager.
-        saved.SaveableStateProvider(here) {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(BubbleColors.Background)) {
-                when {
-                    here == KEYPAD -> {
-                        KeypadRoute(graph, dialed, onDialedShown, onClose = back)
-                    }
-
-                    here == SEARCH -> {
-                        SearchScreen(state, top, onBack = back, onPerson = onPerson, onCall = onCall, onSettings = { open(SETTINGS) })
-                    }
-
-                    here.startsWith(PERSON) -> {
-                        val key = here.removePrefix(PERSON)
-                        PersonScreen(
-                            state = state,
-                            key = key,
-                            top = top,
-                            bottom = bottom + 16.dp,
-                            onBack = back,
-                            onEdit = { context.openIfAny(editAsk(state, key).intent(context)) },
-                            onCall = onCall,
-                            onText = onText,
-                            onAdd = { model.addNextTime(state.personKey(key), it) },
-                            onTick = model::tick,
-                            onLook = { open(LOOK + key) },
-                        )
-                    }
-
-                    here.startsWith(LOOK) -> {
-                        val key = here.removePrefix(LOOK)
-                        val contact = state.contact(key)
-                        val person = state.personKey(key)
-                        val look = state.look(key) ?: Look(person)
-                        val pick =
-                            rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                                val data = result.data ?: return@rememberLauncherForActivityResult
-                                val uri = IntentCompat.getParcelableExtra(data, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-                                // The phone's default is no choice of its own.
-                                model.save(look.copy(ringtone = uri?.takeIf { !RingtoneManager.isDefault(it) }?.toString()))
+    SharedTransitionLayout(Modifier.fillMaxSize().background(BubbleColors.Background)) {
+        rememberTransition(seek, label = "screens").AnimatedContent(
+            Modifier.fillMaxSize(),
+            transitionSpec = { screenMotion(fromRight) },
+            contentKey = { it.route },
+        ) { at ->
+            val here = at.route
+            // A screen on its way out rounds its corners, as a card being put away.
+            val corner by transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) LEAVING_CORNER else 0.dp }
+            CompositionLocalProvider(
+                LocalSharedScope provides this@SharedTransitionLayout,
+                LocalHeroVisibility provides this,
+                LocalBackSwipe provides { swiping },
+                LocalHeroPick provides heroPick,
+            ) {
+                // The tabs keep one saved state, whichever is showing, so a swipe never rebuilds the pager.
+                saved.SaveableStateProvider(here) {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(BubbleColors.Background)) {
+                        when {
+                            here == KEYPAD -> {
+                                KeypadRoute(graph, dialed, onDialedShown, onClose = back)
                             }
-                        LookScreen(
-                            name = state.savedName(key) ?: key,
-                            look = look,
-                            photo = rememberPhoto(contact?.photoUri ?: contact?.thumbnailUri),
-                            sims = state.sims,
-                            top = top,
-                            bottom = bottom + 16.dp,
-                            onBack = back,
-                            onChange = model::save,
-                            onChangePhoto = { context.openIfAny(editAsk(state, key).intent(context)) },
-                            onPickRingtone = { pick.launch(ringtonePicker(look.ringtone)) },
-                        )
-                    }
 
-                    here == SETTINGS -> {
-                        val settings by graph.settings.settings.collectAsStateWithLifecycle()
-                        SettingsScreen(
-                            settings = settings,
-                            minutesLeft = minutesLeft(state),
-                            top = top,
-                            bottom = bottom + 16.dp,
-                            onBack = back,
-                            onChange = graph.settings::change,
-                            onStrangers = { open(STRANGERS) },
-                            onMinutes = { open(MINUTES) },
-                            onPrivacy = { context.openIfAny(Intent(Intent.ACTION_VIEW, POLICY.toUri())) },
-                            onForgetKeys = graph.keys::forgetAll,
-                        )
-                    }
-
-                    here == STRANGERS -> {
-                        val settings by graph.settings.settings.collectAsStateWithLifecycle()
-                        StrangersScreen(
-                            settings = settings,
-                            week = remember(state.now) { graph.strangers.week(state.now) },
-                            canReadTexts = graph.texts.allowed,
-                            top = top,
-                            bottom = bottom + 16.dp,
-                            onBack = back,
-                            onChange = graph.settings::change,
-                        )
-                    }
-
-                    here == MINUTES -> {
-                        MinutesScreen(
-                            // Every SIM has its own pack, whichever one the tabs show.
-                            state = state.copy(calls = state.everyCall),
-                            top = top,
-                            bottom = bottom + 16.dp,
-                            onBack = back,
-                            onSave = model::save,
-                            onDelete = model::delete,
-                        )
-                    }
-
-                    else -> {
-                        val pager = rememberPagerState(Tab.valueOf(stack.first()).ordinal) { Tab.entries.size }
-                        val scope = rememberCoroutineScope()
-                        val tab = Tab.entries[pager.settledPage]
-                        val prefs = remember(context) { context.getSharedPreferences(SHELL_PREFS, Context.MODE_PRIVATE) }
-                        var swiped by remember { mutableStateOf(prefs.getBoolean(SWIPED, false)) }
-                        val opened = remember { tab }
-                        LaunchedEffect(tab) {
-                            stack[0] = tab.name
-                            if (!swiped && tab != opened) {
-                                swiped = true
-                                withContext(Dispatchers.IO) { prefs.edit { putBoolean(SWIPED, true) } }
+                            here == SEARCH -> {
+                                SearchScreen(
+                                    state,
+                                    top,
+                                    onBack = back,
+                                    onPerson = onPerson,
+                                    onCall = onCall,
+                                    onSettings = { open(SETTINGS) },
+                                )
                             }
-                        }
-                        LaunchedEffect(tab, state.calls) { if (tab != Tab.People) withContext(Dispatchers.IO) { graph.missed.clear() } }
-                        BackHandler(enabled = stack.size == 1 && pager.currentPage != Tab.Home.ordinal) {
-                            scope.launch { pager.animateScrollToPage(Tab.Home.ordinal) }
-                        }
-                        val waitingOn = remember(state.calls, state.now) { waiting(state.calls, state.now).size }
-                        val bar = @Composable { TopBar(state.sims, state.sim, onSearch = { open(SEARCH) }, onNextSim = model::nextSim) }
-                        TabsFrame(
-                            position = pager.currentPage + pager.currentPageOffsetFraction,
-                            waiting = waitingOn,
-                            top = top,
-                            bottom = bottom,
-                            hint = !swiped,
-                            onTab = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
-                            onKeypad = { open(KEYPAD) },
-                        ) { padding ->
-                            HorizontalPager(pager, Modifier.fillMaxSize(), key = { Tab.entries[it].name }) { page ->
-                                when (Tab.entries[page]) {
-                                    Tab.Home -> {
-                                        Column(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(padding)
-                                                .padding(horizontal = 16.dp),
-                                        ) {
-                                            bar()
-                                            val settings by graph.settings.settings.collectAsStateWithLifecycle()
-                                            HomeScreen(
-                                                state,
-                                                onCall,
-                                                onText,
-                                                onPerson,
-                                                widgets = settings.widgets,
-                                                onMinutes = { open(MINUTES) },
-                                            )
-                                        }
-                                    }
 
-                                    Tab.Calls -> {
-                                        CallsScreen(state, padding, bar, onPerson) { call ->
-                                            call.number?.let { menu = MenuFor(call.key, it, call) }
-                                        }
-                                    }
+                            here.startsWith(PERSON) -> {
+                                val key = here.removePrefix(PERSON)
+                                PersonScreen(
+                                    state = state,
+                                    key = key,
+                                    top = top,
+                                    bottom = bottom + 16.dp,
+                                    onBack = back,
+                                    onEdit = { context.openIfAny(editAsk(state, key).intent(context)) },
+                                    onCall = onCall,
+                                    onText = onText,
+                                    onAdd = { model.addNextTime(state.personKey(key), it) },
+                                    onTick = model::tick,
+                                    onLook = { open(LOOK + key) },
+                                )
+                            }
 
-                                    Tab.People -> {
-                                        PeopleScreen(
-                                            state,
-                                            padding,
-                                            bar,
-                                            onCall,
-                                            onPerson,
-                                            onNew = { context.openIfAny(EditAsk().intent(context)) },
-                                            onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
-                                            onLong = { person ->
-                                                val number = person.numbers.first()
-                                                menu = MenuFor(numberKey(number), number)
-                                            },
-                                        )
+                            here.startsWith(LOOK) -> {
+                                val key = here.removePrefix(LOOK)
+                                val contact = state.contact(key)
+                                val person = state.personKey(key)
+                                val look = state.look(key) ?: Look(person)
+                                val pick =
+                                    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                                        val data = result.data ?: return@rememberLauncherForActivityResult
+                                        val picked = RingtoneManager.EXTRA_RINGTONE_PICKED_URI
+                                        val uri = IntentCompat.getParcelableExtra(data, picked, Uri::class.java)
+                                        // The phone's default is no choice of its own.
+                                        model.save(look.copy(ringtone = uri?.takeIf { !RingtoneManager.isDefault(it) }?.toString()))
+                                    }
+                                LookScreen(
+                                    name = state.savedName(key) ?: key,
+                                    look = look,
+                                    photo = rememberPhoto(contact?.photoUri ?: contact?.thumbnailUri),
+                                    sims = state.sims,
+                                    top = top,
+                                    bottom = bottom + 16.dp,
+                                    onBack = back,
+                                    onChange = model::save,
+                                    onChangePhoto = { context.openIfAny(editAsk(state, key).intent(context)) },
+                                    onPickRingtone = { pick.launch(ringtonePicker(look.ringtone)) },
+                                )
+                            }
+
+                            here == SETTINGS -> {
+                                val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                                SettingsScreen(
+                                    settings = settings,
+                                    minutesLeft = minutesLeft(state),
+                                    top = top,
+                                    bottom = bottom + 16.dp,
+                                    onBack = back,
+                                    onChange = graph.settings::change,
+                                    onStrangers = { open(STRANGERS) },
+                                    onMinutes = { open(MINUTES) },
+                                    onPrivacy = { context.openIfAny(Intent(Intent.ACTION_VIEW, POLICY.toUri())) },
+                                    onForgetKeys = graph.keys::forgetAll,
+                                )
+                            }
+
+                            here == STRANGERS -> {
+                                val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                                StrangersScreen(
+                                    settings = settings,
+                                    week = remember(state.now) { graph.strangers.week(state.now) },
+                                    canReadTexts = graph.texts.allowed,
+                                    top = top,
+                                    bottom = bottom + 16.dp,
+                                    onBack = back,
+                                    onChange = graph.settings::change,
+                                )
+                            }
+
+                            here == MINUTES -> {
+                                MinutesScreen(
+                                    // Every SIM has its own pack, whichever one the tabs show.
+                                    state = state.copy(calls = state.everyCall),
+                                    top = top,
+                                    bottom = bottom + 16.dp,
+                                    onBack = back,
+                                    onSave = model::save,
+                                    onDelete = model::delete,
+                                )
+                            }
+
+                            else -> {
+                                val pager = rememberPagerState(Tab.valueOf(stack.first()).ordinal) { Tab.entries.size }
+                                val scope = rememberCoroutineScope()
+                                val tab = Tab.entries[pager.settledPage]
+                                val prefs = remember(context) { context.getSharedPreferences(SHELL_PREFS, Context.MODE_PRIVATE) }
+                                var swiped by remember { mutableStateOf(prefs.getBoolean(SWIPED, false)) }
+                                val opened = remember { tab }
+                                LaunchedEffect(tab) {
+                                    stack[0] = tab.name
+                                    if (!swiped && tab != opened) {
+                                        swiped = true
+                                        withContext(Dispatchers.IO) { prefs.edit { putBoolean(SWIPED, true) } }
+                                    }
+                                }
+                                LaunchedEffect(tab, state.calls) {
+                                    if (tab != Tab.People) withContext(Dispatchers.IO) { graph.missed.clear() }
+                                }
+                                BackHandler(enabled = stack.size == 1 && pager.currentPage != Tab.Home.ordinal) {
+                                    scope.launch { pager.animateScrollToPage(Tab.Home.ordinal) }
+                                }
+                                val waitingOn = remember(state.calls, state.now) { waiting(state.calls, state.now).size }
+                                val bar =
+                                    @Composable { TopBar(state.sims, state.sim, onSearch = { open(SEARCH) }, onNextSim = model::nextSim) }
+                                TabsFrame(
+                                    position = pager.currentPage + pager.currentPageOffsetFraction,
+                                    waiting = waitingOn,
+                                    top = top,
+                                    bottom = bottom,
+                                    hint = !swiped,
+                                    onTab = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
+                                    onKeypad = { open(KEYPAD) },
+                                ) { padding ->
+                                    HorizontalPager(pager, Modifier.fillMaxSize(), key = { Tab.entries[it].name }) { page ->
+                                        when (Tab.entries[page]) {
+                                            Tab.Home -> {
+                                                Column(
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .verticalScroll(rememberScrollState())
+                                                        .padding(padding)
+                                                        .padding(horizontal = 16.dp),
+                                                ) {
+                                                    bar()
+                                                    val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                                                    HomeScreen(
+                                                        state,
+                                                        onCall,
+                                                        onText,
+                                                        onPerson,
+                                                        widgets = settings.widgets,
+                                                        onMinutes = { open(MINUTES) },
+                                                    )
+                                                }
+                                            }
+
+                                            Tab.Calls -> {
+                                                CallsScreen(state, padding, bar, onPerson) { call ->
+                                                    call.number?.let { menu = MenuFor(call.key, it, call) }
+                                                }
+                                            }
+
+                                            Tab.People -> {
+                                                PeopleScreen(
+                                                    state,
+                                                    padding,
+                                                    bar,
+                                                    onCall,
+                                                    onPerson,
+                                                    onNew = { context.openIfAny(EditAsk().intent(context)) },
+                                                    onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
+                                                    onLong = { person ->
+                                                        val number = person.numbers.first()
+                                                        menu = MenuFor(numberKey(number), number)
+                                                    },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

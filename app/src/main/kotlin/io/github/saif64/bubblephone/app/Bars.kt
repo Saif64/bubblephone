@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -273,7 +271,7 @@ fun KeypadButton(
         modifier.squashClickable(
             Modifier
                 .size(76.dp)
-                .dropShadow(shape, Shadow(radius = 30.dp, color = Color.Black, offset = DpOffset(0.dp, 14.dp), alpha = 0.28f))
+                .dropShadow(shape, Shadow(radius = 12.dp, color = Color.Black, offset = DpOffset(0.dp, 6.dp), alpha = 0.24f))
                 .clip(shape)
                 .background(BubbleColors.Ink),
             onClick = onKeypad,
@@ -285,8 +283,8 @@ fun KeypadButton(
 }
 
 /**
- * The three tabs: the words at the top, [content] under them with room for the keypad button, and a fade at the
- * bottom so rows slide under the button and the hint.
+ * The three tabs: the words at the top, [content] under them with room to scroll the last row above the keypad
+ * button, and the button floating on its own at the bottom right.
  */
 @Composable
 fun TabsFrame(
@@ -299,25 +297,23 @@ fun TabsFrame(
     onKeypad: () -> Unit,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val ground = BubbleColors.Background
-    Box(Modifier.fillMaxSize().background(ground)) {
+    Box(Modifier.fillMaxSize().background(BubbleColors.Background)) {
         Column(Modifier.fillMaxSize()) {
             TabWords(position, waiting, onTab, Modifier.padding(top = top + 4.dp))
             Box(Modifier.weight(1f)) {
                 content(PaddingValues(top = 8.dp, bottom = bottom + 6.dp + 76.dp + 16.dp))
             }
         }
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(bottom + 132.dp)
-                .background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.45f to ground)),
-        )
+        // No band or fade at the bottom: the rows stay sharp and tappable right up to the button, which floats alone.
         if (hint) {
             SwipeHint(
                 Tab.entries[position.roundToInt().coerceIn(0, Tab.entries.lastIndex)],
-                Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 110.dp, bottom = bottom + 22.dp),
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, end = 110.dp, bottom = bottom + 24.dp)
+                    .background(BubbleColors.Surface, RoundedCornerShape(16.dp))
+                    .border(1.dp, BubbleColors.Border, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }
         KeypadButton(onKeypad, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = bottom + 6.dp))

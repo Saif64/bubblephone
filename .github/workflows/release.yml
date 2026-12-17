@@ -1,7 +1,7 @@
 name: Release
 
 # A tag like v1.0.0 builds the APK and publishes it as a GitHub Release (ADR-006, RELEASING.md).
-# It is signed with bubble's key, from secrets named as in bubble's own repository. Without them the
+# It is signed with bubblePhone's own key, from secrets named as in bubble's repository. Without them the
 # release still goes out, unsigned, and says so. Run it again by hand on the tag, once the secrets are
 # set, to replace the APK with a signed one.
 on:
@@ -46,7 +46,7 @@ jobs:
         with:
           cache-disabled: true
 
-      # bubble's secret names: the two apps share one key (ADR-006). The build reads its own names.
+      # bubble's secret names, holding bubblePhone's own key (ADR-010). The build reads its own names.
       - name: Build release APK and run the no-INTERNET gate
         env:
           BUBBLE_KEYSTORE_BASE64: ${{ secrets.BUBBLE_KEYSTORE_BASE64 }}
@@ -111,7 +111,7 @@ jobs:
               echo "Download the APK below and open it to install. Updates: add this repository in Obtainium. See the README."
               echo
               echo "- APK SHA-256: \`$(cut -d' ' -f1 "dist/$name.sha256")\`"
-              echo "- Signing certificate SHA-256: \`$cert_sha256\` (the same as bubble's, on every release)"
+              echo "- Signing certificate SHA-256: \`$cert_sha256\` (bubblePhone's own key, the same on every release)"
             else
               echo "This APK is **unsigned**, so Android will not install it yet. A signed APK replaces it once the signing secrets are set (RELEASING.md)."
               echo

@@ -173,6 +173,7 @@ fun SearchScreen(
                         hit.photoUri,
                         onOpen = { onPerson(hit.key) },
                         onCall = { onCall(hit.number) },
+                        hero = hit.key,
                     )
                 }
             }

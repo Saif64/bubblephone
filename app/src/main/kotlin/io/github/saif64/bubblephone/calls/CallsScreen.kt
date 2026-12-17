@@ -56,6 +56,9 @@ import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.Chip
 import io.github.saif64.bubblephone.design.dashedPill
+import io.github.saif64.bubblephone.design.heroFrom
+import io.github.saif64.bubblephone.design.heroPick
+import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.design.squashClickable
 
 /** Screen 3: they sit left, you sit right, and a longer pill is a longer talk. */
@@ -197,6 +200,8 @@ private fun CallPillRow(
     val time = phrases.time(call.at)
     val described = stringResource(if (mine) R.string.calls_you_described else R.string.calls_they_described, name, what, time)
     val more = stringResource(R.string.menu_more, name)
+    // Its picture flies into the person's page when this row is the one tapped.
+    val hero = "calls/${call.at}"
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Row(
             Modifier.clearAndSetSemantics {
@@ -234,6 +239,7 @@ private fun CallPillRow(
             Row(
                 Modifier
                     .weight(1f, fill = false)
+                    .heroPick(hero)
                     .squashClickable(drawn, onLongClick = { if (call.number != null) onLong(call) }) {
                         if (call.number != null) onPerson(call.key)
                     }.heightIn(min = 52.dp)
@@ -247,6 +253,7 @@ private fun CallPillRow(
                     name,
                     state.contact(call.key)?.let { it.photoUri ?: it.thumbnailUri },
                     40.dp,
+                    Modifier.heroFrom(personHeroKey(call.key), hero),
                     initialSize = 16.sp,
                     ring = Color.White,
                 )
