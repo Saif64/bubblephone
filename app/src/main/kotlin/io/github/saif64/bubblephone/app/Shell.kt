@@ -233,7 +233,7 @@ fun Shell(
                                         .padding(horizontal = 16.dp),
                                 ) {
                                     bar()
-                                    HomeScreen(state, onCall, onText, onPerson)
+                                    HomeScreen(state, onCall, onText, onPerson, onMinutes = { open(MINUTES) })
                                 }
                             }
 

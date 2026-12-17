@@ -57,7 +57,8 @@ object Samples {
         name: String,
         number: String,
         starred: Boolean = false,
-    ) = Contact(id, "", name, listOf(number), starred = starred)
+        birthday: String? = null,
+    ) = Contact(id, "", name, listOf(number), starred = starred, birthday = birthday)
 
     private val contacts =
         listOf(
@@ -67,7 +68,7 @@ object Samples {
             person(5, "Bhaiya", BHAIYA, starred = true),
             person(3, "Nusrat", NUSRAT, starred = true),
             person(2, "Rafi", RAFI, starred = true),
-            person(6, "Sadia", SADIA),
+            person(6, "Sadia", SADIA, birthday = "1996-12-15"),
             person(4, "Tanvir", TANVIR),
             person(7, "ছোট মামা", MAMA),
         )
@@ -80,7 +81,10 @@ object Samples {
                 listOf(NUSRAT to 5, ABBU to 4, TANVIR to 3, SADIA to 2).flatMap { (n, times) ->
                     (1..times).map { call(n, Outgoing, at(14 - it, 10, 10), 3) }
                 },
-            Kept(reminders = listOf(Reminder("1000000002", RAFI, at(15, 18)))),
+            Kept(
+                reminders = listOf(Reminder("1000000002", RAFI, at(15, 18))),
+                packs = listOf(Pack("1", 300, at(1, 0), java.time.LocalDate.of(2026, 12, 18).toEpochDay())),
+            ),
         )
 
     /** Screen 2: nobody is waiting. */
@@ -92,7 +96,7 @@ object Samples {
                 call(AMMU, Outgoing, at(15, 17), 26),
                 call(NUSRAT, Outgoing, at(15, 14, 5), 12),
                 call(TANVIR, Incoming, at(15, 13, 20), 3),
-            ),
+            ) + listOf(11, 18, 25, 32, 39).map { call(BHAIYA, Outgoing, at(1, 19) - it * 24 * 3_600_000L, 20) },
             Kept(looks = listOf(Look("1000000005", zone = "America/Toronto"))),
         )
 

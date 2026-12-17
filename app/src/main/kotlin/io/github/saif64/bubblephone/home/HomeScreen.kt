@@ -92,6 +92,7 @@ fun HomeScreen(
     onCall: (String) -> Unit,
     onText: (String) -> Unit,
     onPerson: (String) -> Unit,
+    onMinutes: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -100,6 +101,8 @@ fun HomeScreen(
     val owedPhoto = reminder?.let { state.contact(it.person) }?.let { it.photoUri ?: it.thumbnailUri }
     if (waiting.isEmpty() && reminder == null) {
         AllClear(state, phrases, onCall, onPerson)
+        GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
+        OftenNow(state, onCall)
         return
     }
     Text(
@@ -167,6 +170,7 @@ fun HomeScreen(
             }
         StrangerCard(stranger, phrases, onCall, onPerson, Modifier.padding(top = top))
     }
+    GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
     OftenNow(state, onCall)
 }
 
@@ -493,7 +497,6 @@ private fun AllClear(
         }
     }
     Awake(state, phrases, onCall)
-    OftenNow(state, onCall)
 }
 
 /** One of today's calls: theirs on the left in white, yours on the right in blue, as wide as it was long. */

@@ -3,7 +3,9 @@ package io.github.saif64.bubblephone.data
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.provider.ContactsContract.CommonDataKinds.Event
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Data
 
 /** One person in the phone's contacts, with every number they have. */
 data class Contact(
@@ -15,6 +17,8 @@ data class Contact(
     /** The full-size photo, if there is one. */
     val photoUri: String? = null,
     val starred: Boolean = false,
+    /** As the contact card keeps it: "1997-12-18", or "--12-18" without the year. */
+    val birthday: String? = null,
 )
 
 /** Everyone with a number, by name. Empty without contacts permission. */
@@ -65,7 +69,24 @@ class Contacts(
                     }
             }
         }
-        return people.values.toList()
+        if (people.isEmpty()) return emptyList()
+        val birthdays = birthdays()
+        if (birthdays.isEmpty()) return people.values.toList()
+        return people.values.map { contact -> birthdays[contact.id]?.let { contact.copy(birthday = it) } ?: contact }
+    }
+
+    /** One small query for every birthday on a contact card, by contact. */
+    private fun birthdays(): Map<Long, String> {
+        val found = HashMap<Long, String>()
+        context.contentResolver
+            .query(
+                Data.CONTENT_URI,
+                arrayOf(Event.CONTACT_ID, Event.START_DATE),
+                "${Data.MIMETYPE} = ? AND ${Event.TYPE} = ?",
+                arrayOf(Event.CONTENT_ITEM_TYPE, Event.TYPE_BIRTHDAY.toString()),
+                null,
+            )?.use { c -> while (c.moveToNext()) c.getString(1)?.let { found.putIfAbsent(c.getLong(0), it) } }
+        return found
     }
 }
 
