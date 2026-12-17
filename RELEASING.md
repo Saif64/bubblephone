@@ -1,6 +1,6 @@
 # Releasing bubblePhone
 
-A `vMAJOR.MINOR.PATCH` tag builds an APK in GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and publishes it as a GitHub Release, the same way as [Bubble](https://github.com/Saif64/bubble/blob/main/RELEASING.md). bubblePhone is signed with **bubble's key** ([ADR-006](.10x/adrs/006-sign-with-bubbles-key.md)). Only the owner holds it, and it never goes in the repo.
+A `vMAJOR.MINOR.PATCH` tag builds an APK in GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and publishes it as a GitHub Release, the same way as [Bubble](https://github.com/Saif64/bubble/blob/main/RELEASING.md). bubblePhone is signed with **its own key** ([ADR-010](.10x/adrs/010-own-signing-key.md)), kept in secrets named as in bubble's repository. Only the owner holds it, and it never goes in the repo.
 
 Without the signing secrets a tag still publishes, but the APK is unsigned (`bubblephone-vX.Y.Z-unsigned.apk`) and **Android won't install it**. Set the secrets, then run **Actions → Release → Run workflow** and pick the tag (not a branch): the run replaces the unsigned APK with a signed one.
 

@@ -92,6 +92,8 @@ import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
 import io.github.saif64.bubblephone.design.dashedPill
+import io.github.saif64.bubblephone.design.heroBounds
+import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.design.readableOn
 import io.github.saif64.bubblephone.design.rememberPhoto
 import java.time.Duration
@@ -135,7 +137,16 @@ fun PersonScreen(
         val sim = state.simFor(key).takeIf { state.sims.size > 1 }
         val callLabel = sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call)
         if (photo != null) {
-            PhotoHero(photo, name, habit(calls, state.now, phrases), top, contact != null, onBack, onEdit)
+            PhotoHero(
+                photo,
+                name,
+                habit(calls, state.now, phrases),
+                top,
+                contact != null,
+                onBack,
+                onEdit,
+                Modifier.heroBounds(personHeroKey(key)),
+            )
             val callGround = picked?.color ?: ground
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -173,8 +184,10 @@ fun PersonScreen(
                 }
             }
         } else {
+            // The coloured page grows out of the coloured circle you tapped (design/Hero.kt).
             Column(
                 Modifier
+                    .heroBounds(personHeroKey(key))
                     .fillMaxWidth()
                     .background(ground, RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
                     .padding(start = 16.dp, end = 16.dp, top = top, bottom = 20.dp),
@@ -436,9 +449,11 @@ private fun PhotoHero(
     saved: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    // The photo grows out of the small one you tapped (design/Hero.kt).
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(HERO_HEIGHT)
             .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
