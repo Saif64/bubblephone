@@ -22,11 +22,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Mute and speaker belong to the service Telecom binds, not to a call. */
+/** Mute and where the sound goes belong to the service Telecom binds, not to a call. */
 interface CallAudio {
     fun mute(on: Boolean)
 
-    fun speaker(on: Boolean)
+    fun route(to: AudioRoute)
 }
 
 /** Holds the live calls. The only class that touches Telecom's [Call] (ADR-002). Main thread only. */
@@ -37,6 +37,7 @@ class CallHub(
     private val settings: SettingsStore,
     private val prefs: SharedPreferences,
     private val scope: CoroutineScope,
+    private val keys: KeyMemory,
 ) {
     private class Entry(
         val id: Int,
@@ -48,6 +49,11 @@ class CallHub(
         var lookedUp: String? = null
         var resolved = false
         var activeSince: Long? = null
+        var heldSince: Long? = null
+
+        /** What was pressed on the keypad, with the wait before each press. */
+        val presses = mutableListOf<KeyPress>()
+        var lastPress = 0L
     }
 
     private val entries = mutableListOf<Entry>()
@@ -80,6 +86,11 @@ class CallHub(
                 call: Call,
                 parent: Call?,
             ) = publish()
+
+            override fun onConferenceableCallsChanged(
+                call: Call,
+                conferenceableCalls: List<Call>,
+            ) = publish()
         }
 
     /** Returns the new call's phase. */
@@ -95,6 +106,7 @@ class CallHub(
         call.unregisterCallback(callback)
         val entry = entries.find { it.call == call } ?: return null
         val last = toLive(entry)
+        last.number?.let { keys.keep(it, entry.presses) }
         entries -= entry
         publish()
         return last
@@ -111,6 +123,8 @@ class CallHub(
     fun muteChanged(on: Boolean) = live.update { it.copy(muted = on) }
 
     fun routeChanged(route: AudioRoute) = live.update { it.copy(route = route) }
+
+    fun routesChanged(routes: List<RouteOption>) = live.update { it.copy(routes = routes) }
 
     /** Android puts a call that is already active on hold. */
     fun answer(id: Int) = withCall(id) { answer(VideoProfile.STATE_AUDIO_ONLY) }
@@ -131,18 +145,66 @@ class CallHub(
         audio?.mute(on)
     }
 
-    fun speaker(on: Boolean) {
-        audio?.speaker(on)
+    fun route(to: AudioRoute) {
+        audio?.route(to)
     }
 
+    /** Off goes back to Bluetooth when it is there, as a headset user expects. */
+    fun speaker(on: Boolean) =
+        route(
+            when {
+                on -> AudioRoute.Speaker
+                live.value.routes.any { it.route == AudioRoute.Bluetooth } -> AudioRoute.Bluetooth
+                else -> AudioRoute.Earpiece
+            },
+        )
+
+    /** Joins [id] with the other call on the line, as the network allows. */
+    fun merge(id: Int) {
+        val entry = entries.find { it.id == id } ?: return
+        val call = entry.call
+        when {
+            call.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) -> call.mergeConference()
+            else -> call.conferenceableCalls.firstOrNull()?.let(call::conference)
+        }
+    }
+
+    /** A key pressed on the keypad: sounded, and kept for "Press them again". */
     fun tone(
         id: Int,
         digit: Char,
-    ) = withCall(id) {
-        playDtmfTone(digit)
+    ) {
+        val entry = entries.find { it.id == id } ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (entry.presses.size <= KeyMemory.MOST) {
+            entry.presses += KeyPress(digit, if (entry.presses.isEmpty()) 0 else now - entry.lastPress)
+        }
+        entry.lastPress = now
+        sound(entry.call, digit)
+    }
+
+    /** Plays [presses] again with the same waits between them, so a phone menu has time to speak. */
+    fun replay(
+        id: Int,
+        presses: List<KeyPress>,
+    ) {
+        scope.launch {
+            for (press in presses) {
+                delay(press.waitMs.coerceIn(0, KeyMemory.LONGEST_WAIT_MS))
+                val call = entries.find { it.id == id }?.call ?: return@launch
+                sound(call, press.digit)
+            }
+        }
+    }
+
+    private fun sound(
+        call: Call,
+        digit: Char,
+    ) {
+        call.playDtmfTone(digit)
         scope.launch {
             delay(TONE_MS)
-            stopDtmfTone()
+            call.stopDtmfTone()
         }
     }
 
@@ -193,6 +255,7 @@ class CallHub(
         val details = entry.call.details
         val phase = phaseOf(entry.call)
         if (phase == Phase.Active && entry.activeSince == null) entry.activeSince = startOf(details)
+        entry.heldSince = if (phase == Phase.Held) entry.heldSince ?: SystemClock.elapsedRealtime() else null
         return LiveCall(
             id = entry.id,
             number = numberOf(entry.call),
@@ -208,6 +271,9 @@ class CallHub(
             resolved = entry.resolved || numberOf(entry.call) == null,
             startedAt = details.creationTimeMillis,
             quietByAndroid = details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true,
+            outgoing = details.callDirection == Call.Details.DIRECTION_OUTGOING,
+            canMerge = details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || entry.call.conferenceableCalls.isNotEmpty(),
+            heldSince = entry.heldSince,
         )
     }
 

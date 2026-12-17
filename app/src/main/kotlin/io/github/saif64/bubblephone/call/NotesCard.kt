@@ -98,7 +98,7 @@ fun TickBox(done: Boolean) {
 }
 
 /** The notes card as in the mockup: flat cream with a soft shadow. */
-private fun Modifier.notesPaper(): Modifier {
+internal fun Modifier.notesPaper(): Modifier {
     val shape = RoundedCornerShape(18.dp)
     return shadow(20.dp, shape, ambientColor = Color(0x26111113), spotColor = Color(0x26111113)).background(Color(0xFFFFFDF6), shape)
 }

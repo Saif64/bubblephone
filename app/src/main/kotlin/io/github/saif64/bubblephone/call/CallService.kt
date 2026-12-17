@@ -237,15 +237,14 @@ class CallService :
 
     override fun mute(on: Boolean) = setMuted(on)
 
-    override fun speaker(on: Boolean) {
+    override fun route(to: AudioRoute) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            requestEndpoint(on)
+            requestEndpoint(to)
         } else {
-            val bluetooth = callAudioState.supportedRouteMask and CallAudioState.ROUTE_BLUETOOTH
             setAudioRoute(
-                when {
-                    on -> CallAudioState.ROUTE_SPEAKER
-                    bluetooth != 0 -> CallAudioState.ROUTE_BLUETOOTH
+                when (to) {
+                    AudioRoute.Speaker -> CallAudioState.ROUTE_SPEAKER
+                    AudioRoute.Bluetooth -> CallAudioState.ROUTE_BLUETOOTH
                     else -> CallAudioState.ROUTE_WIRED_OR_EARPIECE
                 },
             )
@@ -253,12 +252,12 @@ class CallService :
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun requestEndpoint(speaker: Boolean) {
+    private fun requestEndpoint(to: AudioRoute) {
         val wanted =
-            if (speaker) {
-                listOf(CallEndpoint.TYPE_SPEAKER)
-            } else {
-                listOf(CallEndpoint.TYPE_BLUETOOTH, CallEndpoint.TYPE_WIRED_HEADSET, CallEndpoint.TYPE_EARPIECE)
+            when (to) {
+                AudioRoute.Speaker -> listOf(CallEndpoint.TYPE_SPEAKER)
+                AudioRoute.Bluetooth -> listOf(CallEndpoint.TYPE_BLUETOOTH)
+                else -> listOf(CallEndpoint.TYPE_WIRED_HEADSET, CallEndpoint.TYPE_EARPIECE)
             }
         val endpoint = wanted.firstNotNullOfOrNull { type -> endpoints.find { it.endpointType == type } } ?: return
         // The buttons show the route Android reports, so a refusal needs nothing more.
@@ -274,18 +273,21 @@ class CallService :
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
         endpoints = availableEndpoints
+        graph.calls.routesChanged(
+            routeOptions(availableEndpoints.map { endpoint -> routeOf(endpoint.endpointType) to endpoint.endpointName.toString() }),
+        )
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) =
-        graph.calls.routeChanged(
-            when (callEndpoint.endpointType) {
-                CallEndpoint.TYPE_SPEAKER -> AudioRoute.Speaker
-                CallEndpoint.TYPE_BLUETOOTH -> AudioRoute.Bluetooth
-                CallEndpoint.TYPE_WIRED_HEADSET -> AudioRoute.Wired
-                else -> AudioRoute.Earpiece
-            },
-        )
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) = graph.calls.routeChanged(routeOf(callEndpoint.endpointType))
+
+    private fun routeOf(endpointType: Int): AudioRoute =
+        when (endpointType) {
+            CallEndpoint.TYPE_SPEAKER -> AudioRoute.Speaker
+            CallEndpoint.TYPE_BLUETOOTH -> AudioRoute.Bluetooth
+            CallEndpoint.TYPE_WIRED_HEADSET -> AudioRoute.Wired
+            else -> AudioRoute.Earpiece
+        }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     override fun onMuteStateChanged(isMuted: Boolean) = graph.calls.muteChanged(isMuted)
@@ -294,6 +296,17 @@ class CallService :
     override fun onCallAudioStateChanged(audioState: CallAudioState) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         graph.calls.muteChanged(audioState.isMuted)
+        val mask = audioState.supportedRouteMask
+        graph.calls.routesChanged(
+            routeOptions(
+                listOfNotNull(
+                    (AudioRoute.Wired to null).takeIf { mask and CallAudioState.ROUTE_WIRED_HEADSET != 0 },
+                    (AudioRoute.Earpiece to null).takeIf { mask and CallAudioState.ROUTE_EARPIECE != 0 },
+                    (AudioRoute.Speaker to null).takeIf { mask and CallAudioState.ROUTE_SPEAKER != 0 },
+                    (AudioRoute.Bluetooth to null).takeIf { mask and CallAudioState.ROUTE_BLUETOOTH != 0 },
+                ),
+            ),
+        )
         graph.calls.routeChanged(
             when (audioState.route) {
                 CallAudioState.ROUTE_SPEAKER -> AudioRoute.Speaker
