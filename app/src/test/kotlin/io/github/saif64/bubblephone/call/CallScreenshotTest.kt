@@ -108,13 +108,19 @@ class CallScreenshotTest {
                 title = "Nusrat",
                 call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
                 timer = "06:20",
-                minutes = 6.33f,
-                lastCallMinutes = 12,
-                on = setOf(CallControl.Speaker),
+                chip = null,
+                on = emptySet(),
                 off = emptySet(),
-                other = null,
+                held = null,
+                keys = emptyList(),
+                routes = PHONE_SPEAKER,
+                route = AudioRoute.Speaker,
                 onControl = {},
-                onSwitch = {},
+                onRoute = {},
+                onSwap = {},
+                onMerge = {},
+                onPressAgain = {},
+                onLater = {},
                 onEnd = {},
                 notes = { NotesCard(emptyList(), "Dinner on Friday, 8 pm. Bring dessert", {}, {}) },
             )
@@ -127,17 +133,53 @@ class CallScreenshotTest {
                 title = "Ammu",
                 call = call("Ammu", CallPalette.Coral).copy(phase = Phase.Active),
                 timer = "04:12",
-                minutes = 4.2f,
-                lastCallMinutes = 24,
+                chip = null,
                 on = emptySet(),
                 off = emptySet(),
-                other = null,
+                held = null,
+                keys = emptyList(),
+                routes = PHONE_SPEAKER,
+                route = AudioRoute.Earpiece,
                 onControl = {},
-                onSwitch = {},
+                onRoute = {},
+                onSwap = {},
+                onMerge = {},
+                onPressAgain = {},
+                onLater = {},
                 onEnd = {},
                 notes = {
                     NotesCard(listOf(NextTime(1, "a", "Ask about Thursday's check-up", true)), "Third floor. Bring the old reports", {}, {})
                 },
+            )
+        }
+
+    /** The InCall board as drawn: the pack chip, a call on hold, the keys from last time and Galaxy Buds in use. */
+    @Test
+    fun inCall_board() =
+        compose.snap {
+            OnCallScreen(
+                title = "Bank helpline",
+                call = call("Bank helpline", CallPalette.Coral).copy(phase = Phase.Active),
+                timer = "04:12",
+                chip = "6 min left on your pack",
+                on = emptySet(),
+                off = emptySet(),
+                held = HeldCall("Rafi", "1:05", canMerge = true),
+                keys = listOf(KeyPress('2', 0), KeyPress('1', 3_000), KeyPress('4', 2_000)),
+                routes =
+                    listOf(
+                        RouteOption(AudioRoute.Earpiece),
+                        RouteOption(AudioRoute.Speaker),
+                        RouteOption(AudioRoute.Bluetooth, "Galaxy Buds"),
+                    ),
+                route = AudioRoute.Bluetooth,
+                onControl = {},
+                onRoute = {},
+                onSwap = {},
+                onMerge = {},
+                onPressAgain = {},
+                onLater = {},
+                onEnd = {},
             )
         }
 
@@ -223,4 +265,8 @@ class CallScreenshotTest {
     /** The face drawn in a mockup, cut out where the photo lies. */
     private fun photoIn(screen: String) =
         Bitmap.createBitmap(BitmapFactory.decodeFile("../design/screens/$screen.png"), 84, 202, 644, 644).asImageBitmap()
+
+    private companion object {
+        val PHONE_SPEAKER = listOf(RouteOption(AudioRoute.Earpiece), RouteOption(AudioRoute.Speaker))
+    }
 }

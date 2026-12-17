@@ -3,11 +3,13 @@ package io.github.saif64.bubblephone.call
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,10 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
@@ -198,16 +205,24 @@ private fun OnTheLine(
         return
     }
     val other = state.calls.find { it.id != call.id && it.phase == Phase.Held }
+    val heldFor by elapsedSince(other?.heldSince)
+    var replayed by rememberSaveable(call.id) { mutableStateOf(false) }
+    var noting by rememberSaveable(call.id) { mutableStateOf(false) }
+    val minutesSoFar = ((elapsed + 59_999) / 60_000).toInt()
+    val packLeft = info.packLeft?.let { (it - minutesSoFar).coerceAtLeast(0) }
     OnCallScreen(
         title = call.title(context),
         call = call,
         timer = if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
-        minutes = elapsed / 60_000f,
-        lastCallMinutes = info.lastTalk?.minutes,
+        chip =
+            when {
+                packLeft == null || packLeft > PACK_WARNING -> null
+                packLeft == 0 -> stringResource(R.string.call_pack_out)
+                else -> pluralStringResource(R.plurals.call_pack_left, packLeft, packLeft)
+            },
         on =
             setOfNotNull(
                 CallControl.Mute.takeIf { state.muted },
-                CallControl.Speaker.takeIf { state.route == AudioRoute.Speaker },
                 CallControl.Hold.takeIf { call.phase == Phase.Held },
                 CallControl.Keypad.takeIf { keypad },
             ),
@@ -216,38 +231,81 @@ private fun OnTheLine(
                 CallControl.Hold.takeIf { !call.canHold || call.activeSince == null },
                 CallControl.Keypad.takeIf { call.activeSince == null },
                 CallControl.Add.takeIf { other != null || call.activeSince == null },
+                CallControl.Later.takeIf { call.person.isEmpty() || call.conference },
                 CallControl.Text.takeIf { call.number == null },
             ),
-        other = other?.title(context),
+        held = other?.let { HeldCall(it.title(context), clock(heldFor / 1000).removePrefix("0"), call.canMerge || it.canMerge) },
+        keys = if (replayed || locked) emptyList() else info.keys,
+        routes = state.routes,
+        route = if (state.route == AudioRoute.Wired) AudioRoute.Wired else state.route,
         onControl = { control ->
             when (control) {
                 CallControl.Mute -> calls.mute(!state.muted)
-                CallControl.Speaker -> calls.speaker(state.route != AudioRoute.Speaker)
                 CallControl.Hold -> calls.hold(call.id, call.phase != Phase.Held)
                 CallControl.Text -> call.number?.let { context.text(it) }
                 CallControl.Keypad -> keypad = !keypad
                 CallControl.Add -> onAdd()
+                CallControl.Later -> {}
             }
         },
-        onSwitch = { other?.let { calls.hold(it.id, false) } },
+        onRoute = calls::route,
+        onSwap = { other?.let { calls.hold(it.id, false) } },
+        onMerge = { calls.merge(call.id) },
+        onPressAgain = {
+            replayed = true
+            calls.replay(call.id, info.keys)
+        },
+        onLater = { choice ->
+            val at = remindAt(choice, System.currentTimeMillis(), ZoneId.systemDefault())
+            scope.launch {
+                graph.side.remindLater(call, at)
+                calls.end(call.id)
+            }
+        },
         onEnd = { calls.end(call.id) },
         onKey = if (keypad) ({ calls.tone(call.id, it) }) else null,
         // Private words stay off a locked screen, and there is no one to note a conference or a private number under.
         notes =
-            if (keypad || locked || call.person.isEmpty() || call.conference) {
-                null
-            } else {
-                {
-                    NotesCard(
-                        info.nextTimes,
-                        info.note,
-                        onTick = { scope.launch { graph.side.tick(call, it) } },
-                        onNote = { scope.launch { graph.side.saveNote(call, it) } },
-                    )
+            when {
+                keypad || locked || call.person.isEmpty() || call.conference -> {
+                    null
+                }
+
+                noting || info.nextTimes.isNotEmpty() || info.note.isNotBlank() -> {
+                    {
+                        NotesCard(
+                            info.nextTimes,
+                            info.note,
+                            onTick = { scope.launch { graph.side.tick(call, it) } },
+                            onNote = { scope.launch { graph.side.saveNote(call, it) } },
+                        )
+                    }
+                }
+
+                else -> {
+                    { WriteNote { noting = true } }
                 }
             },
     )
 }
+
+/** A quiet way in to notes when there are none yet, so the screen stays as drawn. */
+@Composable
+private fun WriteNote(onClick: () -> Unit) {
+    Text(
+        stringResource(R.string.call_write_note),
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        textDecoration = TextDecoration.Underline,
+    )
+}
+
+/** The chip shows from this many minutes left. */
+private const val PACK_WARNING = 15
 
 /** "Who was that?", wired to the stores. */
 @Composable

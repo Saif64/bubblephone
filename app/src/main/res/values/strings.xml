@@ -410,4 +410,25 @@
         <item quantity="one">The dashes show your last call, %d minute.</item>
         <item quantity="other">The dashes show your last call, %d minutes.</item>
     </plurals>
+    <string name="call_later">Call back later</string>
+    <string name="call_later_title">End now and remind me</string>
+    <string name="call_later_hour">In an hour</string>
+    <string name="call_later_tonight">Tonight</string>
+    <string name="call_later_tomorrow">Tomorrow morning</string>
+    <string name="call_on_hold_who">%s is on hold</string>
+    <string name="call_waiting">Waiting %s</string>
+    <string name="call_swap">Swap</string>
+    <string name="call_merge">Merge</string>
+    <string name="call_pressed_last">Last time on this number you pressed</string>
+    <string name="call_press_again">Press them again</string>
+    <string name="call_route">Where the sound goes</string>
+    <string name="call_route_phone">Phone</string>
+    <string name="call_route_headset">Headset</string>
+    <string name="call_route_bluetooth">Bluetooth</string>
+    <string name="call_pack_out">Your pack has run out</string>
+    <string name="call_write_note">Write a note</string>
+    <plurals name="call_pack_left">
+        <item quantity="one">%d min left on your pack</item>
+        <item quantity="other">%d min left on your pack</item>
+    </plurals>
 </resources>

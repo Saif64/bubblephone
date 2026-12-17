@@ -45,4 +45,8 @@ object BubbleIcons {
     val Incoming = Lucide.drawable.lucide_ic_phone_incoming
     val Again = Lucide.drawable.lucide_ic_repeat
     val Settings = Lucide.drawable.lucide_ic_settings
+    val Later = Lucide.drawable.lucide_ic_alarm_clock
+    val Copy = Lucide.drawable.lucide_ic_copy
+    val Delete = Lucide.drawable.lucide_ic_trash_2
+    val Birthday = Lucide.drawable.lucide_ic_cake
 }

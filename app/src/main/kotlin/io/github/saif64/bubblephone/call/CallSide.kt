@@ -7,6 +7,7 @@ import io.github.saif64.bubblephone.data.NextTime
 import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.data.PhoneDao
 import io.github.saif64.bubblephone.data.Reminder
+import io.github.saif64.bubblephone.minutes.packUse
 import io.github.saif64.bubblephone.notify.Reminders
 import io.github.saif64.bubblephone.text.ArrivedCode
 import io.github.saif64.bubblephone.text.Clue
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 /** What the app knows about a caller beside the call itself. */
 data class SideInfo(
@@ -29,6 +31,12 @@ data class SideInfo(
     /** A code that arrived while this stranger was on the line. */
     val code: ArrivedCode? = null,
     val note: String = "",
+    /** The keys pressed last time on this number's phone menu. */
+    val keys: List<KeyPress> = emptyList(),
+    /** Minutes left on the pack of the SIM you rang from, before this call. */
+    val packLeft: Int? = null,
+    /** "Call back later" was picked, so ending this call keeps the reminder. */
+    val later: Boolean = false,
 ) {
     val lastTalk: PastCall? get() = past.firstOrNull { it.talked }
 }
@@ -39,6 +47,7 @@ class CallSide(
     private val history: CallHistory,
     private val texts: TextClues,
     private val reminders: Reminders,
+    private val keyMemory: KeyMemory,
 ) {
     private val known = MutableStateFlow(emptyMap<Int, SideInfo>())
     val info: StateFlow<Map<Int, SideInfo>> = known
@@ -46,6 +55,8 @@ class CallSide(
     suspend fun load(call: LiveCall): SideInfo =
         withContext(Dispatchers.IO) {
             val stranger = call.contact.name == null
+            val simId = call.sim?.handle?.id
+            val pack = if (call.outgoing && simId != null) store.packs().first().find { it.simId == simId } else null
             val info =
                 SideInfo(
                     past =
@@ -58,6 +69,12 @@ class CallSide(
                     look = store.look(call.person),
                     clue = if (stranger) call.number?.let { texts.clue(it) } else null,
                     note = store.note(call.startedAt)?.text.orEmpty(),
+                    keys = call.number?.let(keyMemory::of).orEmpty(),
+                    packLeft =
+                        pack?.let {
+                            val now = System.currentTimeMillis()
+                            packUse(it, history.read(limit = PACK_CALLS), now, ZoneId.systemDefault()).left
+                        },
                 )
             known.update { it + (call.id to info) }
             info
@@ -87,15 +104,26 @@ class CallSide(
         store.tick(item.id, !item.done)
     }
 
-    /** What was ticked is done, and talking keeps a promise to call back. */
+    /** "Call back later": a reminder that outlives the end of this call. */
+    suspend fun remindLater(
+        call: LiveCall,
+        at: Long,
+    ) {
+        val number = call.number ?: return
+        change(call.id) { copy(later = true) }
+        reminders.set(Reminder(call.person, number, at))
+    }
+
+    /** What was ticked is done, and talking keeps a promise to call back, unless you just made a new one. */
     suspend fun ended(
         call: LiveCall,
         talked: Boolean,
     ) {
+        val later = known.value[call.id]?.later == true
         known.update { it - call.id }
         if (call.person.isEmpty()) return
         store.clearTicked(call.person)
-        if (talked) reminders.forget(call.person)
+        if (talked && !later) reminders.forget(call.person)
     }
 
     private fun change(
@@ -105,5 +133,6 @@ class CallSide(
 
     private companion object {
         const val PAST = 50
+        const val PACK_CALLS = 2_000
     }
 }

@@ -17,7 +17,8 @@ data class CallColors(
 enum class CallPalette(
     val colors: CallColors,
 ) {
-    Coral(colors(0xFFFF6242, 0xFFF65A3B, 0xFFE24A2C, 0xFFB93519, 0xFF111113, 0xFF111113, 0xFFD4F54A, 0.34f)),
+    // Ink over coral, not white: white over coral reads as pink.
+    Coral(colors(0xFFFF6242, 0xFFF65A3B, 0xFFE24A2C, 0xFFB93519, 0xFF111113, 0xFF111113, 0xFFD4F54A, 0.14f, 0xFF111113)),
     Violet(colors(0xFF4C1FD1, 0xFF5D33E3, 0xFF8259FF, 0xFFB9A4FF, 0xFFF1EDFF, 0xFF17044F, 0xFFD4F54A, 0.20f)),
     Mint(colors(0xFF86ECC8, 0xFF6BDCB4, 0xFF2BBD90, 0xFF0B7A5C, 0xFF00291D, 0xFF00291D, 0xFFCDB8FF, 0.50f)),
     Forest(colors(0xFF006B4F, 0xFF0B7F61, 0xFF23A37F, 0xFFFFB38A, 0xFFEAFFF3, 0xFF00261B, 0xFFFFB38A, 0.13f)),
@@ -51,11 +52,12 @@ private fun colors(
     bar: Long,
     knob: Long,
     replyAlpha: Float,
+    replyOver: Long = 0xFFFFFFFF,
 ) = CallColors(
     Color(ground),
     listOf(Color(far), Color(middle), Color(near)),
     Color(text),
     Color(bar),
     Color(knob),
-    Color.White.copy(alpha = replyAlpha),
+    Color(replyOver).copy(alpha = replyAlpha),
 )

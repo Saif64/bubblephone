@@ -4,6 +4,7 @@ import android.app.Application
 import io.github.saif64.bubblephone.call.CallHub
 import io.github.saif64.bubblephone.call.CallNotifier
 import io.github.saif64.bubblephone.call.CallSide
+import io.github.saif64.bubblephone.call.KeyMemory
 import io.github.saif64.bubblephone.data.CallHistory
 import io.github.saif64.bubblephone.data.ContactLookup
 import io.github.saif64.bubblephone.data.Contacts
@@ -47,6 +48,7 @@ class AppGraph(
     val missed = MissedCalls(app, history, contacts)
     val reminders = Reminders(app, store, contacts)
     val notifier = CallNotifier(app)
-    val calls = CallHub(contacts, sims, store, settings, app.getSharedPreferences("calls", 0), scope)
-    val side = CallSide(store, history, texts, reminders)
+    val keys = KeyMemory(app.getSharedPreferences("keys", 0))
+    val calls = CallHub(contacts, sims, store, settings, app.getSharedPreferences("calls", 0), scope, keys)
+    val side = CallSide(store, history, texts, reminders, keys)
 }
