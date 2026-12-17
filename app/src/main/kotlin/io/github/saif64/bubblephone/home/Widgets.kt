@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -133,7 +134,7 @@ private fun TileSurface(
     ground: Color = BubbleColors.Surface,
     edge: Boolean = true,
     onClick: () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(TILE_CORNER)
     Column(
@@ -148,7 +149,8 @@ private fun TileSurface(
                 onClick = onClick,
             ).padding(14.dp),
         Arrangement.spacedBy(6.dp),
-    ) { content() }
+        content = content,
+    )
 }
 
 @Composable
