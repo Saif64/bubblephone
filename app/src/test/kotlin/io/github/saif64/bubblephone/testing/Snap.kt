@@ -24,5 +24,5 @@ fun ComposeContentTestRule.snap(
 const val PHONE_SMALL = "w360dp-h800dp-xxhdpi"
 const val PHONE = "w412dp-h915dp-xxhdpi"
 
-/** The mockups' own size, so a golden lies exactly over its picture in `design/screens`. */
+/** The mockups' own size; the pictures in `design/screens` are these goldens. */
 const val MOCKUP = "w390dp-h844dp-xhdpi"
