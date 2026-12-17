@@ -71,12 +71,12 @@ fun drifting(
     now: Long,
     zone: ZoneId,
 ): Drift? {
-    val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone).toEpochDay()
+    val today = dayOf(now, zone)
     val since = now - WINDOW_DAYS * DAY_MS
     val days = HashMap<String, MutableSet<Long>>()
     for (call in calls) {
         if (call.at < since || !call.talked || call.key.isEmpty()) continue
-        days.getOrPut(call.key) { HashSet() } += LocalDate.ofInstant(Instant.ofEpochMilli(call.at), zone).toEpochDay()
+        days.getOrPut(call.key) { HashSet() } += dayOf(call.at, zone)
     }
     var best: Drift? = null
     var bestRatio = 0f
@@ -148,3 +148,14 @@ private const val DAY_MS = 86_400_000L
 private const val WINDOW_DAYS = 120L
 private const val MIN_TALK_DAYS = 4
 private const val MIN_GONE_DAYS = 7L
+
+/** The local day [at] falls on, as an epoch day. */
+private fun dayOf(
+    at: Long,
+    zone: ZoneId,
+): Long =
+    Instant
+        .ofEpochMilli(at)
+        .atZone(zone)
+        .toLocalDate()
+        .toEpochDay()
