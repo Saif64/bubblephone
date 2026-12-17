@@ -20,3 +20,5 @@ bubblePhone now signs with bubble's key ([ADR-006](adrs/006-sign-with-bubbles-ke
 1. **Install the release APK and use it for calls.** The one that matters: every call rings, locked and unlocked, on both SIMs. Nothing but an emulator has proven that yet. Uninstall the test app first: it is signed with another key.
 2. **Check the call island and the call notification on the phone.** Robolectric draws the island but cannot show it over the camera cutout, and the Live Update chip needs Android 16 on a real device.
 3. Add the signing secrets: see the top of this file.
+4. **Push the v1.0.0 tag** once the finishing PR is on main: `git fetch origin && git tag v1.0.0 origin/main && git push origin v1.0.0`. The cloud session cannot push tags.
+5. **Try the new parts on the phone:** the contact editor (new, edit, from another app's "Add to contacts"), the ringing screen with and without a photo, and `*#*#4636#*#*` on the keypad. The list is in `decisions/qa/contact-editor.md`.

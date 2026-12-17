@@ -19,8 +19,9 @@ Branch `feat/mockup-gaps`, one PR to main.
 |---|---|
 | Home card for a stranger, Calls missed badge | Done |
 | Dial pad: place line, last calls, SIM hint, save link | Done |
-| In-app contact editor, intent filters (ADR-007) | In progress |
-| Ringing screen against the Incoming board | Next |
-| Dialer secret codes (`*#*#...#*#*`) | Next |
-| Audio route chooser, merge calls | Next |
+| In-app contact editor, intent filters (ADR-007) | Done, screenshots and `FilledTest` pass |
+| Ringing screen against the Incoming board | Done: photo case follows the board; no photo keeps the echoing name of screens 7, 18, 21 |
+| Dialer secret codes (`*#*#...#*#*`) | Done, needs the default-dialer role on a phone |
+| Keypad search and number keys, lighter on CPU | Done (see `decisions/sde/contact-editor.md`) |
+| Audio route chooser, merge calls | Not built: not in the approved boards. Speaker already falls back to Bluetooth |
 | Call island beside the system's own (ADR-008) | Decided, already built |
