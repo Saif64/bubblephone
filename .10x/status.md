@@ -30,3 +30,7 @@ Branch `feat/mockup-gaps`, one PR to main.
 Branch `feat/v1-design-round`, PR #4: green icon, no pink, tabs B, mix on-call, Home widgets, long-press sheet,
 smooth motion and predictive back, settings for widgets and remembered keys. Ringing screen unchanged.
 Next: merge on green CI, debug APK from CI; the owner pushes the `v1.0.0` tag and adds the signing secrets.
+
+## v1.0.1 (17 Dec 2026)
+
+Floating keypad button and hero flights into the person page (ADR-011). Own signing key recorded (ADR-010). PR #5.
