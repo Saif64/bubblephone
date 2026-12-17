@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -30,8 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +43,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -104,13 +109,17 @@ fun HomeScreen(
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
     )
-    val names = waiting.map { state.savedName(it.key) ?: it.number }
+    // Strangers get a lime card of their own under the stack, and the headline names only the people you know.
+    val known = waiting.filter { state.savedName(it.key) != null }
+    val strangers = waiting.filter { state.savedName(it.key) == null }
+    val told = known.ifEmpty { waiting }
+    val names = told.map { state.savedName(it.key) ?: it.number }
     val rang =
-        when (waiting.size) {
+        when (told.size) {
             0 -> null
-            1 -> phrases.rang(names[0], waiting[0])
-            2 -> stringResource(R.string.home_two, phrases.rang(names[0], waiting[0]), phrases.rang(names[1], waiting[1]))
-            else -> pluralStringResource(R.plurals.home_many, waiting.size - 1, phrases.rang(names[0], waiting[0]), waiting.size - 1)
+            1 -> phrases.rang(names[0], told[0])
+            2 -> stringResource(R.string.home_two, phrases.rang(names[0], told[0]), phrases.rang(names[1], told[1]))
+            else -> pluralStringResource(R.plurals.home_many, told.size - 1, phrases.rang(names[0], told[0]), told.size - 1)
         }
     Headline(
         buildAnnotatedString {
@@ -148,11 +157,89 @@ fun HomeScreen(
                 )
             },
     )
-    if (waiting.isNotEmpty()) MissedStack(state, waiting, phrases, onCall, onText, onPerson)
+    if (known.isNotEmpty()) MissedStack(state, known, phrases, onCall, onText, onPerson)
+    for ((index, stranger) in strangers.take(MOST_STRANGERS).withIndex()) {
+        val top =
+            when {
+                index > 0 -> 8.dp
+                known.isEmpty() -> 18.dp
+                else -> 10.dp
+            }
+        StrangerCard(stranger, phrases, onCall, onPerson, Modifier.padding(top = top))
+    }
     OftenNow(state, onCall)
 }
 
 private const val OWED_FACE = "owed"
+
+/** More strangers than this wait in Calls, under Strangers. */
+private const val MOST_STRANGERS = 2
+
+/**
+ * A number that isn't in your contacts and rang: lime, with the time and the number (as in the mockup). The mockup names
+ * the rider from a delivery text, but texts are read only while a stranger rings (ADR-005), so here it is the number.
+ */
+@Composable
+private fun StrangerCard(
+    person: Waiting,
+    phrases: Phrases,
+    onCall: (String) -> Unit,
+    onPerson: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val ink = BubbleColors.OnLime
+    Row(
+        modifier
+            .fillMaxWidth()
+            .squashClickable(Modifier.clip(shape).background(BubbleColors.Lime)) { onPerson(person.key) }
+            .padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(BubbleIcons.Missed), contentDescription = null, Modifier.size(14.dp), ink)
+                Text(
+                    stringResource(R.string.home_stranger_rang, phrases.time(person.missed.first().at)),
+                    color = ink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                person.number,
+                Modifier.padding(top = 2.dp),
+                color = ink,
+                style = BubbleType.headline(22f, 1.2f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier.size(2.dp, 44.dp).drawBehind {
+                drawLine(
+                    StrangerDash,
+                    Offset(size.width / 2, 0f),
+                    Offset(size.width / 2, size.height),
+                    size.width,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                )
+            },
+        )
+        val call = stringResource(R.string.call_person, person.number)
+        Box(
+            Modifier
+                .squashClickable(Modifier.size(52.dp).clip(CircleShape).background(ink)) { onCall(person.number) }
+                .semantics { contentDescription = call },
+            Alignment.Center,
+        ) {
+            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(22.dp), Color.White)
+        }
+    }
+}
+
+private val StrangerDash = Color(0xFF8AA61F)
 
 /** Missed calls as a stack of cards. Swipe the front one to see the next. */
 @Composable

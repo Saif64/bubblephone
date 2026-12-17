@@ -3,6 +3,7 @@ package io.github.saif64.bubblephone.app
 import android.content.Context
 import android.text.format.DateFormat
 import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.home.Waiting
 import java.time.Instant
@@ -68,6 +69,29 @@ class Phrases(
 
             // After most of a year the month alone would be misread.
             else -> context.getString(R.string.talked_in, if (days < 330) month(date) else "${date.year}")
+        }
+    }
+
+    /** "You called yesterday, 4 min" or "Called you in October": the last call with someone, as the dial pad shows it. */
+    fun lastCall(
+        call: PastCall,
+        now: Long,
+    ): String {
+        val date = dateOf(call.at)
+        val days = daysAgo(date, now)
+        val whenSaid =
+            when (days) {
+                0L -> context.getString(R.string.when_today)
+                1L -> context.getString(R.string.when_yesterday)
+                in 2L..6L -> context.getString(R.string.when_on, date.dayOfWeek.getDisplayName(TextStyle.FULL, locale))
+                else -> context.getString(R.string.when_in, if (days < 330) month(date) else "${date.year}")
+            }
+        val length = context.resources.getQuantityString(R.plurals.minutes_short, call.minutes, call.minutes)
+        return when {
+            call.kind == CallKind.Outgoing && call.talked -> context.getString(R.string.last_you_called_for, whenSaid, length)
+            call.kind == CallKind.Outgoing -> context.getString(R.string.last_you_called, whenSaid)
+            call.kind == CallKind.Incoming && call.talked -> context.getString(R.string.last_they_called_for, whenSaid, length)
+            else -> context.getString(R.string.last_they_called, whenSaid)
         }
     }
 

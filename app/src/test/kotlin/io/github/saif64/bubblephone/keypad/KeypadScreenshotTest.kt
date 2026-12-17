@@ -41,9 +41,10 @@ class KeypadScreenshotTest {
         val handle = PhoneAccountHandle(ComponentName("a", "b"), "1")
         val rows =
             listOf(
-                KeypadRow(KeypadMatch(Contact(1, "", "Rafi Ahmed", listOf("1")), "1", 0..3), "Call back at six"),
-                KeypadRow(KeypadMatch(Contact(2, "", "Safia Noor", listOf("2")), "2", 0..3), "Talked in October"),
+                KeypadRow(KeypadMatch(Contact(1, "", "Rafi Ahmed", listOf("1")), "1", 0..3), "You called yesterday, 4 min"),
+                KeypadRow(KeypadMatch(Contact(2, "", "Safia Noor", listOf("2")), "2", 0..3), "Called you in October"),
             )
-        KeypadScreen(typed, rows, listOf(Sim(handle, "Personal", 0), Sim(handle, "Work", 1)), {}, {}, {}, { _, _ -> }, {})
+        KeypadScreen(typed, rows, listOf(Sim(handle, "Personal", 0), Sim(handle, "Work", 1)), {
+        }, {}, {}, { _, _ -> }, {}, hint = "You last called Rafi from Personal")
     }
 }

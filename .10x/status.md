@@ -1,6 +1,6 @@
 # bubblePhone · status
 
-**Updated:** 2026-12-15 · **Phase:** 5, everything in 1.0 is built
+**Updated:** 2026-12-17 · **Phase:** 4, finishing 1.0 on `feat/mockup-gaps`
 
 | Phase | State |
 |---|---|
@@ -11,3 +11,17 @@
 | 4 Implementation | All 23 screens, the banner and the call pill. Notes in `decisions/sde/bubblephone.md` |
 | 5 Verification | Checked on an Android 17 emulator. **The owner's phone is next:** the table in slice 1, task 6 |
 | 6 Delivery | Privacy policy is live. Release workflow is ready; **the owner will create the key and add the secrets on their personal PC: ask them, see `handoff.md`** |
+
+## 2026-12-17: finishing 1.0 (owner: "finish all features", "save contact, edit contacts should be also there")
+Branch `feat/mockup-gaps`, one PR to main.
+
+| Task | State |
+|---|---|
+| Home card for a stranger, Calls missed badge | Done |
+| Dial pad: place line, last calls, SIM hint, save link | Done |
+| In-app contact editor, intent filters (ADR-007) | Done, screenshots and `FilledTest` pass |
+| Ringing screen against the Incoming board | Done: photo case follows the board; no photo keeps the echoing name of screens 7, 18, 21 |
+| Dialer secret codes (`*#*#...#*#*`) | Done, needs the default-dialer role on a phone |
+| Keypad search and number keys, lighter on CPU | Done (see `decisions/sde/contact-editor.md`) |
+| Audio route chooser, merge calls | Not built: not in the approved boards. Speaker already falls back to Bluetooth |
+| Call island beside the system's own (ADR-008) | Decided, already built |

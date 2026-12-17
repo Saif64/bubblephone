@@ -55,6 +55,18 @@
     </string-array>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
+    <string name="when_today">today</string>
+    <string name="when_yesterday">yesterday</string>
+    <string name="when_on">on %s</string>
+    <string name="when_in">in %s</string>
+    <string name="last_you_called_for">You called %1$s, %2$s</string>
+    <string name="last_you_called">You called %s</string>
+    <string name="last_they_called_for">Called you %1$s, %2$s</string>
+    <string name="last_they_called">Called you %s</string>
+    <plurals name="minutes_short">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
     <string name="talked_today">Talked today</string>
     <string name="talked_yesterday">Talked yesterday</string>
     <string name="talked_on">Talked on %s</string>
@@ -75,6 +87,7 @@
     <string name="rang_times">%1$s rang %2$d times</string>
     <string name="missed_at">Missed at %s</string>
     <string name="missed_at_both">Missed at %1$s and %2$s</string>
+    <string name="home_stranger_rang">Rang at %s, not in your contacts</string>
     <string name="home_two">%1$s, and %2$s</string>
     <plurals name="home_many">
         <item quantity="one">%1$s, and %2$d more is waiting</item>
@@ -274,6 +287,9 @@
     <string name="keypad_erase_all">Delete everything</string>
     <string name="keypad_call">Call</string>
     <string name="keypad_zero_hold">+ HOLD</string>
+    <string name="keypad_mobile_bd">Mobile, Bangladesh</string>
+    <string name="keypad_save">+ Save %s… as a new contact</string>
+    <string name="keypad_last_sim">You last called %1$s from %2$s</string>
     <string name="keypad_call_with">Call with %s</string>
     <string name="call_person">Call %s</string>
 
@@ -339,6 +355,27 @@
     <string name="after_name_title">Who is it?</string>
     <string name="after_name_hint">Plumber, rider, new doctor…</string>
     <string name="save">Save</string>
+    <string name="edit_new">New contact</string>
+    <string name="edit_title">Edit contact</string>
+    <string name="edit_saving">Saving…</string>
+    <string name="edit_add_photo">Add photo</string>
+    <string name="edit_change_photo">Change photo</string>
+    <string name="edit_remove_photo">Remove photo</string>
+    <string name="edit_name">Name</string>
+    <string name="edit_numbers">Numbers</string>
+    <string name="edit_number">Number</string>
+    <string name="edit_emails">Emails</string>
+    <string name="edit_email">Email</string>
+    <string name="edit_add_number">+ Add a number</string>
+    <string name="edit_add_email">+ Add an email</string>
+    <string name="edit_kind">%s. Tap to change the kind</string>
+    <string name="edit_remove">Remove %s</string>
+    <string name="edit_on_phone">Saved on this phone only.</string>
+    <string name="edit_in_account">Saved to %s, with your other contacts.</string>
+    <string name="edit_empty">Add a name or a number first.</string>
+    <string name="edit_failed">Couldn\'t save. Nothing was changed.</string>
+    <string name="edit_needs_permission">bubblePhone needs permission to change contacts to save this. You can allow it in Android\'s settings for bubblePhone.</string>
+    <string name="edit_photo_unreadable">That picture couldn\'t be read. Try another one.</string>
     <string name="cancel">Cancel</string>
     <string name="block_title">Block this number?</string>
     <string name="block_body">It can\'t ring or text you again. Android also deletes its new texts, codes included, and they can\'t be brought back.</string>
@@ -347,6 +384,8 @@
     <string name="call_wanted_to_say">You wanted to say</string>
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
+    <string name="call_slide_lime">Slide the lime button, or tap Decline</string>
+    <string name="call_slide">Slide the round button, or tap Decline</string>
     <string name="call_end">End call</string>
     <string name="call_mute">Mute</string>
     <string name="call_speaker">Speaker</string>

@@ -23,6 +23,8 @@ data class ContactInfo(
     val person: String? = null,
     /** A ringtone chosen in the contact itself. */
     val ringtone: String? = null,
+    /** What kind of number rang, in the phone's words: "Mobile", "Work". */
+    val kind: String? = null,
 )
 
 /** Resolves phone numbers to contact names and photos. Falls back to the raw number without contacts permission. */
@@ -71,6 +73,8 @@ class ContactLookup(
                 PhoneLookup.PHOTO_FILE_ID,
                 PhoneLookup.CONTACT_ID,
                 PhoneLookup.CUSTOM_RINGTONE,
+                PhoneLookup.TYPE,
+                PhoneLookup.LABEL,
             )
         return try {
             resolver.query(uri, projection, null, null, null)?.use { c ->
@@ -81,6 +85,7 @@ class ContactLookup(
                     photoUri = if (c.isNull(3)) null else c.getString(2),
                     person = firstNumber(c.getLong(4))?.let(::numberKey),
                     ringtone = c.getString(5),
+                    kind = if (c.isNull(6)) null else Phone.getTypeLabel(context.resources, c.getInt(6), c.getString(7)).toString(),
                 )
             }
         } catch (e: RuntimeException) {

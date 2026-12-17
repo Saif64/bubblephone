@@ -71,7 +71,10 @@ class Contacts(
 
 /** Two ways to write one number compare equal: the last ten digits, Bangla digits included, as in Bubble. */
 fun numberKey(number: String): String =
-    number
-        .mapNotNull { c -> Character.digit(c, 10).takeIf { it >= 0 } }
-        .joinToString("")
-        .takeLast(10)
+    // Called for every call and contact, so it builds one string and nothing else.
+    buildString(number.length) {
+        for (c in number) {
+            val digit = Character.digit(c, 10)
+            if (digit >= 0) append('0' + digit)
+        }
+    }.takeLast(10)

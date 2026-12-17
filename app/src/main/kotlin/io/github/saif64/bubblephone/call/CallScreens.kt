@@ -117,10 +117,6 @@ private fun wordsFor(
                 null
             }
 
-            note != null && call.contact.photoUri != null -> {
-                null
-            }
-
             note == null && info.reminder != null -> {
                 stringResource(R.string.call_owed, phrases.spoken(info.reminder.at))
             }
@@ -148,7 +144,8 @@ private fun wordsFor(
                     else -> R.string.call_not_in_contacts
                 },
             ),
-        line = line,
+        // "Mobile · you talk most weekends", as on the Incoming board.
+        line = if (known && !hidden && current == null) withKind(call.contact.kind, line) else line,
         note = note,
         replies =
             when {
@@ -275,7 +272,7 @@ fun AfterCall(
             onDone()
         },
         onSaveToContacts = {
-            context.openIfAny(newContact(number, ended.suggestedName))
+            context.openIfAny(newContact(context, number, ended.suggestedName))
             onDone()
         },
         onBlock = {
@@ -365,3 +362,14 @@ fun clock(seconds: Long): String {
 }
 
 private fun Context.text(number: String) = openIfAny(textIntent(number))
+
+/** "Mobile · you talk most weekends": the kind of number first, then the line, as one phrase. */
+internal fun withKind(
+    kind: String?,
+    line: String?,
+): String? =
+    when {
+        kind.isNullOrBlank() -> line
+        line == null -> kind
+        else -> kind + " \u00B7 " + line.removeSuffix(".").replaceFirstChar { it.lowercaseChar() }
+    }
