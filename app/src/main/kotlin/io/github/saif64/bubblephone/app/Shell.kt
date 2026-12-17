@@ -68,6 +68,7 @@ import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.calls.CallsScreen
 import io.github.saif64.bubblephone.data.Look
+import io.github.saif64.bubblephone.data.numberKey
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.edit.EditAsk
@@ -147,6 +148,7 @@ fun Shell(
     val onCall = { number: String -> model.call(number) }
     val onText = { number: String -> context.openIfAny(textIntent(number)) }
     val onPerson = { key: String -> open(PERSON + key) }
+    var menu by remember { mutableStateOf<MenuFor?>(null) }
 
     rememberTransition(seek, label = "screens").AnimatedContent(
         Modifier.fillMaxSize(),
@@ -266,7 +268,9 @@ fun Shell(
                             }
                         }
                         LaunchedEffect(tab, state.calls) { if (tab != Tab.People) withContext(Dispatchers.IO) { graph.missed.clear() } }
-                        BackHandler(enabled = stack.size == 1 && pager.currentPage != Tab.Home.ordinal) { scope.launch { pager.animateScrollToPage(Tab.Home.ordinal) } }
+                        BackHandler(enabled = stack.size == 1 && pager.currentPage != Tab.Home.ordinal) {
+                            scope.launch { pager.animateScrollToPage(Tab.Home.ordinal) }
+                        }
                         val waitingOn = remember(state.calls, state.now) { waiting(state.calls, state.now).size }
                         val bar = @Composable { TopBar(state.sims, state.sim, onSearch = { open(SEARCH) }, onNextSim = model::nextSim) }
                         TabsFrame(
@@ -294,7 +298,9 @@ fun Shell(
                                     }
 
                                     Tab.Calls -> {
-                                        CallsScreen(state, padding, bar, onPerson)
+                                        CallsScreen(state, padding, bar, onPerson) { call ->
+                                            call.number?.let { menu = MenuFor(call.key, it, call) }
+                                        }
                                     }
 
                                     Tab.People -> {
@@ -306,6 +312,10 @@ fun Shell(
                                             onPerson,
                                             onNew = { context.openIfAny(EditAsk().intent(context)) },
                                             onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
+                                            onLong = { person ->
+                                                val number = person.numbers.first()
+                                                menu = MenuFor(numberKey(number), number)
+                                            },
                                         )
                                     }
                                 }
@@ -315,6 +325,19 @@ fun Shell(
                 }
             }
         }
+    }
+    menu?.let { shownMenu ->
+        RowMenu(
+            menu = shownMenu,
+            state = state,
+            onDismiss = { menu = null },
+            onCall = model::call,
+            onRemind = { model.remind(shownMenu.key, shownMenu.number, it) },
+            onText = { onText(shownMenu.number) },
+            onLook = { open(LOOK + shownMenu.key) },
+            onDelete = model::forget,
+            onBlock = { model.block(shownMenu.number) },
+        )
     }
 }
 
@@ -389,7 +412,11 @@ private fun AnimatedContentTransitionScope<Top>.screenMotion(fromRight: Boolean)
 
             keypad -> {
                 EnterTransition.None togetherWith
-                    (slideOutVertically(moved) { it / 4 } + scaleOut(tween(MOVE_MS, easing = Emphasized), PEEK_SCALE) + fadeOut(tween(FADE_MS, delayMillis = MOVE_MS - FADE_MS)))
+                    (
+                        slideOutVertically(moved) { it / 4 } +
+                            scaleOut(tween(MOVE_MS, easing = Emphasized), PEEK_SCALE) +
+                            fadeOut(tween(FADE_MS, delayMillis = MOVE_MS - FADE_MS))
+                    )
             }
 
             deeper -> {

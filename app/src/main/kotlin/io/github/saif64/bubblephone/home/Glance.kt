@@ -42,7 +42,9 @@ internal fun parseBirthday(raw: String): Triple<Int?, Int, Int>? {
     val parts =
         when {
             text.startsWith("--") -> listOf(null) + text.removePrefix("--").split('-').map(String::toIntOrNull)
-            text.length == 8 && text.all(Char::isDigit) -> listOf(text.take(4), text.substring(4, 6), text.substring(6)).map(String::toIntOrNull)
+            text.length == 8 && text.all(Char::isDigit) -> {
+                listOf(text.take(4), text.substring(4, 6), text.substring(6)).map(String::toIntOrNull)
+            }
             else -> text.split('-').map(String::toIntOrNull)
         }
     if (parts.size != 3) return null

@@ -68,7 +68,10 @@ fun GlanceWidgets(
     val today = phrases.dateOf(state.now)
     val birthdays = remember(state.contacts, today) { birthdaysOn(state.contacts, today) }
     val drift = remember(state.calls, today) { drifting(state.calls, state.now, state.zone) }
-    val week = remember(state.calls, state.contacts, today) { weekInCalls(state.calls, state.now, state.zone) { state.savedName(it) != null } }
+    val week =
+        remember(state.calls, state.contacts, today) {
+            weekInCalls(state.calls, state.now, state.zone) { state.savedName(it) != null }
+        }
     val pack = state.kept.packs.firstOrNull { pack -> state.sims.any { it.handle.id == pack.simId } }
     val use = remember(pack, state.everyCall, today) { pack?.let { packUse(it, state.everyCall, state.now, state.zone) } }
     val going = state.kept.weeks.filter { it.until > state.now && it.until - state.now < GOING_SOON_MS }.minByOrNull { it.until }
@@ -86,7 +89,8 @@ fun GlanceWidgets(
         small += Tile(false) { DriftTile(state, drift, it) { callKey(drift.key) } }
     }
     if (going != null) {
-        small += Tile(false) { GoingTile(going.name.ifBlank { going.number }, going.until, state.now, phrases, it) { onPerson(going.person) } }
+        val name = going.name.ifBlank { going.number }
+        small += Tile(false) { GoingTile(name, going.until, state.now, phrases, it) { onPerson(going.person) } }
     }
     if (week.total > 0) wide += Tile(true) { WeekTile(state, week, phrases, it) }
     val tiles = small + wide
@@ -141,7 +145,7 @@ private fun TileSurface(
                     .background(ground)
                     .then(if (edge) Modifier.border(1.dp, BubbleColors.Border, shape) else Modifier),
                 label,
-                onClick,
+                onClick = onClick,
             ).padding(14.dp),
         Arrangement.spacedBy(6.dp),
     ) { content() }
@@ -151,7 +155,15 @@ private fun TileSurface(
 private fun Small(
     text: String,
     color: Color,
-) = Text(text, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 1.3.em, maxLines = 2, overflow = TextOverflow.Ellipsis)
+) = Text(
+    text,
+    color = color,
+    fontSize = 12.sp,
+    fontWeight = FontWeight.SemiBold,
+    lineHeight = 1.3.em,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+)
 
 @Composable
 private fun Big(
@@ -314,7 +326,8 @@ private fun WeekTile(
         val parts =
             listOfNotNull(
                 week.top?.let { (key, minutes) ->
-                    stringResource(R.string.widget_week_top, (state.savedName(key) ?: numberOf(state, key)).substringBefore(' '), phrases.minutes(minutes))
+                    val who = (state.savedName(key) ?: numberOf(state, key)).substringBefore(' ')
+                    stringResource(R.string.widget_week_top, who, phrases.minutes(minutes))
                 },
                 week.strangers.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.widget_strangers, it, it) },
                 week.blocked.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.widget_blocked, it, it) },
