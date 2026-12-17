@@ -205,7 +205,7 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
-                photo = photoIn("ammu"),
+                photo = photoIn("nusrat"),
                 ring = 0.35f,
             )
         }
@@ -233,7 +233,7 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
-                photo = photoIn("ammu"),
+                photo = photoIn("nusrat"),
                 ring = 0.35f,
             )
         }
