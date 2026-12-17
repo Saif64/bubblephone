@@ -75,7 +75,10 @@ fun GlanceWidgets(
         }
     val pack = state.kept.packs.firstOrNull { pack -> state.sims.any { it.handle.id == pack.simId } }
     val use = remember(pack, state.everyCall, today) { pack?.let { packUse(it, state.everyCall, state.now, state.zone) } }
-    val going = state.kept.weeks.filter { it.until > state.now && it.until - state.now < GOING_SOON_MS }.minByOrNull { it.until }
+    val going =
+        state.kept.weeks
+            .filter { it.until > state.now && it.until - state.now < GOING_SOON_MS }
+            .minByOrNull { it.until }
     val callKey = { key: String -> onCall(state.callsWith(key).firstOrNull()?.number ?: numberOf(state, key)) }
 
     val small = mutableListOf<Tile>()
@@ -124,7 +127,11 @@ private fun numberOf(
 private fun simName(
     state: PhoneState,
     simId: String,
-): String = state.sims.find { it.handle.id == simId }?.label.orEmpty()
+): String =
+    state.sims
+        .find { it.handle.id == simId }
+        ?.label
+        .orEmpty()
 
 /** The white card every small widget sits on, or [ground] with [ink] for the lime and dark ones. */
 @Composable
@@ -241,7 +248,13 @@ private fun MinutesTile(
         Spacer(Modifier.weight(1f))
         Big(stringResource(R.string.widget_left, phrases.minutes(left)), ink, 24f)
         val share = if (total > 0) (left.toFloat() / total).coerceIn(0f, 1f) else 0f
-        Box(Modifier.fillMaxWidth().height(8.dp).background(ink.copy(alpha = 0.15f), RoundedCornerShape(4.dp)).clearAndSetSemantics {}) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .background(ink.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                .clearAndSetSemantics {},
+        ) {
             Box(Modifier.fillMaxWidth(share).height(8.dp).background(ink, RoundedCornerShape(4.dp)))
         }
     }

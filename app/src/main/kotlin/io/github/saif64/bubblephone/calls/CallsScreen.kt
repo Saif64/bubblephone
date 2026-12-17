@@ -146,7 +146,9 @@ fun CallsScreen(
                 Row(
                     Modifier
                         .animateItem()
-                        .fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .semantics(mergeDescendants = true) { heading() },
                     Arrangement.SpaceBetween,
                     Alignment.Bottom,
                 ) {
@@ -234,8 +236,7 @@ private fun CallPillRow(
                     .weight(1f, fill = false)
                     .squashClickable(drawn, onLongClick = { if (call.number != null) onLong(call) }) {
                         if (call.number != null) onPerson(call.key)
-                    }
-                    .heightIn(min = 52.dp)
+                    }.heightIn(min = 52.dp)
                     .widthIn(min = if (call.talked) pillWidth(call.minutes.toFloat()) else 150.dp)
                     .padding(start = 6.dp, end = 14.dp),
                 Arrangement.spacedBy(10.dp),

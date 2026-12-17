@@ -552,7 +552,6 @@ internal fun EndCall(
     }
 }
 
-/** Words on the cream paper of notes and the keys card. */
 /** The cream paper that notes are written on. */
 internal fun Modifier.paper(corner: Dp = 8.dp): Modifier {
     val shape = RoundedCornerShape(corner)

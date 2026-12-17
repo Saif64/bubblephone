@@ -293,7 +293,7 @@ private fun OnTheLine(
                 CallControl.Text -> call.number?.let { context.text(it) }
                 CallControl.Keypad -> keypad = !keypad
                 CallControl.Add -> onAdd()
-                CallControl.Later -> {}
+                CallControl.Later -> Unit
             }
         },
         onRoute = calls::route,

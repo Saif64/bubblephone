@@ -86,7 +86,13 @@ class ScreensScreenshotTest {
         compose.snap {
             val state = Samples.waiting
             val phrases = Phrases(LocalContext.current, state.zone)
-            Column(Modifier.fillMaxSize().background(BubbleColors.Background).padding(top = 44.dp).padding(horizontal = 16.dp)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(BubbleColors.Background)
+                    .padding(top = 44.dp)
+                    .padding(horizontal = 16.dp),
+            ) {
                 GlanceWidgets(state, phrases, {}, {}, {})
             }
         }
@@ -153,6 +159,15 @@ class ScreensScreenshotTest {
         fontScale: Float = 1f,
         content: @Composable (PaddingValues) -> Unit,
     ) = compose.snap(fontScale, mode) {
-        TabsFrame(tab.ordinal.toFloat(), waiting = 2, top = 44.dp, bottom = 18.dp, hint = true, onTab = {}, onKeypad = {}, content = content)
+        TabsFrame(
+            tab.ordinal.toFloat(),
+            waiting = 2,
+            top = 44.dp,
+            bottom = 18.dp,
+            hint = true,
+            onTab = {},
+            onKeypad = {},
+            content = content,
+        )
     }
 }
