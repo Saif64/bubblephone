@@ -25,3 +25,8 @@ Branch `feat/mockup-gaps`, one PR to main.
 | Keypad search and number keys, lighter on CPU | Done (see `decisions/sde/contact-editor.md`) |
 | Audio route chooser, merge calls | Not built: not in the approved boards. Speaker already falls back to Bluetooth |
 | Call island beside the system's own (ADR-008) | Decided, already built |
+
+## 2026-12-17 evening: 1.0 design round (ADR-009)
+Branch `feat/v1-design-round`, PR #4: green icon, no pink, tabs B, mix on-call, Home widgets, long-press sheet,
+smooth motion and predictive back, settings for widgets and remembered keys. Ringing screen unchanged.
+Next: merge on green CI, debug APK from CI; the owner pushes the `v1.0.0` tag and adds the signing secrets.
