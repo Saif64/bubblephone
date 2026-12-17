@@ -30,7 +30,8 @@ data class PastCall(
     /** The SIM's phone account, as Telecom names it. */
     val simId: String?,
 ) {
-    val key: String get() = number?.let(::numberKey).orEmpty()
+    /** Worked out once: the call screens, the home tab and the keypad all group by it. */
+    val key: String = number?.let(::numberKey).orEmpty()
 
     /** Someone rang and nobody here answered. */
     val unanswered: Boolean get() = kind == CallKind.Missed || kind == CallKind.Declined

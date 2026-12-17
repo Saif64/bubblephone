@@ -22,6 +22,7 @@ import io.github.saif64.bubblephone.app.newContact
 import io.github.saif64.bubblephone.app.openIfAny
 import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.Contact
+import io.github.saif64.bubblephone.data.PastCall
 import io.github.saif64.bubblephone.data.numberKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,35 +44,25 @@ fun KeypadRoute(
         }
     }
     val version by graph.contacts.version.collectAsStateWithLifecycle()
-    val contacts by produceState(emptyList<Contact>(), version) { value = withContext(Dispatchers.IO) { graph.people.all() } }
+    // Names are turned into keys once per change to the contacts, off the main thread.
+    val index by produceState(KeypadIndex(emptyList()), version) { value = withContext(Dispatchers.IO) { KeypadIndex(graph.people.all()) } }
     val calls by graph.history.calls.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
     val sims = remember { graph.sims.all() }
+    // The newest call with each number, and the newest you made, in one pass over the log, not one per match.
+    val latest = remember(calls) { Latest(calls) }
     val now = remember(typed) { System.currentTimeMillis() }
+    val found = remember(typed, index) { index.find(typed).take(MAX_ROWS) }
     // Each match says when you last called each other, and the hint says which SIM you used with the closest one.
-    val lastCalls =
-        remember(typed, contacts, calls) {
-            matches(contacts, typed).map { match ->
-                val keys =
-                    match.contact.numbers
-                        .map(::numberKey)
-                        .toSet()
-                match to calls.firstOrNull { it.key in keys }
-            }
+    val rows =
+        remember(found, latest, now) {
+            found.map { match -> KeypadRow(match, latest.any(match.contact)?.let { phrases.lastCall(it, now) } ?: match.number) }
         }
-    val rows = lastCalls.map { (match, last) -> KeypadRow(match, last?.let { phrases.lastCall(it, now) } ?: match.number) }
     val hint =
-        lastCalls.firstOrNull()?.let { (match, _) ->
-            val keys =
-                match.contact.numbers
-                    .map(::numberKey)
-                    .toSet()
-            val out = calls.firstOrNull { it.key in keys && it.kind == CallKind.Outgoing }
-            val sim = sims.find { it.handle.id == out?.simId }
-            if (sims.size > 1 &&
-                sim != null
-            ) {
+        found.firstOrNull()?.let { match ->
+            val sim = latest.outgoing(match.contact)?.let { out -> sims.find { it.handle.id == out.simId } }
+            if (sims.size > 1 && sim != null) {
                 context.getString(R.string.keypad_last_sim, match.contact.name.substringBefore(' '), sim.label)
             } else {
                 null
@@ -94,6 +85,33 @@ fun KeypadRoute(
         onSave = { context.openIfAny(newContact(context, typed, null)) },
     )
 }
+
+/** The newest call, and the newest you made, under each number key. The log comes newest first. */
+private class Latest(
+    calls: List<PastCall>,
+) {
+    private val any = HashMap<String, PastCall>()
+    private val out = HashMap<String, PastCall>()
+
+    init {
+        for (call in calls) {
+            any.putIfAbsent(call.key, call)
+            if (call.kind == CallKind.Outgoing) out.putIfAbsent(call.key, call)
+        }
+    }
+
+    fun any(contact: Contact): PastCall? = newest(contact, any)
+
+    fun outgoing(contact: Contact): PastCall? = newest(contact, out)
+
+    private fun newest(
+        contact: Contact,
+        from: Map<String, PastCall>,
+    ): PastCall? = contact.numbers.mapNotNull { from[numberKey(it)] }.maxByOrNull { it.at }
+}
+
+/** More than a screenful of rows only costs time: a few more digits narrow it. */
+private const val MAX_ROWS = 60
 
 /** Plays a key's tone, if the phone's own "Dial pad tones" setting is on. */
 @Composable
