@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -141,7 +142,9 @@ fun CallsScreen(
         days.forEachIndexed { i, day ->
             item(key = "day ${day.date}") {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
+                    Modifier
+                        .animateItem()
+                        .fillMaxWidth().padding(top = 6.dp).semantics(mergeDescendants = true) { heading() },
                     Arrangement.SpaceBetween,
                     Alignment.Bottom,
                 ) {
@@ -165,7 +168,10 @@ fun CallsScreen(
                 }
             }
             items(day.rows, key = { it.call.id }) { row ->
-                CallPillRow(state, row, phrases, notes[row.call.at]?.text.takeIf { filter == CallFilter.Notes }, onPerson)
+                // New calls slide in, and a filter change moves the rest smoothly rather than jumping.
+                Box(Modifier.animateItem()) {
+                    CallPillRow(state, row, phrases, notes[row.call.at]?.text.takeIf { filter == CallFilter.Notes }, onPerson)
+                }
             }
         }
     }

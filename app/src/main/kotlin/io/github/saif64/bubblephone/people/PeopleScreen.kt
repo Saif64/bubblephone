@@ -130,13 +130,15 @@ fun PeopleScreen(
             }
         }
         items(everyone, key = { it.id }) { person ->
-            PersonRow(
-                person.name,
-                detail(state, person, phrases) ?: person.numbers.first(),
-                person.photoUri ?: person.thumbnailUri,
-                onOpen = { onPerson(numberKey(person.numbers.first())) },
-                onCall = { onCall(person.numbers.first()) },
-            )
+            Box(Modifier.animateItem()) {
+                PersonRow(
+                    person.name,
+                    detail(state, person, phrases) ?: person.numbers.first(),
+                    person.photoUri ?: person.thumbnailUri,
+                    onOpen = { onPerson(numberKey(person.numbers.first())) },
+                    onCall = { onCall(person.numbers.first()) },
+                )
+            }
         }
     }
 }

@@ -166,13 +166,15 @@ fun SearchScreen(
         }
         LazyColumn {
             items(found, key = { it.key }) { hit ->
-                PersonRow(
-                    hit.name,
-                    hit.detail ?: state.lastTalk(hit.key)?.let { phrases.talked(it.at, state.now) } ?: hit.number,
-                    hit.photoUri,
-                    onOpen = { onPerson(hit.key) },
-                    onCall = { onCall(hit.number) },
-                )
+                Box(Modifier.animateItem()) {
+                    PersonRow(
+                        hit.name,
+                        hit.detail ?: state.lastTalk(hit.key)?.let { phrases.talked(it.at, state.now) } ?: hit.number,
+                        hit.photoUri,
+                        onOpen = { onPerson(hit.key) },
+                        onCall = { onCall(hit.number) },
+                    )
+                }
             }
         }
     }
