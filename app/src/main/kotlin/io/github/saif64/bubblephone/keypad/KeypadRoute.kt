@@ -91,7 +91,7 @@ fun KeypadRoute(
         onCall = { number, sim -> if (graph.dialer.call(number, sim)) typed = "" },
         onClose = onClose,
         hint = hint,
-        onSave = { context.openIfAny(newContact(typed, null)) },
+        onSave = { context.openIfAny(newContact(context, typed, null)) },
     )
 }
 

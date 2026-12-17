@@ -275,7 +275,7 @@ fun AfterCall(
             onDone()
         },
         onSaveToContacts = {
-            context.openIfAny(newContact(number, ended.suggestedName))
+            context.openIfAny(newContact(context, number, ended.suggestedName))
             onDone()
         },
         onBlock = {

@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
-import android.provider.ContactsContract.Contacts
-import android.provider.ContactsContract.Intents.Insert
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +43,7 @@ import io.github.saif64.bubblephone.calls.CallsScreen
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.rememberPhoto
+import io.github.saif64.bubblephone.edit.EditAsk
 import io.github.saif64.bubblephone.home.HomeScreen
 import io.github.saif64.bubblephone.keypad.KeypadRoute
 import io.github.saif64.bubblephone.look.LookScreen
@@ -115,7 +114,7 @@ fun Shell(
                     top = top,
                     bottom = bottom + 16.dp,
                     onBack = back,
-                    onEdit = { context.openIfAny(editIntent(state, key)) },
+                    onEdit = { context.openIfAny(editAsk(state, key).intent(context)) },
                     onCall = onCall,
                     onText = onText,
                     onAdd = { model.addNextTime(state.personKey(key), it) },
@@ -145,7 +144,7 @@ fun Shell(
                     bottom = bottom + 16.dp,
                     onBack = back,
                     onChange = model::save,
-                    onChangePhoto = { context.openIfAny(editIntent(state, key)) },
+                    onChangePhoto = { context.openIfAny(editAsk(state, key).intent(context)) },
                     onPickRingtone = { pick.launch(ringtonePicker(look.ringtone)) },
                 )
             }
@@ -221,8 +220,8 @@ fun Shell(
                                 bar,
                                 onCall,
                                 onPerson,
-                                onNew = { context.openIfAny(Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI)) },
-                                onKeep = { context.openIfAny(newContact(it.number, it.name)) },
+                                onNew = { context.openIfAny(EditAsk().intent(context)) },
+                                onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
                             )
                         }
                     }
@@ -254,29 +253,25 @@ private fun ringtonePicker(current: String?): Intent =
 
 private val StackSaver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { mutableStateListOf(*it.toTypedArray()) })
 
-/** Android's editor for a contact, or a new one with the number filled in. */
-private fun editIntent(
+/** bubblePhone's own editor for a contact, or a new one with the number filled in (ADR-007). */
+private fun editAsk(
     state: PhoneState,
     key: String,
-): Intent {
+): EditAsk {
     val contact = state.contact(key)
-    return if (contact != null) {
-        Intent(Intent.ACTION_EDIT, Contacts.getLookupUri(contact.id, contact.lookupKey)).putExtra("finishActivityOnSaveCompleted", true)
-    } else {
-        newContact(state.callsWith(key).firstOrNull()?.number ?: state.week(key)?.number ?: key, state.week(key)?.name)
-    }
+    if (contact != null) return EditAsk(contactId = contact.id)
+    val number = state.callsWith(key).firstOrNull()?.number ?: state.week(key)?.number ?: key
+    return EditAsk(name = state.week(key)?.name, numbers = listOf(number))
 }
 
+/** A new contact with [number], in bubblePhone's editor. */
 fun newContact(
+    context: Context,
     number: String,
     name: String?,
-): Intent =
-    Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI)
-        .putExtra(Insert.PHONE, number)
-        .putExtra(Insert.NAME, name)
-        .putExtra("finishActivityOnSaveCompleted", true)
+): Intent = EditAsk(name = name, numbers = listOf(number)).intent(context)
 
-/** Opens another app's screen, if the phone has one for it. */
+/** Opens a screen, if the phone has one for it. */
 fun Context.openIfAny(intent: Intent) {
     try {
         // From the call screen too, which runs in a task of its own.
