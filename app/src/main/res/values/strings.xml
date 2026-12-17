@@ -34,6 +34,11 @@
     <string name="tab_home">Home</string>
     <string name="tab_calls">Calls</string>
     <string name="tab_people">People</string>
+    <string name="tabs_swipe">Swipe sideways for %1$s or %2$s</string>
+    <plurals name="tab_waiting">
+        <item quantity="one">%d person waiting on you</item>
+        <item quantity="other">%d people waiting on you</item>
+    </plurals>
     <string name="search_hint">Search people and calls</string>
     <string name="sim_both">Both</string>
     <string name="sim_showing">Showing %s. Swipe to switch</string>

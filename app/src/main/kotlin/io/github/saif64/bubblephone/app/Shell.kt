@@ -8,32 +8,34 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,10 +43,10 @@ import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.calls.CallsScreen
 import io.github.saif64.bubblephone.data.Look
-import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.edit.EditAsk
 import io.github.saif64.bubblephone.home.HomeScreen
+import io.github.saif64.bubblephone.home.waiting
 import io.github.saif64.bubblephone.keypad.KeypadRoute
 import io.github.saif64.bubblephone.look.LookScreen
 import io.github.saif64.bubblephone.minutes.MinutesScreen
@@ -56,6 +58,7 @@ import io.github.saif64.bubblephone.search.SearchScreen
 import io.github.saif64.bubblephone.settings.SettingsScreen
 import io.github.saif64.bubblephone.settings.StrangersScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val KEYPAD = "keypad"
@@ -65,6 +68,9 @@ private const val LOOK = "look:"
 private const val SETTINGS = "settings"
 private const val STRANGERS = "strangers"
 private const val MINUTES = "minutes"
+private const val TABS = "tabs"
+private const val SHELL_PREFS = "shell"
+private const val SWIPED = "swiped"
 private const val POLICY = "https://saif64.github.io/bubblephone/privacy.html"
 
 /** The app once it holds the phone role: three tabs, and screens on top of them. */
@@ -87,7 +93,6 @@ fun Shell(
     }
     LaunchedEffect(dialed) { if (dialed != null) open(KEYPAD) }
     BackHandler(enabled = stack.size > 1, onBack = back)
-    BackHandler(enabled = stack.size == 1 && here != Tab.Home.name) { stack[0] = Tab.Home.name }
 
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val top = maxOf(44.dp, bars.calculateTopPadding() + 8.dp)
@@ -96,7 +101,8 @@ fun Shell(
     val onText = { number: String -> context.openIfAny(textIntent(number)) }
     val onPerson = { key: String -> open(PERSON + key) }
 
-    saved.SaveableStateProvider(here) {
+    // The tabs keep one saved state, whichever is showing, so a swipe never rebuilds the pager.
+    saved.SaveableStateProvider(if (stack.size == 1) TABS else here) {
         when {
             here == KEYPAD -> {
                 KeypadRoute(graph, dialed, onDialedShown, onClose = back)
@@ -190,47 +196,64 @@ fun Shell(
             }
 
             else -> {
-                val tab = Tab.valueOf(here)
+                val pager = rememberPagerState(Tab.valueOf(here).ordinal) { Tab.entries.size }
+                val scope = rememberCoroutineScope()
+                val tab = Tab.entries[pager.settledPage]
+                val prefs = remember(context) { context.getSharedPreferences(SHELL_PREFS, Context.MODE_PRIVATE) }
+                var swiped by remember { mutableStateOf(prefs.getBoolean(SWIPED, false)) }
+                val opened = remember { tab }
+                LaunchedEffect(tab) {
+                    stack[0] = tab.name
+                    if (!swiped && tab != opened) {
+                        swiped = true
+                        withContext(Dispatchers.IO) { prefs.edit { putBoolean(SWIPED, true) } }
+                    }
+                }
                 LaunchedEffect(tab, state.calls) { if (tab != Tab.People) withContext(Dispatchers.IO) { graph.missed.clear() } }
+                BackHandler(enabled = pager.currentPage != Tab.Home.ordinal) { scope.launch { pager.animateScrollToPage(Tab.Home.ordinal) } }
+                val waitingOn = remember(state.calls, state.now) { waiting(state.calls, state.now).size }
                 val bar = @Composable { TopBar(state.sims, state.sim, onSearch = { open(SEARCH) }, onNextSim = model::nextSim) }
-                val padding = PaddingValues(top = top, bottom = bottom + 66.dp + 20.dp)
-                Box(Modifier.fillMaxSize().background(BubbleColors.Background)) {
-                    when (tab) {
-                        Tab.Home -> {
-                            Column(
-                                Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(padding)
-                                    .padding(horizontal = 16.dp),
-                            ) {
-                                bar()
-                                HomeScreen(state, onCall, onText, onPerson)
+                TabsFrame(
+                    position = pager.currentPage + pager.currentPageOffsetFraction,
+                    waiting = waitingOn,
+                    top = top,
+                    bottom = bottom,
+                    hint = !swiped,
+                    onTab = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
+                    onKeypad = { open(KEYPAD) },
+                ) { padding ->
+                    HorizontalPager(pager, Modifier.fillMaxSize(), key = { Tab.entries[it].name }) { page ->
+                        when (Tab.entries[page]) {
+                            Tab.Home -> {
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(padding)
+                                        .padding(horizontal = 16.dp),
+                                ) {
+                                    bar()
+                                    HomeScreen(state, onCall, onText, onPerson)
+                                }
+                            }
+
+                            Tab.Calls -> {
+                                CallsScreen(state, padding, bar, onPerson)
+                            }
+
+                            Tab.People -> {
+                                PeopleScreen(
+                                    state,
+                                    padding,
+                                    bar,
+                                    onCall,
+                                    onPerson,
+                                    onNew = { context.openIfAny(EditAsk().intent(context)) },
+                                    onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
+                                )
                             }
                         }
-
-                        Tab.Calls -> {
-                            CallsScreen(state, padding, bar, onPerson)
-                        }
-
-                        Tab.People -> {
-                            PeopleScreen(
-                                state,
-                                padding,
-                                bar,
-                                onCall,
-                                onPerson,
-                                onNew = { context.openIfAny(EditAsk().intent(context)) },
-                                onKeep = { context.openIfAny(newContact(context, it.number, it.name)) },
-                            )
-                        }
                     }
-                    BottomBar(
-                        tab,
-                        onTab = { stack[0] = it.name },
-                        onKeypad = { open(KEYPAD) },
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = bottom),
-                    )
                 }
             }
         }

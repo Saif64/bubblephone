@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.BubblePhone" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#3D112D</item>
+        <item name="android:windowBackground">#111113</item>
     </style>
 </resources>
