@@ -435,12 +435,11 @@ private fun ringtoneTitle(uri: String?): String {
 private val SwatchOrder =
     listOf(
         CallPalette.Coral,
-        CallPalette.Pink,
         CallPalette.Violet,
         CallPalette.Mint,
         CallPalette.Sky,
         CallPalette.Forest,
-        CallPalette.Berry,
+        CallPalette.Amber,
     )
 private const val MOST_BUZZES = 6
 private const val LONG_BUZZ_MS = 220L

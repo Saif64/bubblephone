@@ -521,10 +521,18 @@ fun pickColour(photo: ImageBitmap): PickedColour? {
     // White text needs a dark enough ground: about 4.5 to 1.
     while (color.luminance() > 0.18f) color = lerp(color, Color.Black, 0.12f)
     android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    // Never pink: a pink photo gives purple instead.
+    if (hsv[0] >= PINK_FROM && hsv[0] < PINK_TO) {
+        hsv[0] = PURPLE
+        color = Color(android.graphics.Color.HSVToColor(hsv))
+    }
     return PickedColour(color, hueName(hsv[0]))
 }
 
 private const val HUES = 12
+private const val PINK_FROM = 290f
+private const val PINK_TO = 345f
+private const val PURPLE = 265f
 
 @StringRes
 private fun hueName(hue: Float): Int =
@@ -535,6 +543,5 @@ private fun hueName(hue: Float): Int =
         hue < 160f -> R.string.colour_green
         hue < 195f -> R.string.colour_teal
         hue < 255f -> R.string.colour_blue
-        hue < 290f -> R.string.colour_purple
-        else -> R.string.colour_pink
+        else -> R.string.colour_purple
     }
