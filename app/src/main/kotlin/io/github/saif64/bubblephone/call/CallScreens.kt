@@ -2,6 +2,14 @@ package io.github.saif64.bubblephone.call
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,33 +72,69 @@ fun CallScreen(
     val side by graph.side.info.collectAsStateWithLifecycle()
     val settings by graph.settings.settings.collectAsStateWithLifecycle()
     val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
-    val ringing = state.ringing
-    val current = state.current
-    when {
-        ringing != null -> {
-            val hidden = locked && settings.hideNames
-            RingingScreen(
-                title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
-                call = if (hidden) ringing.copy(number = null) else ringing,
-                photo = rememberPhoto(ringing.contact.photoUri.takeIf { !hidden }),
-                words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
-                onAnswer = { calls.answer(ringing.id) },
-                onDecline = { calls.decline(ringing.id) },
-                onReply = { calls.decline(ringing.id, it) },
-            )
+    val ringingNow = state.ringing
+    val currentNow = state.current
+    val stage =
+        when {
+            ringingNow != null -> Stage.Ringing
+            currentNow == null -> Stage.Nothing
+            currentNow.phase == Phase.ChooseSim -> Stage.ChooseSim
+            else -> Stage.Line
         }
+    val shown = Showing(stage, ringingNow, currentNow)
+    // Answering opens the call out of the ringing screen; a second call coming in settles over the first.
+    AnimatedContent(
+        shown,
+        Modifier.fillMaxSize(),
+        transitionSpec = {
+            (fadeIn(tween(STAGE_FADE_MS, delayMillis = STAGE_FADE_MS / 3)) + scaleIn(tween(STAGE_MS, easing = StageEasing), STAGE_SCALE)) togetherWith
+                (fadeOut(tween(STAGE_FADE_MS)) + scaleOut(tween(STAGE_MS, easing = StageEasing), 2f - STAGE_SCALE))
+        },
+        contentKey = { it.stage },
+        label = "call stage",
+    ) { at ->
+        val ringing = at.ringing
+        val current = at.current
+        when {
+            ringing != null -> {
+                val hidden = locked && settings.hideNames
+                RingingScreen(
+                    title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
+                    call = if (hidden) ringing.copy(number = null) else ringing,
+                    photo = rememberPhoto(ringing.contact.photoUri.takeIf { !hidden }),
+                    words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
+                    onAnswer = { calls.answer(ringing.id) },
+                    onDecline = { calls.decline(ringing.id) },
+                    onReply = { calls.decline(ringing.id, it) },
+                )
+            }
 
-        current == null -> {}
+            current == null -> {}
 
-        current.phase == Phase.ChooseSim -> {
-            ChooseSim(current, remember { graph.sims.all() }) { calls.chooseSim(current.id, it) }
-        }
+            current.phase == Phase.ChooseSim -> {
+                ChooseSim(current, remember { graph.sims.all() }) { calls.chooseSim(current.id, it) }
+            }
 
-        else -> {
-            OnTheLine(graph, state, current, side[current.id] ?: SideInfo(), locked, onUnlock, onAdd)
+            else -> {
+                OnTheLine(graph, state, current, side[current.id] ?: SideInfo(), locked, onUnlock, onAdd)
+            }
         }
     }
 }
+
+private enum class Stage { Ringing, Nothing, ChooseSim, Line }
+
+/** What the call screen shows, kept with the calls it was for, so a screen on its way out still has its call. */
+private data class Showing(
+    val stage: Stage,
+    val ringing: LiveCall?,
+    val current: LiveCall?,
+)
+
+private val StageEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val STAGE_MS = 420
+private const val STAGE_FADE_MS = 180
+private const val STAGE_SCALE = 0.94f
 
 /** The header, the note, the one line and the replies around a ringing name. */
 @Composable

@@ -122,10 +122,10 @@ fun KeypadScreen(
         Box(Modifier.fillMaxWidth().height(1.dp).background(BubbleColors.Border))
         LazyColumn(Modifier.weight(1f).padding(top = 8.dp)) {
             itemsIndexed(rows, key = { _, row -> row.match.contact.id }) { index, row ->
-                Match(row, first = index == 0) { onCall(row.match.number, null) }
+                Box(Modifier.animateItem()) { Match(row, first = index == 0) { onCall(row.match.number, null) } }
             }
             if (typed.count(Char::isDigit) >= SAVE_FROM && typed.none { it == '*' || it == '#' }) {
-                item(key = "save") { SaveLink(typed, onSave) }
+                item(key = "save") { Box(Modifier.animateItem()) { SaveLink(typed, onSave) } }
             }
         }
         Keys(
