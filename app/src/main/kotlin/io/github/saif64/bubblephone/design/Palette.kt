@@ -53,24 +53,24 @@ val DayPalette =
         light = true,
     )
 
-/** Plum after dark. */
+/** Ink after dark, with lime for what matters. No pink, by day or by night. */
 val NightPalette =
     Palette(
-        background = Color(0xFF3D112D),
-        surface = Color(0xFF5A2145),
-        border = Color(0xFF75395D),
+        background = Color(0xFF111113),
+        surface = Color(0xFF1D1D20),
+        border = Color(0xFF2E2E33),
         textPrimary = Color(0xFFFFFFFF),
-        textSecondary = Color(0xFFE6C4D6),
-        headline = Color(0xFFFFC2A8),
-        accent = Color(0xFFFFC2A8),
+        textSecondary = Color(0xFFB4B3AB),
+        headline = Color(0xFFD4F54A),
+        accent = Color(0xFFD4F54A),
         onAccent = Color(0xFF111113),
-        link = Color(0xFFFFC2A8),
+        link = Color(0xFFC9D3FF),
         onAccentSoft = Color(0xFF111113),
-        ink = Color(0xFFFFC2A8),
+        ink = Color(0xFFD4F54A),
         onInk = Color(0xFF111113),
-        missed = Color(0xFFFF8F75),
-        missedText = Color(0xFFFFB3A1),
-        noAnswer = Color(0xFFB58AA3),
+        missed = Color(0xFFFF7A45),
+        missedText = Color(0xFFFFA366),
+        noAnswer = Color(0xFF8E8D86),
         firstSim = Color(0xFF8FA3FF),
         light = false,
     )
