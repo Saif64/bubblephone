@@ -74,7 +74,9 @@ fun SettingsScreen(
     onStrangers: () -> Unit,
     onMinutes: () -> Unit,
     onPrivacy: () -> Unit,
+    onForgetKeys: () -> Unit = {},
 ) {
+    var forgot by rememberSaveable { mutableStateOf(false) }
     var replies by rememberSaveable { mutableStateOf(false) }
     var theme by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -117,6 +119,14 @@ fun SettingsScreen(
             Line()
             val count = settings.replies?.size ?: stringArrayResource(R.array.replies).size
             OpenRow(stringResource(R.string.settings_replies), { replies = true }, icon = BubbleIcons.Text, value = "$count")
+            Line()
+            SwitchRow(
+                stringResource(R.string.settings_widgets),
+                settings.widgets,
+                { onChange { copy(widgets = it) } },
+                stringResource(R.string.settings_widgets_body),
+                BubbleIcons.Home,
+            )
         }
         GroupTitle(stringResource(R.string.settings_privacy))
         Group {
@@ -133,6 +143,28 @@ fun SettingsScreen(
                 { onChange { copy(hideNames = it) } },
                 icon = BubbleIcons.Lock,
             )
+            Line()
+            SwitchRow(
+                stringResource(R.string.settings_keys),
+                settings.keepKeys,
+                { on ->
+                    onChange { copy(keepKeys = on) }
+                    if (!on) onForgetKeys()
+                },
+                stringResource(R.string.settings_keys_body),
+                BubbleIcons.Keypad,
+            )
+            if (settings.keepKeys) {
+                Line()
+                OpenRow(
+                    stringResource(if (forgot) R.string.settings_keys_forgotten else R.string.settings_keys_forget),
+                    {
+                        onForgetKeys()
+                        forgot = true
+                    },
+                    icon = BubbleIcons.Erase,
+                )
+            }
             Line()
             OpenRow(
                 stringResource(R.string.settings_theme),

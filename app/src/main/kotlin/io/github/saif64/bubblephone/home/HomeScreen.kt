@@ -92,6 +92,7 @@ fun HomeScreen(
     onCall: (String) -> Unit,
     onText: (String) -> Unit,
     onPerson: (String) -> Unit,
+    widgets: Boolean = true,
     onMinutes: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -101,7 +102,7 @@ fun HomeScreen(
     val owedPhoto = reminder?.let { state.contact(it.person) }?.let { it.photoUri ?: it.thumbnailUri }
     if (waiting.isEmpty() && reminder == null) {
         AllClear(state, phrases, onCall, onPerson)
-        GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
+        if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
         OftenNow(state, onCall)
         return
     }
@@ -170,7 +171,7 @@ fun HomeScreen(
             }
         StrangerCard(stranger, phrases, onCall, onPerson, Modifier.padding(top = top))
     }
-    GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
+    if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
     OftenNow(state, onCall)
 }
 

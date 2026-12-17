@@ -106,7 +106,7 @@ class CallHub(
         call.unregisterCallback(callback)
         val entry = entries.find { it.call == call } ?: return null
         val last = toLive(entry)
-        last.number?.let { keys.keep(it, entry.presses) }
+        if (settings.settings.value.keepKeys) last.number?.let { keys.keep(it, entry.presses) }
         entries -= entry
         publish()
         return last

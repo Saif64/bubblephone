@@ -23,6 +23,10 @@ data class Settings(
     val photos: Boolean = true,
     val hideNames: Boolean = false,
     val theme: ThemeMode = ThemeMode.Auto,
+    /** Birthdays, minutes left, a week number going and your week, as tiles on Home. */
+    val widgets: Boolean = true,
+    /** Keep the keys pressed in a call menu, to press them again next time. */
+    val keepKeys: Boolean = true,
 )
 
 class SettingsStore(
@@ -44,6 +48,8 @@ class SettingsStore(
             putBoolean("photos", new.photos)
             putBoolean("hide_names", new.hideNames)
             putString("theme", new.theme.name)
+            putBoolean("widgets", new.widgets)
+            putBoolean("keep_keys", new.keepKeys)
         }
         current.value = new
     }
@@ -62,6 +68,8 @@ class SettingsStore(
             photos = prefs.getBoolean("photos", base.photos),
             hideNames = prefs.getBoolean("hide_names", base.hideNames),
             theme = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: base.theme,
+            widgets = prefs.getBoolean("widgets", base.widgets),
+            keepKeys = prefs.getBoolean("keep_keys", base.keepKeys),
         )
     }
 }

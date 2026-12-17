@@ -239,6 +239,12 @@
     <string name="settings_photos">Photos when someone rings</string>
     <string name="settings_hide">Hide names when locked</string>
     <string name="settings_theme">Theme and call colours</string>
+    <string name="settings_widgets">Widgets on Home</string>
+    <string name="settings_widgets_body">Birthdays, minutes left and your week</string>
+    <string name="settings_keys">Remember keys I press in calls</string>
+    <string name="settings_keys_body">To press the same menu keys again next time</string>
+    <string name="settings_keys_forget">Forget the keys I pressed</string>
+    <string name="settings_keys_forgotten">Forgotten</string>
     <string name="settings_theme_body">Each call rings in a new colour. To give someone one that stays, open their page and tap how they ring.</string>
     <string name="theme_auto">Auto</string>
     <string name="theme_day">Day</string>
