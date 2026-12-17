@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
@@ -48,6 +49,7 @@ fun KeypadRoute(
     val index by produceState(KeypadIndex(emptyList()), version) { value = withContext(Dispatchers.IO) { KeypadIndex(graph.people.all()) } }
     val calls by graph.history.calls.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
     val sims = remember { graph.sims.all() }
     // The newest call with each number, and the newest you made, in one pass over the log, not one per match.
@@ -63,7 +65,7 @@ fun KeypadRoute(
         found.firstOrNull()?.let { match ->
             val sim = latest.outgoing(match.contact)?.let { out -> sims.find { it.handle.id == out.simId } }
             if (sims.size > 1 && sim != null) {
-                context.getString(R.string.keypad_last_sim, match.contact.name.substringBefore(' '), sim.label)
+                resources.getString(R.string.keypad_last_sim, match.contact.name.substringBefore(' '), sim.label)
             } else {
                 null
             }
