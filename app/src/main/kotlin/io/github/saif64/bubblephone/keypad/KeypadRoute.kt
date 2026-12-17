@@ -76,6 +76,8 @@ fun KeypadRoute(
         onKey = {
             typed += it
             tones(it)
+            // A secret code goes to the system on its last key, as on the phone's own dialer.
+            if (it == '*' && graph.dialer.secretCode(typed)) typed = ""
         },
         onErase = { typed = typed.dropLast(1) },
         onEraseAll = { typed = "" },
