@@ -100,6 +100,11 @@ class CallHistory(
         return result
     }
 
+    /** Takes one call out of the phone's call log. The log is watched, so every screen follows. */
+    fun delete(id: Long) {
+        context.contentResolver.delete(Calls.CONTENT_URI, "${Calls._ID} = ?", arrayOf(id.toString()))
+    }
+
     private fun hasPermission() = context.checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED
 
     /** Null for voicemail, which is out of scope. */

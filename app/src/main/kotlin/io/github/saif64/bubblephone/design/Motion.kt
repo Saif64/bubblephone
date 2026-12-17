@@ -2,7 +2,7 @@ package io.github.saif64.bubblephone.design
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,17 +28,27 @@ fun Modifier.pressSquash(source: InteractionSource): Modifier {
 private const val PRESSED_SCALE = 0.95f
 
 /**
- * [clickable] that also squashes. [surface] draws the control: it sits inside the squash, so it moves too, and
+ * [combinedClickable] that also squashes. [surface] draws the control: it sits inside the squash, so it moves too, and
  * outside the click, so its clip keeps the ripple in shape.
  */
 @Composable
 fun Modifier.squashClickable(
     surface: Modifier,
     onClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     onClick: () -> Unit,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     return pressSquash(source)
         .then(surface)
-        .clickable(source, LocalIndication.current, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+        .combinedClickable(
+            source,
+            LocalIndication.current,
+            role = Role.Button,
+            onClickLabel = onClickLabel,
+            onLongClickLabel = onLongClickLabel,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
 }

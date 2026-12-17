@@ -87,8 +87,9 @@ fun CallScreen(
         shown,
         Modifier.fillMaxSize(),
         transitionSpec = {
-            (fadeIn(tween(STAGE_FADE_MS, delayMillis = STAGE_FADE_MS / 3)) + scaleIn(tween(STAGE_MS, easing = StageEasing), STAGE_SCALE)) togetherWith
-                (fadeOut(tween(STAGE_FADE_MS)) + scaleOut(tween(STAGE_MS, easing = StageEasing), 2f - STAGE_SCALE))
+            val grow = tween<Float>(STAGE_MS, easing = StageEasing)
+            (fadeIn(tween(STAGE_FADE_MS, delayMillis = STAGE_FADE_MS / 3)) + scaleIn(grow, STAGE_SCALE)) togetherWith
+                (fadeOut(tween(STAGE_FADE_MS)) + scaleOut(grow, 2f - STAGE_SCALE))
         },
         contentKey = { it.stage },
         label = "call stage",

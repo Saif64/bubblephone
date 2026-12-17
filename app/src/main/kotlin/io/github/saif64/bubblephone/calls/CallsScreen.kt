@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +65,7 @@ fun CallsScreen(
     padding: PaddingValues,
     top: @Composable () -> Unit,
     onPerson: (String) -> Unit,
+    onLong: (PastCall) -> Unit = {},
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -170,7 +172,7 @@ fun CallsScreen(
             items(day.rows, key = { it.call.id }) { row ->
                 // New calls slide in, and a filter change moves the rest smoothly rather than jumping.
                 Box(Modifier.animateItem()) {
-                    CallPillRow(state, row, phrases, notes[row.call.at]?.text.takeIf { filter == CallFilter.Notes }, onPerson)
+                    CallPillRow(state, row, phrases, notes[row.call.at]?.text.takeIf { filter == CallFilter.Notes }, onPerson, onLong)
                 }
             }
         }
@@ -184,6 +186,7 @@ private fun CallPillRow(
     phrases: Phrases,
     note: String?,
     onPerson: (String) -> Unit,
+    onLong: (PastCall) -> Unit,
 ) {
     val call = row.call
     val mine = call.kind == CallKind.Outgoing
@@ -191,6 +194,7 @@ private fun CallPillRow(
     val what = whatHappened(row, phrases)
     val time = phrases.time(call.at)
     val described = stringResource(if (mine) R.string.calls_you_described else R.string.calls_they_described, name, what, time)
+    val more = stringResource(R.string.menu_more, name)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Row(
             Modifier.clearAndSetSemantics {
@@ -198,6 +202,10 @@ private fun CallPillRow(
                 if (call.number != null) {
                     onClick {
                         onPerson(call.key)
+                        true
+                    }
+                    onLongClick(more) {
+                        onLong(call)
                         true
                     }
                 }
@@ -224,7 +232,9 @@ private fun CallPillRow(
             Row(
                 Modifier
                     .weight(1f, fill = false)
-                    .squashClickable(drawn) { if (call.number != null) onPerson(call.key) }
+                    .squashClickable(drawn, onLongClick = { if (call.number != null) onLong(call) }) {
+                        if (call.number != null) onPerson(call.key)
+                    }
                     .heightIn(min = 52.dp)
                     .widthIn(min = if (call.talked) pillWidth(call.minutes.toFloat()) else 150.dp)
                     .padding(start = 6.dp, end = 14.dp),

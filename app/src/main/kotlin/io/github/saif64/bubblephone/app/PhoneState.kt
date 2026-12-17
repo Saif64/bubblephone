@@ -3,6 +3,8 @@ package io.github.saif64.bubblephone.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.saif64.bubblephone.AppGraph
+import io.github.saif64.bubblephone.call.RemindIn
+import io.github.saif64.bubblephone.call.remindAt
 import io.github.saif64.bubblephone.data.CallNote
 import io.github.saif64.bubblephone.data.Contact
 import io.github.saif64.bubblephone.data.Look
@@ -161,6 +163,25 @@ class PhoneViewModel(
     ) = act { add(NextTime(person = person, text = text.trim())) }
 
     fun tick(item: NextTime) = act { deleteNextTime(item.id) }
+
+    /** A reminder to call back, from a long press. */
+    fun remind(
+        key: String,
+        number: String,
+        choice: RemindIn,
+    ) {
+        val at = remindAt(choice, System.currentTimeMillis(), ZoneId.systemDefault())
+        viewModelScope.launch { graph.reminders.set(Reminder(state.value.personKey(key), number, at)) }
+    }
+
+    fun block(number: String) {
+        viewModelScope.launch(Dispatchers.IO) { graph.blocked.add(number) }
+    }
+
+    /** Out of the phone's call log, for good. */
+    fun forget(call: PastCall) {
+        viewModelScope.launch(Dispatchers.IO) { graph.history.delete(call.id) }
+    }
 
     fun save(look: Look) = act { save(look) }
 

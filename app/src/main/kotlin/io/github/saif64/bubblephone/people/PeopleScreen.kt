@@ -3,6 +3,7 @@ package io.github.saif64.bubblephone.people
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,7 @@ fun PeopleScreen(
     onPerson: (String) -> Unit,
     onNew: () -> Unit,
     onKeep: (WeekNumber) -> Unit,
+    onLong: (Contact) -> Unit = {},
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -137,6 +139,7 @@ fun PeopleScreen(
                     person.photoUri ?: person.thumbnailUri,
                     onOpen = { onPerson(numberKey(person.numbers.first())) },
                     onCall = { onCall(person.numbers.first()) },
+                    onLong = { onLong(person) },
                 )
             }
         }
@@ -272,7 +275,11 @@ private fun Week(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(BubbleColors.Butter)
-            .clickable(onClick = onOpen)
+            .combinedClickable(
+                onLongClickLabel = onLong?.let { stringResource(R.string.menu_more, name) },
+                onLongClick = onLong,
+                onClick = onOpen,
+            )
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
@@ -293,6 +300,7 @@ fun PersonRow(
     photoUri: String?,
     onOpen: () -> Unit,
     onCall: () -> Unit,
+    onLong: (() -> Unit)? = null,
 ) {
     val line = BubbleColors.Border
     Row(
