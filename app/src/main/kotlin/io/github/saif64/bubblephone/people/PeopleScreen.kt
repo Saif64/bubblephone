@@ -192,7 +192,7 @@ private fun Tile(
             .squashClickable(
                 Modifier.clip(RoundedCornerShape(24.dp)).background(ground),
                 stringResource(R.string.call_person, person.name),
-                onCall,
+                onClick = onCall,
             ).heightIn(min = 104.dp)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         Arrangement.SpaceBetween,
@@ -228,7 +228,7 @@ private fun PhotoTile(
             .squashClickable(
                 Modifier.clip(RoundedCornerShape(28.dp)).background(ground),
                 stringResource(R.string.call_person, person.name),
-                onCall,
+                onClick = onCall,
             ).height(196.dp)
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
     ) {
@@ -275,11 +275,7 @@ private fun Week(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(BubbleColors.Butter)
-            .combinedClickable(
-                onLongClickLabel = onLong?.let { stringResource(R.string.menu_more, name) },
-                onLongClick = onLong,
-                onClick = onOpen,
-            )
+            .clickable(onClick = onOpen)
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
@@ -308,7 +304,11 @@ fun PersonRow(
             .fillMaxWidth()
             .background(BubbleColors.Surface)
             .drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
-            .clickable(onClick = onOpen)
+            .combinedClickable(
+                onLongClickLabel = onLong?.let { stringResource(R.string.menu_more, name) },
+                onLongClick = onLong,
+                onClick = onOpen,
+            )
             .heightIn(min = 60.dp)
             .padding(horizontal = 20.dp, vertical = 8.dp),
         Arrangement.spacedBy(12.dp),
