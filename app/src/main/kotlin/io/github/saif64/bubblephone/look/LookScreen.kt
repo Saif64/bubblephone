@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,14 +63,14 @@ import io.github.saif64.bubblephone.call.Ask
 import io.github.saif64.bubblephone.call.CallColors
 import io.github.saif64.bubblephone.call.CallPalette
 import io.github.saif64.bubblephone.call.Field
-import io.github.saif64.bubblephone.call.HeroText
-import io.github.saif64.bubblephone.call.KnobShape
 import io.github.saif64.bubblephone.call.PhotoShape
-import io.github.saif64.bubblephone.call.rememberFitted
 import io.github.saif64.bubblephone.data.Look
+import io.github.saif64.bubblephone.design.AnswerGreen
 import io.github.saif64.bubblephone.design.BackButton
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
+import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.design.EndRed
 import io.github.saif64.bubblephone.design.Group
 import io.github.saif64.bubblephone.design.GroupTitle
 import io.github.saif64.bubblephone.design.Headline
@@ -78,8 +78,10 @@ import io.github.saif64.bubblephone.design.Line
 import io.github.saif64.bubblephone.design.OpenRow
 import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.SwitchRow
+import io.github.saif64.bubblephone.design.aurora
+import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.readableOn
-import io.github.saif64.bubblephone.design.squashClickable
+import io.github.saif64.bubblephone.design.tintedBy
 import io.github.saif64.bubblephone.phone.Sim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -235,36 +237,49 @@ private fun Preview(
     }
 }
 
-/** A call screen, small. */
+/** A ringing screen, small: the same glass and tint as the real one. */
 @Composable
 private fun MiniCall(
     name: String,
     colors: CallColors,
     photo: ImageBitmap?,
 ) {
-    Box(Modifier.size(118.dp, 176.dp).clip(RoundedCornerShape(24.dp)).background(colors.ground)) {
-        val fitted = rememberFitted(name.substringBefore(' '), 96.dp, 30.dp)
-        val left = Modifier.offset(x = 11.dp)
+    val g = glassColors.tintedBy(colors.ground, colors.echoes.lastOrNull() ?: colors.ground, stranger = false)
+    Box(Modifier.size(118.dp, 176.dp).clip(RoundedCornerShape(24.dp)).aurora(g)) {
         if (photo != null) {
-            Image(
-                photo,
-                contentDescription = null,
-                Modifier.offset(19.dp, 11.dp).size(80.dp).clip(PhotoShape.Cookie.shape),
-                contentScale = ContentScale.Crop,
+            Image(photo, contentDescription = null, Modifier.fillMaxWidth().height(104.dp), contentScale = ContentScale.Crop)
+            Box(
+                Modifier.fillMaxWidth().height(104.dp).background(
+                    Brush.verticalGradient(0.5f to Color.Transparent, 1f to g.ground),
+                ),
             )
         } else {
-            colors.echoes.forEachIndexed { i, echo -> HeroText(fitted.lines.first(), fitted, echo, left.offset(y = 30.dp + 19.dp * i)) }
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp)
+                    .size(56.dp)
+                    .clip(PhotoShape.Cookie.shape)
+                    .background(if (g.light) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)),
+                Alignment.Center,
+            ) {
+                Text(name.take(1).uppercase(), color = g.text, style = BubbleType.headline(26f))
+            }
         }
-        HeroText(fitted.lines.first(), fitted, colors.text, left.offset(y = 87.dp))
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(11.dp)
-                .fillMaxWidth()
-                .height(26.dp)
-                .background(colors.bar, RoundedCornerShape(13.dp)),
-            Alignment.Center,
-        ) { Box(Modifier.size(20.dp).background(colors.knob, KnobShape)) }
+        Text(
+            name.substringBefore(' '),
+            Modifier.align(Alignment.BottomStart).padding(start = 11.dp, end = 11.dp, bottom = 44.dp),
+            color = g.text,
+            style = BubbleType.headline(19f),
+            maxLines = 1,
+        )
+        Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+            Arrangement.SpaceBetween,
+        ) {
+            Box(Modifier.size(22.dp).background(EndRed, CircleShape))
+            Box(Modifier.size(22.dp).background(AnswerGreen, PhotoShape.Cookie.shape))
+        }
     }
 }
 

@@ -52,8 +52,6 @@ enum class PhotoShape(
     Flower(LobedShape(8, 0.818f)),
 }
 
-val KnobShape = LobedShape(8, 0.885f)
-
 /** A control that is on changes shape as well as colour. */
 val SwitchedOnShape = LobedShape(8, 0.868f)
 

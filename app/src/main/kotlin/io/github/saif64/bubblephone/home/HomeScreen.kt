@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,11 +42,9 @@ import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.app.PhoneState
 import io.github.saif64.bubblephone.app.Phrases
 import io.github.saif64.bubblephone.app.cityOf
-import io.github.saif64.bubblephone.call.peopleShape
-import io.github.saif64.bubblephone.call.pillWidth
-import io.github.saif64.bubblephone.calls.kindIcon
-import io.github.saif64.bubblephone.data.CallKind
-import io.github.saif64.bubblephone.data.PastCall
+import io.github.saif64.bubblephone.calls.Panel
+import io.github.saif64.bubblephone.calls.PersonRow
+import io.github.saif64.bubblephone.calls.byPerson
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
@@ -54,16 +52,13 @@ import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.Headline
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
-import io.github.saif64.bubblephone.design.dashedPill
-import io.github.saif64.bubblephone.design.heroFrom
-import io.github.saif64.bubblephone.design.heroPick
-import io.github.saif64.bubblephone.design.personHeroKey
+import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.readableOn
 import io.github.saif64.bubblephone.design.squashClickable
 import java.time.Instant
 import java.time.ZoneId
 
-/** Screens 1 and 2: who is waiting on you, or the day drawn as pills when nobody is. */
+/** Screens 1 and 2: who is waiting on you, or who you talked to today when nobody is. */
 @Composable
 fun HomeScreen(
     state: PhoneState,
@@ -149,6 +144,7 @@ private fun noteFor(
 
 /** More strangers than this wait in Calls, under Strangers. */
 private const val MOST_STRANGERS = 2
+private const val MOST_TODAY = 5
 
 /**
  * A number that isn't in your contacts and rang: lime, with the time and the number (as in the mockup). The mockup names
@@ -216,7 +212,7 @@ private fun StrangerCard(
 
 private val StrangerDash = Color(0xFF8AA61F)
 
-/** Nobody is waiting, so it says so and draws the day. */
+/** Nobody is waiting, so it says so and lists who you talked to today. */
 @Composable
 private fun AllClear(
     state: PhoneState,
@@ -252,96 +248,18 @@ private fun AllClear(
         lineHeight = 1.45.em,
     )
     if (today.calls.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), Arrangement.SpaceBetween) {
-            Text(
-                "← " + stringResource(R.string.calls_they).uppercase(),
-                color = BubbleColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-            )
-            Text(
-                stringResource(R.string.calls_you).uppercase() + " →",
-                color = BubbleColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (call in today.calls.take(8).reversed()) DayPill(state, call, phrases, onPerson)
+        // The same people rows as the Calls tab: one line a person, newest first.
+        val g = glassColors
+        val rows = remember(today) { byPerson(today.calls).take(MOST_TODAY) }
+        val date = phrases.dateOf(state.now)
+        Panel(g, Modifier.padding(top = 14.dp)) {
+            rows.forEachIndexed { i, row ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), 1.dp, g.track)
+                PersonRow(state, row, phrases, date, phrases.time(row.call.at), g, onPerson, onLong = {})
+            }
         }
     }
     Awake(state, phrases, onCall)
-}
-
-/** One of today's calls: theirs on the left in white, yours on the right in blue, as wide as it was long. */
-@Composable
-private fun DayPill(
-    state: PhoneState,
-    call: PastCall,
-    phrases: Phrases,
-    onPerson: (String) -> Unit,
-) {
-    val mine = call.kind == CallKind.Outgoing
-    val missed = call.kind == CallKind.Missed
-    val ink = if (mine) BubbleColors.OnAccent else BubbleColors.TextPrimary
-    val detail =
-        when {
-            missed -> BubbleColors.MissedText
-            mine -> BubbleColors.OnAccentSoft
-            else -> BubbleColors.TextSecondary
-        }
-    val name = state.savedName(call.key) ?: call.number ?: stringResource(R.string.call_private_number)
-    val photo = state.contact(call.key)?.let { it.photoUri ?: it.thumbnailUri }
-    val shape = RoundedCornerShape(22.dp)
-    val drawn =
-        when {
-            missed -> Modifier.clip(shape).dashedPill(BubbleColors.Missed)
-            mine -> Modifier.clip(shape).background(BubbleColors.Accent)
-            else -> Modifier.clip(shape).background(BubbleColors.Surface).border(1.dp, BubbleColors.Border, shape)
-        }
-    Row(
-        Modifier.fillMaxWidth(),
-        if (mine) Arrangement.spacedBy(8.dp, Alignment.End) else Arrangement.spacedBy(8.dp),
-        Alignment.CenterVertically,
-    ) {
-        val time = @Composable { Text(phrases.time(call.at), color = BubbleColors.TextSecondary, fontSize = 12.sp) }
-        if (mine) time()
-        Row(
-            Modifier
-                .weight(1f, fill = false)
-                .heroPick("day/${call.at}")
-                .squashClickable(drawn) { if (call.number != null) onPerson(call.key) }
-                .height(44.dp)
-                .widthIn(min = maxOf(168.dp, pillWidth(call.minutes.toFloat())))
-                .padding(start = 6.dp, end = 14.dp),
-            Arrangement.SpaceBetween,
-            Alignment.CenterVertically,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(
-                    name,
-                    photo,
-                    32.dp,
-                    Modifier.heroFrom(personHeroKey(call.key), "day/${call.at}"),
-                    initialSize = 14.sp,
-                    shape = peopleShape(call.key),
-                )
-                Icon(painterResource(kindIcon(call.kind)), contentDescription = null, Modifier.size(14.dp), detail)
-                Text(name, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                phrases.minutes(call.minutes),
-                Modifier.padding(start = 10.dp),
-                color = detail,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
-        if (!mine) time()
-    }
 }
 
 /** Someone abroad for whom it is a good time to call. */

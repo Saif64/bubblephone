@@ -268,7 +268,7 @@ private fun Section(
 }
 
 @Composable
-private fun Panel(
+internal fun Panel(
     g: GlassColors,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -447,7 +447,7 @@ private fun Dots(
 
 /** One person on a day: who, what happened, and when. */
 @Composable
-private fun PersonRow(
+internal fun PersonRow(
     state: PhoneState,
     row: CallRow,
     phrases: Phrases,

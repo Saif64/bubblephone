@@ -70,7 +70,7 @@ val DarkGlass =
         onAccent = Color(0xFF071A3A),
         track = Color.White.copy(alpha = 0.1f),
         missed = Color(0xFFE5322D),
-        missedText = Color(0xFFFF8A80),
+        missedText = Color(0xFFFF5F57),
         light = false,
     )
 
