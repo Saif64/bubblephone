@@ -75,12 +75,18 @@ import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.GlassColors
 import io.github.saif64.bubblephone.design.Group
 import io.github.saif64.bubblephone.design.OpenRow
+import io.github.saif64.bubblephone.design.PillButton
+import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.aurora
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
+import io.github.saif64.bubblephone.design.heroBounds
+import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.home.waiting
+import java.time.Duration
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 /** Screen 5, "At a glance" (approved 2026-12-18): who they are, how you talk, what to bring up, and every call. */
 @Composable
