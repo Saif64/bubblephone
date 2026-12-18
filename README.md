@@ -93,7 +93,26 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
   </tr>
 </table>
 
-These are all 23 screens, drawn by the app itself in its screenshot tests. The pictures are in [`design/screens`](design/screens). Names, numbers and faces are made up.
+## Scrolling and your contact card
+
+<table>
+  <tr>
+    <td><img src="design/screens/24-person-scrolled.png" width="200" alt="Ammu's page scrolled down: her name and the Personal and Work call buttons stay in a bar at the top"></td>
+    <td><img src="design/screens/25-calls-scrolled.png" width="200" alt="Calls scrolled down: the day, search and the week strip stay in a slim bar"></td>
+    <td><img src="design/screens/26-my-card.png" width="200" alt="My contact card: a QR code with your name and the number you pick, and Share image"></td>
+    <td><img src="design/screens/27-scan-card.png" width="200" alt="Scanning a contact card: Nadia Islam's name and number, with Save contact"></td>
+  </tr>
+  <tr>
+    <td><b>A person, scrolled</b><br>Call buttons stay in reach</td>
+    <td><b>Calls, scrolled</b><br>The week stays on top</td>
+    <td><b>Your card</b><br>Any camera saves you</td>
+    <td><b>Scan a card</b><br>Save, call, or undo</td>
+  </tr>
+</table>
+
+As you scroll a person's page, their photo shrinks and fades, and a bar takes over with their name and the call buttons. Your contact card is a standard vCard QR code made on the phone, with the number of the SIM you pick. Scanning one saves the person to your phone's contacts, unless you already have their number. The camera is used only on that screen, and no picture is kept.
+
+These are all 27 screens, drawn by the app itself in its screenshot tests. The pictures are in [`design/screens`](design/screens). Names, numbers and faces are made up.
 
 ## The plan
 
