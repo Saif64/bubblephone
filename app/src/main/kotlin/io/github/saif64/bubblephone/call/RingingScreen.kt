@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +41,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,24 +58,27 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import io.github.saif64.bubblephone.R
-import io.github.saif64.bubblephone.design.Avatar
+import io.github.saif64.bubblephone.design.AnswerGreen
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.design.EndRed
+import io.github.saif64.bubblephone.design.GlassColors
+import io.github.saif64.bubblephone.design.PhotoChip
+import io.github.saif64.bubblephone.design.PhotoChipInk
+import io.github.saif64.bubblephone.design.aurora
+import io.github.saif64.bubblephone.design.glass
+import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.text.Clue
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What the ringing screen says around the name. */
@@ -93,9 +95,10 @@ data class RingingWords(
 )
 
 /**
- * A known caller with a photo is the Incoming board: the photo in their shape over two turned copies, the name
- * under it. Without a photo, the name is the picture and echoes (screens 7, 18, 21). A stranger has only the
- * number, large (screen 9).
+ * The ringing screen from the approved board (2026-12-18). A known caller's photo fills the top and fades into the
+ * ground; without a photo their first letter sits in their shape on frosted glass. A stranger has only the number,
+ * large. Under the name: one line, the note you left, what a delivery text said, the quick replies, then red Decline
+ * and the green Answer, which you swipe up so a phone in a pocket never picks up.
  */
 @Composable
 fun RingingScreen(
@@ -107,60 +110,81 @@ fun RingingScreen(
     onDecline: () -> Unit,
     onReply: (String) -> Unit,
 ) {
-    val colors = call.colors
+    val g = glassColors
     val known = call.contact.name != null
-    Column(Modifier.fillMaxSize().background(colors.ground).padding(callPadding())) {
-        CallHeader(words.header, call.sim, colors)
-        // Whatever the cards and the bar leave over. The photo shrinks first when it is little.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !known -> Number(title, call, maxHeight, maxWidth - 32.dp)
-                photo != null -> Caller(title, photo, words.line, call, maxWidth - SIDE * 2)
-                else -> EchoingName(title, colors, maxHeight, maxWidth - 32.dp, top = if (words.note != null) 0.dp else 14.dp)
-            }
-        }
-        Column(Modifier.padding(horizontal = SIDE)) {
-            words.note?.let { NoteCard(stringResource(R.string.call_wanted_to_say), it) }
-            words.clue?.let {
-                ClueCard(it, words.clueTime)
-                Text(
-                    stringResource(R.string.clue_warning, it.text.sender),
-                    Modifier.padding(start = 2.dp, end = 2.dp, top = 16.dp),
-                    color = Color(0xFF44444B),
-                    fontSize = 14.sp,
-                    lineHeight = 1.45.em,
+    BoxWithConstraints(Modifier.fillMaxSize().aurora(g)) {
+        val full = maxHeight
+        if (photo != null && known) {
+            Box(Modifier.fillMaxWidth().height(full * PHOTO_SHARE)) {
+                Image(photo, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = FaceAlignment)
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.25f),
+                            0.2f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1f to g.ground,
+                        ),
+                    ),
                 )
             }
-            // Under the photo it goes with the name; a name that fills the screen leaves it for here.
-            if (photo == null || !known) {
-                words.line?.let {
+        }
+        Column(Modifier.fillMaxSize().padding(callPadding())) {
+            val header = listOfNotNull(words.header, call.sim?.label).joinToString(" \u00B7 ")
+            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                Box(
+                    Modifier
+                        .then(if (photo != null && known) Modifier.background(PhotoChip, CHIP) else Modifier.glass(g, CHIP))
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
                     Text(
-                        it,
-                        Modifier.padding(start = 2.dp, end = 2.dp, top = if (words.note != null) 18.dp else 0.dp),
-                        color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 1.4.em,
+                        header,
+                        color = if (photo != null && known) PhotoChipInk else g.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
                     )
                 }
             }
-            if (words.replies.isNotEmpty()) {
-                Row(
-                    Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState()),
-                    Arrangement.spacedBy(8.dp),
-                ) {
-                    for (reply in words.replies) ReplyButton(reply, colors) { onReply(reply) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                if (known && photo == null) {
+                    val side = minOf(maxWidth * 0.5f, maxHeight - 24.dp, LETTER_BOX)
+                    if (side >= SMALLEST_LETTER) Letter(title, call, side, g)
                 }
             }
-            SlideBar(colors, onAnswer, onDecline, Modifier.padding(top = 16.dp))
-            Text(
-                stringResource(if (colors.knob == Lime) R.string.call_slide_lime else R.string.call_slide),
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-                color = colors.text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
+            Column(Modifier.padding(horizontal = SIDE), Arrangement.spacedBy(10.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (known) {
+                        val fitted = rememberFitted(title, maxWidth, MAX_NAME)
+                        Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
+                            for (part in fitted.lines) HeroText(part, fitted, g.text)
+                        }
+                    } else {
+                        Number(title, call, maxWidth, g)
+                    }
+                }
+                words.line?.let { Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, maxLines = 2) }
+                words.note?.let { NoteChip(it, g) }
+                words.clue?.let {
+                    ClueCard(it, words.clueTime)
+                    Text(
+                        stringResource(R.string.clue_warning, it.text.sender),
+                        Modifier.padding(horizontal = 2.dp),
+                        color = g.soft,
+                        fontSize = 14.sp,
+                        lineHeight = 1.45.em,
+                    )
+                }
+                if (words.replies.isNotEmpty()) {
+                    Row(
+                        Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (reply in words.replies) ReplyButton(reply, g) { onReply(reply) }
+                    }
+                }
+                Buttons(onAnswer, onDecline, Modifier.padding(top = 14.dp))
+            }
         }
     }
 }
@@ -173,22 +197,6 @@ internal fun callPadding(): PaddingValues {
         top = maxOf(44.dp, bars.calculateTopPadding() + 8.dp),
         bottom = maxOf(34.dp, bars.calculateBottomPadding() + 10.dp),
     )
-}
-
-@Composable
-internal fun CallHeader(
-    text: String,
-    sim: Sim?,
-    colors: CallColors,
-    photo: String? = null,
-) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Row(Modifier.weight(1f, fill = false), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            if (photo != null) Avatar(text, photo, 36.dp)
-            Text(text, color = colors.text, fontWeight = if (photo != null) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
-        }
-        if (sim != null) SimLabel(sim, colors.text, Modifier.padding(start = 12.dp))
-    }
 }
 
 @Composable
@@ -211,262 +219,153 @@ internal fun SimLabel(
 private val FirstSim = Color(0xFF2D4BFF)
 private val SecondSim = Color(0xFFC23A1E)
 
-/** The shaped photo, the name under it and one line under that, centred as on the board. */
+/** Their first letter, large, in their shape on frosted glass. */
 @Composable
-private fun Caller(
-    name: String,
-    photo: ImageBitmap,
-    line: String?,
+private fun Letter(
+    title: String,
     call: LiveCall,
-    width: Dp,
+    side: Dp,
+    g: GlassColors,
 ) {
-    val colors = call.colors
-    val fitted = rememberFitted(name, width, MAX_NAME)
-    Column(Modifier.fillMaxSize().padding(horizontal = SIDE), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Measured after the name and the line, so it gets only the room they leave.
-        BoxWithConstraints(Modifier.weight(1f, fill = false), Alignment.Center) {
-            val size = minOf(PHOTO, maxHeight - PHOTO_TOP - NAME_GAP - COPY_REACH, maxWidth - COPY_REACH * 2)
-            if (size >= SMALLEST_PHOTO) {
-                ShapedPhoto(photo, call, size, Modifier.padding(top = PHOTO_TOP + COPY_REACH, bottom = NAME_GAP))
-            } else {
-                Box(Modifier.height(PHOTO_TOP))
-            }
-        }
-        Column(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
-            for (part in fitted.lines) HeroText(part, fitted, colors.text)
-        }
-        line?.let {
-            Text(
-                it,
-                Modifier.padding(top = 8.dp),
-                color = colors.text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 1.35.em,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-            )
-        }
+    val arrived = arrival()
+    Box(
+        Modifier
+            .size(side)
+            .graphicsLayer {
+                scaleX = 0.85f + 0.15f * arrived.value
+                scaleY = scaleX
+                rotationZ = -8f * (1f - arrived.value)
+            }.glass(g, call.shape.shape)
+            .clearAndSetSemantics {},
+        Alignment.Center,
+    ) {
+        val letter = title.firstOrNull { it.isLetter() }?.uppercase() ?: "?"
+        val size = with(LocalDensity.current) { (side * 0.42f).toSp() }
+        Text(letter, color = g.text, style = BubbleType.headline(72f, 1f).copy(fontSize = size), maxLines = 1)
     }
 }
 
-/** The photo in the caller's shape, over two copies turned 8 and 16 degrees. */
-@Composable
-private fun ShapedPhoto(
-    photo: ImageBitmap,
-    call: LiveCall,
-    size: Dp,
-    modifier: Modifier,
-) {
-    val colors = call.colors
-    val shape = call.shape.shape
-    val far = arrival(2)
-    val near = arrival(1)
-    Box(modifier.size(size), Alignment.Center) {
-        @Composable
-        fun copy(
-            grow: Float,
-            turn: Float,
-            color: Color,
-            arrived: State<Float>,
-        ) = Box(
-            Modifier
-                .requiredSize(size * grow)
-                .graphicsLayer {
-                    // Turned and grown by the spring, so the copies fan out once and then stand still.
-                    rotationZ = turn * arrived.value
-                    scaleX = 0.8f + 0.2f * arrived.value
-                    scaleY = scaleX
-                }.background(color, shape),
-        )
-        copy(FAR_GROW, 16f, colors.echoes[1], far)
-        copy(NEAR_GROW, 8f, colors.echoes[0], near)
-        Image(
-            photo,
-            contentDescription = null,
-            Modifier.size(size).clip(shape),
-            contentScale = ContentScale.Crop,
-            alignment = FaceAlignment,
-        )
-    }
-}
-
-/** The name, with three echoes behind it that arrive one by one. */
-@Composable
-private fun EchoingName(
-    name: String,
-    colors: CallColors,
-    height: Dp,
-    width: Dp,
-    top: Dp,
-) {
-    val fitted = rememberFitted(name, width, MAX_ECHO_NAME)
-    val room = height - top - fitted.height
-    val echoes = (colors.echoes.size downTo 0).first { it == 0 || fitted.step * it <= room }
-    val nameTop = top + fitted.step * echoes
-    Box(Modifier.fillMaxSize().semantics { contentDescription = name }) {
-        repeat(echoes) { i ->
-            // Far to near: the farthest is drawn first and arrives last.
-            val distance = echoes - i
-            val arrived = arrival(distance)
-            HeroText(
-                fitted.lines.first(),
-                fitted,
-                colors.echoes[colors.echoes.size - distance],
-                Modifier
-                    .offset(NAME_LEFT, nameTop)
-                    .graphicsLayer {
-                        translationY = -fitted.step.toPx() * distance * arrived.value
-                        alpha = arrived.value.coerceIn(0f, 1f)
-                    }.clearAndSetSemantics {},
-            )
-        }
-        Lines(fitted, colors.text, Modifier.offset(NAME_LEFT, nameTop))
-    }
-}
-
-/** A stranger has no colour and no echoes: just the number, large. */
+/** A stranger has no photo and no colour: just the number, large. */
 @Composable
 private fun Number(
     title: String,
     call: LiveCall,
-    height: Dp,
     width: Dp,
+    g: GlassColors,
 ) {
     val lines = remember(call.number, title) { call.number?.let(::numberLines) ?: title.split(' ') }
     val widest = rememberFitted(lines.maxBy { it.length }, width, MAX_NUMBER)
-    val size = minOf(widest.size, (height - NUMBER_TOP) / (NUMBER_LINE * lines.size))
-    Lines(
-        FittedText(lines, size, NUMBER_LINE),
-        call.colors.text,
-        Modifier.offset(16.dp, NUMBER_TOP).semantics(mergeDescendants = true) { contentDescription = title },
-    )
-}
-
-@Composable
-private fun Lines(
-    fitted: FittedText,
-    color: Color,
-    modifier: Modifier,
-) {
-    Column(modifier.semantics { heading() }) {
-        for (line in fitted.lines) HeroText(line, fitted, color)
+    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = title }) {
+        val fitted = FittedText(lines, widest.size, NUMBER_LINE)
+        for (line in lines) HeroText(line, fitted, g.text, Modifier.clearAndSetSemantics {})
     }
 }
 
-/** 0 to 1 on the expressive spring, later for copies farther away. Stands still with "Remove animations" on. */
+/** 0 to 1 on the expressive spring. Stands still with "Remove animations" on. */
 @Composable
-private fun arrival(distance: Int): State<Float> {
+private fun arrival(): State<Float> {
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
             progress.snapTo(1f)
         } else {
-            delay(ECHO_DELAY_MS * distance)
             progress.animateTo(1f, spec)
         }
     }
     return progress.asState()
 }
 
-/** The slightly turned paper card. */
+/** Up and back down as [t] goes from 0 to 1. */
+private fun hop(t: Float): Float = 4f * t * (1f - t)
+
+/** "You wanted to say", as a frosted chip with a note icon. */
 @Composable
-internal fun NoteCard(
-    label: String,
+private fun NoteChip(
     text: String,
-    modifier: Modifier = Modifier,
+    g: GlassColors,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .rotate(-1.5f)
-            .paper(18.dp)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+    val label = stringResource(R.string.call_wanted_to_say)
+    Row(
+        Modifier
+            .glass(g, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$label: $text" },
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
     ) {
-        Text(label, color = PaperSoft, fontSize = 13.sp)
-        Text(
-            text,
-            Modifier.padding(top = 2.dp),
-            color = PaperInk,
-            style = BubbleType.headline(21f, 1.25f),
-        )
+        Icon(painterResource(BubbleIcons.Note), contentDescription = null, Modifier.size(16.dp), tint = g.accent)
+        Text(text, color = g.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 1.35.em)
     }
 }
 
 @Composable
 private fun ReplyButton(
     text: String,
-    colors: CallColors,
+    g: GlassColors,
     onClick: () -> Unit,
 ) {
     Box(
         Modifier
-            .squashClickable(Modifier.clip(RoundedCornerShape(22.dp)).background(colors.reply), onClick = onClick)
+            .squashClickable(Modifier.clip(RoundedCornerShape(22.dp)).glass(g, RoundedCornerShape(22.dp)), onClick = onClick)
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         Alignment.Center,
     ) {
-        Text(text, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = g.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 /**
- * Slide the round button right to answer or left to decline. Decline is a button too, and TalkBack can answer from
- * the round button, but a touch on it alone does nothing: a phone in a pocket must not pick up.
+ * Red Decline on the left, a tap. The green Answer on the right, in the cookie shape: swipe it up to answer, so a
+ * touch in a pocket does nothing. TalkBack can answer it with a tap.
  */
 @Composable
-private fun SlideBar(
-    colors: CallColors,
+private fun Buttons(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val knob = remember { Animatable(0f) }
+    val lift = remember { Animatable(0f) }
     val back = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val answer = stringResource(R.string.call_answer)
-    val big = BubbleType.headline(20f, 1f)
+    val decline = stringResource(R.string.call_decline)
+    val reach = with(LocalDensity.current) { REACH.toPx() }
+    // One small hop up when the call arrives, to show which way it goes. A loop would never let the screen rest.
+    val arrived = arrival()
     // Right is always Answer, whichever way the language reads.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(
-            modifier
-                .fillMaxWidth()
-                .height(BAR)
-                .background(colors.bar, RoundedCornerShape(BAR / 2))
-                .padding(start = 26.dp, end = 10.dp),
-            Alignment.Center,
-        ) {
-            // From its place near the middle to either end of the bar.
-            val reach = (constraints.maxWidth - with(LocalDensity.current) { KNOB.toPx() }) / 2f
-            // Spread as on the board: Decline, the arrows, the knob, the arrows, Answer.
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Row(
-                    Modifier.height(56.dp).clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClick = onDecline),
-                    Arrangement.spacedBy(8.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(BubbleIcons.Close), contentDescription = null, Modifier.size(18.dp), tint = Color.White)
-                    Text(stringResource(R.string.call_decline), color = Color.White, style = big, maxLines = 1)
-                }
-                Text("\u2039 \u2039", Modifier.clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
+        Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier
-                        .offset { IntOffset(knob.value.roundToInt(), 0) }
+                        .size(BUTTON)
+                        .clip(CircleShape)
+                        .background(EndRed)
+                        .clickable(role = Role.Button, onClickLabel = decline, onClick = onDecline)
+                        .semantics { contentDescription = decline },
+                    Alignment.Center,
+                ) {
+                    Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(30.dp), tint = Color.White)
+                }
+                Text(decline, color = glassColors.soft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier
+                        .offset { IntOffset(0, (lift.value - hop(arrived.value) * NUDGE_PX * density).roundToInt()) }
                         .draggable(
                             rememberDraggableState { delta ->
-                                scope.launch { knob.snapTo((knob.value + delta).coerceIn(-reach, reach)) }
+                                scope.launch { lift.snapTo((lift.value + delta).coerceIn(-reach, 0f)) }
                             },
-                            Orientation.Horizontal,
+                            Orientation.Vertical,
                             onDragStopped = {
-                                if (abs(knob.value) > reach * FAR_ENOUGH) {
-                                    if (knob.value > 0) onAnswer() else onDecline()
-                                }
-                                scope.launch { knob.animateTo(0f, back) }
+                                if (-lift.value > reach * FAR_ENOUGH) onAnswer()
+                                scope.launch { lift.animateTo(0f, back) }
                             },
-                        ).zIndex(1f)
-                        .size(KNOB)
-                        .background(colors.knob, CircleShape)
+                        ).size(BUTTON)
+                        .background(AnswerGreen, PhotoShape.Cookie.shape)
                         .semantics {
                             role = Role.Button
                             contentDescription = answer
@@ -477,38 +376,32 @@ private fun SlideBar(
                         },
                     Alignment.Center,
                 ) {
-                    Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(26.dp), tint = colors.bar)
+                    Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(30.dp), tint = Color.White)
                 }
-                Text("\u203A \u203A", Modifier.clearAndSetSemantics {}, color = Hint, fontSize = 16.sp)
-                Text(answer, Modifier.padding(end = 12.dp).clearAndSetSemantics {}, color = Color.White, style = big, maxLines = 1)
+                Text(
+                    stringResource(R.string.call_swipe_up),
+                    Modifier.clearAndSetSemantics {},
+                    color = glassColors.soft,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }
 }
 
-// The Incoming board's measures, on a 390 dp wide screen.
-private val SIDE = 20.dp
-private val MAX_NAME = 92.dp
-private val MAX_ECHO_NAME = 158.dp
-private val NAME_LEFT = 14.dp
-private val MAX_NUMBER = 84.dp
+private val CHIP = RoundedCornerShape(16.dp)
+private val SIDE = 24.dp
+private val MAX_NAME = 52.dp
+private val MAX_NUMBER = 64.dp
 private const val NUMBER_LINE = 0.94f
-private val NUMBER_TOP = 28.dp
-private val PHOTO = 250.dp
-private val SMALLEST_PHOTO = 96.dp
-private val PHOTO_TOP = 16.dp
-private val NAME_GAP = 22.dp
-
-/** How far the farther copy reaches past the photo: 10 dp on 250. */
-private val COPY_REACH = 10.dp
-private const val FAR_GROW = 1.08f
-private const val NEAR_GROW = 1.032f
-private val BAR = 76.dp
-private val KNOB = 60.dp
-private val Hint = Color(0xFF7D7C78)
-private val Lime = Color(0xFFD4F54A)
+private const val PHOTO_SHARE = 0.6f
+private val LETTER_BOX = 200.dp
+private val SMALLEST_LETTER = 96.dp
+private val BUTTON = 78.dp
+private val REACH = 120.dp
+private const val NUDGE_PX = 10f
+private const val FAR_ENOUGH = 0.6f
 
 /** A face sits in the upper part of most photos. */
 private val FaceAlignment = BiasAlignment(0f, -0.4f)
-private const val ECHO_DELAY_MS = 120L
-private const val FAR_ENOUGH = 0.6f
