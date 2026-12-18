@@ -81,6 +81,13 @@ interface PhoneDao {
     @Query("SELECT * FROM call_note WHERE callAt = :callAt")
     suspend fun note(callAt: Long): CallNote?
 
+    /** The newest note saved with an earlier call with [person], so it comes back on the next one. */
+    @Query("SELECT * FROM call_note WHERE person = :person AND callAt < :before ORDER BY callAt DESC LIMIT 1")
+    suspend fun lastNote(
+        person: String,
+        before: Long,
+    ): CallNote?
+
     @Upsert
     suspend fun save(note: CallNote)
 

@@ -37,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal val AvatarColors =
-    listOf(0xFFFF6242, 0xFF0F4A3A, 0xFFF0A552, 0xFF2D4BFF, 0xFF6A4FD8, 0xFF0B7A5C, 0xFFC76A00, 0xFFA9C9FF).map { Color(it) }
+    listOf(0xFF0E7C86, 0xFF0F4A3A, 0xFFF0A552, 0xFF2D4BFF, 0xFF6A4FD8, 0xFF0B7A5C, 0xFFC76A00, 0xFFA9C9FF).map { Color(it) }
 
 /** First letter for an avatar, "?" for numbers and short codes. */
 fun initialOf(title: String): String =

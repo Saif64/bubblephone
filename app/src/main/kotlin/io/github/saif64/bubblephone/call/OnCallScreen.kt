@@ -73,6 +73,7 @@ import io.github.saif64.bubblephone.design.aurora
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
+import io.github.saif64.bubblephone.design.tintedBy
 import io.github.saif64.bubblephone.keypad.Keys
 
 enum class CallControl(
@@ -129,7 +130,15 @@ fun OnCallScreen(
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val top = bars.calculateTopPadding()
     val bottom = maxOf(24.dp, bars.calculateBottomPadding() + 10.dp)
-    BoxWithConstraints(Modifier.fillMaxSize().aurora(g)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().aurora(
+            g.tintedBy(
+                call.colors.ground,
+                call.colors.echoes.lastOrNull() ?: call.colors.ground,
+                call.colors == StrangerColors,
+            ),
+        ),
+    ) {
         val share = if (onKey != null) KEYPAD_HERO_SHARE else HERO_SHARE
         val hero = (maxHeight * share).coerceIn(MIN_HERO + top, MAX_HERO + top)
         Column(Modifier.fillMaxSize()) {
@@ -393,28 +402,29 @@ private fun PressedLast(
     keys: List<KeyPress>,
     onPressAgain: () -> Unit,
 ) {
+    val g = glassColors
     Column(Modifier.fillMaxWidth().notesPaper().padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(stringResource(R.string.call_pressed_last), color = PaperSoft, fontSize = 13.sp)
+        Text(stringResource(R.string.call_pressed_last), color = g.soft, fontSize = 13.sp)
         val spoken = keys.joinToString(" ") { it.digit.toString() }
         Row(
             Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
             Arrangement.spacedBy(6.dp),
         ) {
             for (key in keys) {
-                Box(Modifier.size(40.dp).background(Tile, RoundedCornerShape(12.dp)).clearAndSetSemantics {}, Alignment.Center) {
-                    Text(key.digit.toString(), color = PaperInk, style = BubbleType.headline(28f, 1f))
+                Box(Modifier.size(40.dp).background(g.track, RoundedCornerShape(12.dp)).clearAndSetSemantics {}, Alignment.Center) {
+                    Text(key.digit.toString(), color = g.text, style = BubbleType.headline(28f, 1f))
                 }
             }
         }
         Box(Modifier.padding(top = 10.dp)) {
             Box(
                 Modifier
-                    .squashClickable(Modifier.clip(RoundedCornerShape(22.dp)).background(PaperInk), onClick = onPressAgain)
+                    .squashClickable(Modifier.clip(RoundedCornerShape(22.dp)).background(g.accent), onClick = onPressAgain)
                     .heightIn(min = 44.dp)
                     .padding(horizontal = 18.dp),
                 Alignment.Center,
             ) {
-                Text(stringResource(R.string.call_press_again), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.call_press_again), color = g.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -679,9 +689,6 @@ internal fun Modifier.paper(corner: Dp = 8.dp): Modifier {
 
 internal val PaperInk = Color(0xFF111113)
 internal val PaperSoft = Color(0xFF55555C)
-
-/** The key tiles, the app's own background. */
-private val Tile = Color(0xFFF1F0EA)
 
 private const val HERO_SHARE = 0.46f
 private const val KEYPAD_HERO_SHARE = 0.24f

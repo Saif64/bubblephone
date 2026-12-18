@@ -77,7 +77,7 @@ class CallScreenshotTest {
     fun coral_07() =
         ringing(
             "Ammu",
-            CallPalette.Coral,
+            CallPalette.Ocean,
             RingingWords(
                 "Incoming call",
                 withKind("Mobile", "You last talked yesterday, for 24 minutes."),
@@ -130,7 +130,7 @@ class CallScreenshotTest {
         compose.snap {
             OnCallScreen(
                 title = "Ammu",
-                call = call("Ammu", CallPalette.Coral).copy(phase = Phase.Active),
+                call = call("Ammu", CallPalette.Ocean).copy(phase = Phase.Active),
                 timer = "04:12",
                 chip = null,
                 on = emptySet(),
@@ -164,7 +164,7 @@ class CallScreenshotTest {
         compose.snap {
             OnCallScreen(
                 title = "Bank helpline",
-                call = call("Bank helpline", CallPalette.Coral).copy(phase = Phase.Active),
+                call = call("Bank helpline", CallPalette.Ocean).copy(phase = Phase.Active),
                 timer = "04:12",
                 chip = "6 min left on your pack",
                 on = emptySet(),
@@ -294,7 +294,7 @@ class CallScreenshotTest {
     fun island() =
         compose.snap {
             CallIsland(
-                call("Ammu", CallPalette.Coral).copy(phase = Phase.Dialing),
+                call("Ammu", CallPalette.Ocean).copy(phase = Phase.Dialing),
                 muted = false,
                 speaker = true,
                 onCollapse = {},

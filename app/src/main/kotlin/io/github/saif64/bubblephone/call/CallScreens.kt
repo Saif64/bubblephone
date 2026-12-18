@@ -145,11 +145,13 @@ private fun wordsFor(
     val context = LocalContext.current
     val known = call.contact.name != null
     val now = System.currentTimeMillis()
+    // What you meant to bring up comes first; without it, the note you saved with your last call.
+    val saved = info.nextTimes.firstOrNull()?.text ?: info.lastNote?.text?.takeIf { it.isNotBlank() }
     val note =
         when {
-            info.nextTimes.isEmpty() || hidden -> null
+            saved == null || hidden -> null
             locked -> stringResource(R.string.call_note_locked)
-            else -> info.nextTimes.first().text
+            else -> saved
         }
     val zone = info.look?.zone
     val lastTalk = info.lastTalk
@@ -161,6 +163,10 @@ private fun wordsFor(
 
             !known || hidden -> {
                 null
+            }
+
+            note != null && info.nextTimes.isEmpty() && info.lastNote != null -> {
+                phrases.noteFrom(info.lastNote.callAt, now)
             }
 
             note == null && info.reminder != null -> {
@@ -220,6 +226,7 @@ private fun OnTheLine(
     onAdd: () -> Unit,
 ) {
     val context = LocalContext.current
+    val phrases = remember(context) { Phrases(context, ZoneId.systemDefault()) }
     val scope = graph.scope
     val calls = graph.calls
     val elapsed by elapsedSince(call.activeSince)
@@ -315,6 +322,10 @@ private fun OnTheLine(
                     NotesCard(
                         info.nextTimes,
                         info.note,
+                        last =
+                            info.lastNote
+                                ?.takeIf { it.text.isNotBlank() }
+                                ?.let { it.text to phrases.noteFrom(it.callAt, System.currentTimeMillis()) },
                         onTick = { scope.launch { graph.side.tick(call, it) } },
                         onNote = { text -> scope.launch { graph.side.saveNote(call, text) } },
                         key = call.id,

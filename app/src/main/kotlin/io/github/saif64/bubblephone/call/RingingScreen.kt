@@ -76,6 +76,7 @@ import io.github.saif64.bubblephone.design.aurora
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
+import io.github.saif64.bubblephone.design.tintedBy
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.text.Clue
 import kotlinx.coroutines.launch
@@ -112,7 +113,15 @@ fun RingingScreen(
 ) {
     val g = glassColors
     val known = call.contact.name != null
-    BoxWithConstraints(Modifier.fillMaxSize().aurora(g)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().aurora(
+            g.tintedBy(
+                call.colors.ground,
+                call.colors.echoes.lastOrNull() ?: call.colors.ground,
+                call.colors == StrangerColors,
+            ),
+        ),
+    ) {
         val full = maxHeight
         if (photo != null && known) {
             Box(Modifier.fillMaxWidth().height(full * PHOTO_SHARE)) {

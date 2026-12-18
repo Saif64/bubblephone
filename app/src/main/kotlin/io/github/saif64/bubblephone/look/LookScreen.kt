@@ -129,7 +129,7 @@ fun LookScreen(
             line = 1f,
         )
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            val colors = (palette ?: CallPalette.Coral).colors
+            val colors = (palette ?: CallPalette.Ocean).colors
             Preview(
                 stringResource(R.string.look_photo),
                 !look.nameOnly,
@@ -434,7 +434,7 @@ private fun ringtoneTitle(uri: String?): String {
 
 private val SwatchOrder =
     listOf(
-        CallPalette.Coral,
+        CallPalette.Ocean,
         CallPalette.Violet,
         CallPalette.Mint,
         CallPalette.Sky,
