@@ -41,11 +41,9 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -59,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
@@ -680,15 +677,7 @@ internal fun EndCall(
     }
 }
 
-/** The cream paper that notes are written on. */
-internal fun Modifier.paper(corner: Dp = 8.dp): Modifier {
-    val shape = RoundedCornerShape(corner)
-    return dropShadow(shape, Shadow(radius = 18.dp, spread = (-10).dp, color = Color.Black, offset = DpOffset(0.dp, 10.dp), alpha = 0.45f))
-        .background(Color(0xFFFFFDF6), shape)
-}
-
 internal val PaperInk = Color(0xFF111113)
-internal val PaperSoft = Color(0xFF55555C)
 
 private const val HERO_SHARE = 0.46f
 private const val KEYPAD_HERO_SHARE = 0.24f
