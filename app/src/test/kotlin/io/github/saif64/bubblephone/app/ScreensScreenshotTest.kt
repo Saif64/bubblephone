@@ -1,16 +1,25 @@
 package io.github.saif64.bubblephone.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.calls.CallsScreen
+import io.github.saif64.bubblephone.card.Card
+import io.github.saif64.bubblephone.card.MyCard
+import io.github.saif64.bubblephone.card.MyCardScreen
+import io.github.saif64.bubblephone.card.ScanScreen
+import io.github.saif64.bubblephone.card.Scanned
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.ThemeMode
@@ -72,6 +81,46 @@ class ScreensScreenshotTest {
 
     @Test
     fun person_05() = compose.snap { PersonScreen(Samples.ammu, "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {}) }
+
+    /** Scrolled down: the photo has gone, and the bar holds the name and the call buttons (approved 2026-12-18). */
+    @Test
+    fun person_scrolled() =
+        compose.snap {
+            PersonScreen(Samples.ammu, "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {}, scroll = rememberScrollState(SCROLLED))
+        }
+
+    /** Scrolled down: the day, search and the week strip stay in a slim bar. */
+    @Test
+    fun calls_scrolled() = tab(Tab.Calls) { CallsScreen(Samples.calls, it, { Bar(Samples.calls) }, {}, list = rememberLazyListState(2)) }
+
+    @Test
+    fun myCard_25() =
+        compose.snap {
+            val sims = Samples.ammu.sims
+            val numbers = mapOf(sims[0].handle.id to "+880 1711-000001", sims[1].handle.id to "+880 1811-000002")
+            MyCardScreen(MyCard("Rafi Ahmed", numbers, setOf(sims[0].handle.id)), sims, 44.dp, 34.dp, {}, {}, {}, {})
+        }
+
+    @Test
+    fun scanFound_26() =
+        compose.snap {
+            ScanScreen(
+                Scanned.Found(Card("Nadia Islam", listOf("+880 1712-345678"))),
+                torch = false,
+                top = 44.dp,
+                bottom = 34.dp,
+                onBack = {},
+                onTorch = {},
+                onPhoto = {},
+                onAllow = {},
+                allowed = true,
+                onDismiss = {},
+                onSave = {},
+                onUndo = {},
+                onOpen = {},
+                onCall = {},
+            ) { Box(it.background(Color(0xFF2E3440))) }
+        }
 
     /** One SIM: a single Call button with Text beside it. person_05 covers two SIMs. */
     @Test
@@ -179,3 +228,5 @@ class ScreensScreenshotTest {
         )
     }
 }
+
+private const val SCROLLED = 1600

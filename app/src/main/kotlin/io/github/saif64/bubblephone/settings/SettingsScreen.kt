@@ -78,6 +78,8 @@ fun SettingsScreen(
     /** Whether ringing calls may show through Do Not Disturb. Null hides the row. */
     dndThrough: Boolean? = null,
     onDnd: () -> Unit = {},
+    onMyCard: () -> Unit = {},
+    onScanCard: () -> Unit = {},
 ) {
     var forgot by rememberSaveable { mutableStateOf(false) }
     var replies by rememberSaveable { mutableStateOf(false) }
@@ -98,6 +100,12 @@ fun SettingsScreen(
                 BubbleColors.TextPrimary,
                 line = 1f,
             )
+        }
+        GroupTitle(stringResource(R.string.card_group))
+        Group {
+            OpenRow(stringResource(R.string.card_mine), onMyCard, stringResource(R.string.card_mine_body), BubbleIcons.QrCode)
+            Line()
+            OpenRow(stringResource(R.string.card_scan), onScanCard, stringResource(R.string.card_scan_body), BubbleIcons.Scan)
         }
         GroupTitle(stringResource(R.string.settings_ring))
         Group {

@@ -50,4 +50,10 @@ object BubbleIcons {
     val Delete = Lucide.drawable.lucide_ic_trash_2
     val Birthday = Lucide.drawable.lucide_ic_cake
     val DoNotDisturb = Lucide.drawable.lucide_ic_moon
+    val QrCode = Lucide.drawable.lucide_ic_qr_code
+    val Scan = Lucide.drawable.lucide_ic_scan_qr_code
+    val Flash = Lucide.drawable.lucide_ic_flashlight
+    val FlashOff = Lucide.drawable.lucide_ic_flashlight_off
+    val Share = Lucide.drawable.lucide_ic_share_2
+    val UserCheck = Lucide.drawable.lucide_ic_user_check
 }

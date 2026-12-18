@@ -118,6 +118,11 @@ dependencies {
     implementation(libs.icons.lucide)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
+    implementation(libs.zxing.core)
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)

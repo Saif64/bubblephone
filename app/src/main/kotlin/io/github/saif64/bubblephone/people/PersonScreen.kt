@@ -1,6 +1,17 @@
 package io.github.saif64.bubblephone.people
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +44,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,7 +57,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -108,6 +125,7 @@ fun PersonScreen(
     onTick: (NextTime) -> Unit,
     onLook: () -> Unit,
     onCallOn: (String, Sim) -> Unit = { number, _ -> onCall(number) },
+    scroll: ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -118,93 +136,198 @@ fun PersonScreen(
     val name = state.savedName(key) ?: number
     val person = state.personKey(key)
     val today = phrases.dateOf(state.now)
-    Column(
-        Modifier
-            .fillMaxSize()
-            .aurora(g)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, g.button, g.text, size = 44.dp, iconSize = 22.dp)
-            RoundButton(
-                if (contact == null) BubbleIcons.AddPerson else BubbleIcons.Edit,
-                stringResource(if (contact == null) R.string.person_add else R.string.person_edit),
-                onEdit,
-                g.button,
-                g.text,
-                size = 44.dp,
-            )
-        }
-        Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The photo grows out of the one you tapped (design/Hero.kt).
-            Avatar(
-                name,
-                contact?.photoUri ?: contact?.thumbnailUri,
-                112.dp,
-                Modifier.heroBounds(personHeroKey(key)),
-                shape = PhotoShape.Cookie.shape,
-            )
-            Text(
-                name,
-                Modifier.padding(top = 14.dp).semantics { heading() },
-                color = g.text,
-                style = BubbleType.headline(if (name.length > 16) 32f else 40f),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val sim = state.simFor(key).takeIf { state.sims.size > 1 }
-            Text(
-                listOfNotNull(number.takeIf { it != name }, sim?.label).joinToString(" · ").ifEmpty { habit(calls, state.now, phrases) },
-                Modifier.padding(top = 4.dp),
-                color = g.soft,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-            )
-            val missed = remember(state.calls, state.now, key) { waiting(state.calls, state.now).firstOrNull { it.key == key } }
-            if (missed != null) {
-                val times = missed.missed.size
-                Text(
-                    when (times) {
-                        1 -> stringResource(R.string.person_missed_once)
-                        2 -> stringResource(R.string.person_missed_twice)
-                        else -> stringResource(R.string.person_missed_times, times)
-                    },
-                    Modifier
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(g.missed.copy(alpha = if (g.light) 0.12f else 0.2f))
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    color = g.missedText,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+    val photo = contact?.photoUri ?: contact?.thumbnailUri
+    val sim = state.simFor(key).takeIf { state.sims.size > 1 }
+    val subtitle = listOfNotNull(number.takeIf { it != name }, sim?.label).joinToString(" · ").ifEmpty { habit(calls, state.now, phrases) }
+    // Where the name and the call buttons sit in the scrolled column, so the bar knows when each has gone under it.
+    var heroTop by remember { mutableFloatStateOf(0f) }
+    var nameBottom by remember { mutableFloatStateOf(0f) }
+    var buttonsBottom by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val barRow = with(density) { BAR_ROW.toPx() }
+    val barButtons = with(density) { (BAR_ROW + BAR_BUTTONS).toPx() }
+    val titled by remember { derivedStateOf { nameBottom > 0f && scroll.value > heroTop + nameBottom - barRow } }
+    val pinned by remember { derivedStateOf { buttonsBottom > 0f && scroll.value > heroTop + buttonsBottom - barButtons } }
+    val call: (Sim?) -> Unit = { picked -> if (picked == null) onCall(number) else onCallOn(number, picked) }
+    Box(Modifier.fillMaxSize().aurora(g)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom),
+        ) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, g.button, g.text, size = 44.dp, iconSize = 22.dp)
+                RoundButton(
+                    if (contact == null) BubbleIcons.AddPerson else BubbleIcons.Edit,
+                    stringResource(if (contact == null) R.string.person_add else R.string.person_edit),
+                    onEdit,
+                    g.button,
+                    g.text,
+                    size = 44.dp,
                 )
             }
-            if (state.sims.size > 1) {
-                SimButtons(state.sims, sim ?: state.sims.first(), { onCallOn(number, it) }, { onText(number) }, g)
-            } else {
-                CallAndText(sim, { onCall(number) }, { onText(number) }, g)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .onPlaced { heroTop = it.boundsInParent().top },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // As you scroll, the photo and name drift up slower than the page, shrink and fade into the bar.
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .onPlaced { nameBottom = it.boundsInParent().bottom }
+                        .graphicsLayer {
+                            val gone = if (nameBottom > 0f) (scroll.value / (heroTop + nameBottom)).coerceIn(0f, 1f) else 0f
+                            alpha = 1f - gone
+                            scaleX = 1f - SHRINK * gone
+                            scaleY = 1f - SHRINK * gone
+                            translationY = scroll.value * DRIFT
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // The photo grows out of the one you tapped (design/Hero.kt).
+                    Avatar(name, photo, 112.dp, Modifier.heroBounds(personHeroKey(key)), shape = PhotoShape.Cookie.shape)
+                    Text(
+                        name,
+                        Modifier.padding(top = 14.dp).semantics { heading() },
+                        color = g.text,
+                        style = BubbleType.headline(if (name.length > 16) 32f else 40f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(subtitle, Modifier.padding(top = 4.dp), color = g.soft, fontSize = 15.sp, textAlign = TextAlign.Center)
+                }
+                val missed = remember(state.calls, state.now, key) { waiting(state.calls, state.now).firstOrNull { it.key == key } }
+                if (missed != null) {
+                    val times = missed.missed.size
+                    Text(
+                        when (times) {
+                            1 -> stringResource(R.string.person_missed_once)
+                            2 -> stringResource(R.string.person_missed_twice)
+                            else -> stringResource(R.string.person_missed_times, times)
+                        },
+                        Modifier
+                            .padding(top = 12.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(g.missed.copy(alpha = if (g.light) 0.12f else 0.2f))
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        color = g.missedText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().onPlaced { buttonsBottom = it.boundsInParent().bottom }) {
+                    CallButtons(state.sims, sim, call, { onText(number) }, g)
+                }
+            }
+            Stats(calls, state.now, phrases, g)
+            Weeks(calls, today, phrases, g)
+            Spacer(Modifier.height(14.dp))
+            NextTimeCard(state.kept.nextTimes.filter { it.person == person }, onAdd, onTick, g)
+            val mine =
+                remember(state.kept.notes, person) {
+                    state.kept.notes
+                        .filter { it.person == person }
+                        .maxByOrNull { it.callAt }
+                }
+            if (mine != null && mine.text.isNotBlank()) LatestNote(mine.text, phrases.noteFrom(mine.callAt, state.now), g)
+            History(state, calls, phrases, g)
+            if (contact != null) {
+                Spacer(Modifier.height(20.dp))
+                Group { OpenRow(stringResource(R.string.look_title, name), onLook, icon = BubbleIcons.Ringtone, height = 54.dp) }
             }
         }
-        Stats(calls, state.now, phrases, g)
-        Weeks(calls, today, phrases, g)
-        Spacer(Modifier.height(14.dp))
-        NextTimeCard(state.kept.nextTimes.filter { it.person == person }, onAdd, onTick, g)
-        val mine =
-            remember(state.kept.notes, person) {
-                state.kept.notes
-                    .filter { it.person == person }
-                    .maxByOrNull { it.callAt }
-            }
-        if (mine != null && mine.text.isNotBlank()) LatestNote(mine.text, phrases.noteFrom(mine.callAt, state.now), g)
-        History(state, calls, phrases, g)
-        if (contact != null) {
-            Spacer(Modifier.height(20.dp))
-            Group { OpenRow(stringResource(R.string.look_title, name), onLook, icon = BubbleIcons.Ringtone, height = 54.dp) }
+        PinnedBar(name, photo, subtitle, top, titled, pinned, onBack, g) {
+            CallButtons(state.sims, sim, call, { onText(number) }, g, BAR_BUTTON, 10.dp)
         }
     }
 }
+
+/**
+ * The bar the page collapses into (approved 2026-12-18): back, a small photo and the name once the big ones scroll
+ * away, then the call buttons once theirs do, so calling them is one tap from anywhere on the page.
+ */
+@Composable
+private fun PinnedBar(
+    name: String,
+    photo: String?,
+    subtitle: String,
+    top: Dp,
+    titled: Boolean,
+    pinned: Boolean,
+    onBack: () -> Unit,
+    g: GlassColors,
+    buttons: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    AnimatedVisibility(
+        titled,
+        enter = fadeIn(tween(FADE_MS)) + slideInVertically(tween(MOVE_MS, easing = Emphasized)) { -it / 3 },
+        exit = fadeOut(tween(FADE_MS)) + slideOutVertically(tween(MOVE_MS, easing = Emphasized)) { -it / 3 },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(g.ground.copy(alpha = BAR_ALPHA))
+                .border(1.dp, g.edge, shape)
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = 12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().height(BAR_ROW - 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                RoundButton(BubbleIcons.Back, stringResource(R.string.back), onBack, g.button, g.text, size = 40.dp, iconSize = 20.dp)
+                Avatar(name, photo, 36.dp, shape = PhotoShape.Cookie.shape)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        name,
+                        color = g.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(subtitle, color = g.soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            AnimatedVisibility(
+                pinned,
+                enter = expandVertically(tween(MOVE_MS, easing = Emphasized)) + fadeIn(tween(FADE_MS)),
+                exit = shrinkVertically(tween(MOVE_MS, easing = Emphasized)) + fadeOut(tween(FADE_MS)),
+            ) { buttons() }
+        }
+    }
+}
+
+/** Call buttons: one for each SIM on a phone with two, else Call and Text. */
+@Composable
+private fun CallButtons(
+    sims: List<Sim>,
+    usual: Sim?,
+    onCall: (Sim?) -> Unit,
+    onText: () -> Unit,
+    g: GlassColors,
+    height: Dp = 54.dp,
+    gap: Dp = 18.dp,
+) {
+    if (sims.size > 1) {
+        SimButtons(sims, usual ?: sims.first(), onCall, onText, g, height, gap)
+    } else {
+        CallAndText(usual, { onCall(null) }, onText, g, height, gap)
+    }
+}
+
+private val BAR_ROW = 56.dp
+private val BAR_BUTTONS = 58.dp
+private val BAR_BUTTON = 48.dp
+private const val BAR_ALPHA = 0.94f
+private const val SHRINK = 0.18f
+private const val DRIFT = 0.45f
+private const val MOVE_MS = 320
+private const val FADE_MS = 180
+private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** Three numbers from the last four weeks: calls, minutes, and when you last talked. */
 @Composable
@@ -515,10 +638,12 @@ private fun CallAndText(
     onCall: () -> Unit,
     onText: () -> Unit,
     g: GlassColors,
+    height: Dp,
+    gap: Dp,
 ) {
     val callLabel = sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call)
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
-        PillButton(callLabel, onCall, g.accent, g.onAccent, Modifier.weight(1f), BubbleIcons.Call, 54.dp, 16.sp)
+    Row(Modifier.fillMaxWidth().padding(top = gap), Arrangement.spacedBy(10.dp)) {
+        PillButton(callLabel, onCall, g.accent, g.onAccent, Modifier.weight(1f), BubbleIcons.Call, height, 16.sp)
         PillButton(
             stringResource(R.string.call_text),
             onText,
@@ -526,7 +651,7 @@ private fun CallAndText(
             g.text,
             Modifier.width(112.dp),
             BubbleIcons.Text,
-            54.dp,
+            height,
             16.sp,
             g.edge,
         )
@@ -544,8 +669,10 @@ private fun SimButtons(
     onCall: (Sim) -> Unit,
     onText: () -> Unit,
     g: GlassColors,
+    height: Dp,
+    gap: Dp,
 ) {
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = gap), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).then(if (sims.size > 2) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
             Arrangement.spacedBy(8.dp),
@@ -561,13 +688,13 @@ private fun SimButtons(
                     (if (sims.size > 2) Modifier.widthIn(min = 120.dp) else Modifier.weight(1f))
                         .semantics(mergeDescendants = true) { contentDescription = name },
                     BubbleIcons.Sim,
-                    54.dp,
+                    height,
                     16.sp,
                     if (filled) null else g.edge,
                     side = 14.dp,
                 )
             }
         }
-        RoundButton(BubbleIcons.Text, stringResource(R.string.call_text), onText, g.button, g.text, size = 54.dp, iconSize = 22.dp)
+        RoundButton(BubbleIcons.Text, stringResource(R.string.call_text), onText, g.button, g.text, size = height, iconSize = 22.dp)
     }
 }
