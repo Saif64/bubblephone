@@ -1,15 +1,15 @@
 # bubblePhone
 
-A free, open-source phone app for Android, from the maker of [Bubble](https://github.com/Saif64/bubble) and [bubbleMail](https://github.com/Saif64/bubblemail). Calls are drawn as long as they lasted, every call rings in a new colour, and strangers stay quiet unless you expect them.
+A free, open-source phone app for Android, from the maker of [Bubble](https://github.com/Saif64/bubble) and [bubbleMail](https://github.com/Saif64/bubblemail). Calls ring on frosted glass in the caller's own colour, the people who rang come first, and strangers stay quiet unless you expect them. It follows your phone's light or dark theme.
 
-> **Status:** built, and being tested on real phones before the first release. There's no download yet.
+> **Download:** the signed APK is on the [releases page](https://github.com/Saif64/bubblephone/releases/latest). It needs Android 13 or newer.
 
 <table>
   <tr>
-    <td><img src="design/screens/18-call-violet.png" width="200" alt="Rafi is calling on a violet screen, with his name echoing behind it"></td>
-    <td><img src="design/screens/19-call-sky.png" width="200" alt="Nusrat is calling on a sky blue screen, with her photo in a cookie shape"></td>
-    <td><img src="design/screens/21-call-mint.png" width="200" alt="A contact with a Bangla name is calling on a mint screen"></td>
-    <td><img src="design/screens/22-call-forest.png" width="200" alt="Bhaiya is calling on a green screen, with the local time in Toronto"></td>
+    <td><img src="design/screens/18-call-violet.png" width="200" alt="Rafi is calling, on glass tinted violet, with replies you can send"></td>
+    <td><img src="design/screens/19-call-sky.png" width="200" alt="Nusrat is calling, her photo filling the top of the screen"></td>
+    <td><img src="design/screens/21-call-mint.png" width="200" alt="A contact with a Bangla name is calling, on glass tinted mint"></td>
+    <td><img src="design/screens/22-call-forest.png" width="200" alt="Bhaiya is calling from Toronto, with a photo and the local time there"></td>
   </tr>
 </table>
 
@@ -17,25 +17,25 @@ A free, open-source phone app for Android, from the maker of [Bubble](https://gi
 
 <table>
   <tr>
-    <td><img src="design/screens/01-home.png" width="200" alt="Home: who is waiting for a call back"></td>
-    <td><img src="design/screens/02-home-night.png" width="200" alt="Home at night in ink and lime, with nobody waiting and today's calls as pills"></td>
+    <td><img src="design/screens/01-home.png" width="200" alt="Home: the people waiting on you as a stack of photo cards, and a stranger who rang"></td>
+    <td><img src="design/screens/02-home-night.png" width="200" alt="Home in dark theme with nobody waiting, and who you talked to today"></td>
     <td><img src="design/screens/23-home-widgets.png" width="200" alt="Home widgets: a birthday today, minutes left in a pack, and your week in calls"></td>
-    <td><img src="design/screens/03-calls.png" width="200" alt="Calls: theirs on the left, yours on the right, longer pills for longer calls"></td>
+    <td><img src="design/screens/03-calls.png" width="200" alt="Calls: a week strip on top, who needs you today, then one line for each person"></td>
   </tr>
   <tr>
-    <td><b>Home</b><br>Who is waiting on you</td>
-    <td><b>Night</b><br>Nobody is, so it says so</td>
+    <td><b>Home</b><br>Who is waiting, as photo cards</td>
+    <td><b>Dark</b><br>Nobody is, so it says so</td>
     <td><b>Widgets</b><br>Birthdays, minutes, your week</td>
-    <td><b>Calls</b><br>A longer pill is a longer talk</td>
+    <td><b>Calls</b><br>People, not calls, by the day</td>
   </tr>
   <tr>
     <td><img src="design/screens/04-people.png" width="200" alt="People as colour tiles, with a number saved for a week"></td>
-    <td><img src="design/screens/05-person.png" width="200" alt="One person: what to say next time, and this month's calls"></td>
+    <td><img src="design/screens/05-person.png" width="200" alt="One person at a glance: calls, minutes, twelve weeks of talk and what to say next time"></td>
     <td><img src="design/screens/06-keypad.png" width="200" alt="Keypad matching names as you type, with a call button for each SIM"></td>
   </tr>
   <tr>
     <td><b>People</b><br>Numbers saved for a week</td>
-    <td><b>A person</b><br>What to say next time</td>
+    <td><b>A person</b><br>Everything at a glance</td>
     <td><b>Keypad</b><br>Spell a name, pick a SIM</td>
   </tr>
 </table>
@@ -46,16 +46,16 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 <table>
   <tr>
-    <td><img src="design/screens/07-ringing-name.png" width="200" alt="Ammu is calling on a coral screen, with the name echoing and a note to self"></td>
-    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="Ammu is calling on an amber screen, with her photo in a flower shape"></td>
-    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo large in a ring that fills with the minutes"></td>
-    <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: timer, notes and controls"></td>
+    <td><img src="design/screens/07-ringing-name.png" width="200" alt="Ammu is calling, and the screen shows what you wanted to tell her"></td>
+    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="Ammu is calling, her photo filling the top, with what you wanted to say"></td>
+    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo on top, speaker and mute below"></td>
+    <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: notes saved with the call, and the list for next time"></td>
   </tr>
   <tr>
-    <td><b>By name</b><br>The name echoes as it rings</td>
-    <td><b>By photo</b><br>And what you wanted to say</td>
-    <td><b>Talking</b><br>The ring fills as you talk</td>
-    <td><b>Notes</b><br>Kept with the call</td>
+    <td><b>By name</b><br>And what you wanted to say</td>
+    <td><b>By photo</b><br>The face comes first</td>
+    <td><b>Talking</b><br>Big buttons, nothing fake</td>
+    <td><b>Notes</b><br>Back on your next call</td>
   </tr>
 </table>
 
@@ -63,14 +63,14 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 <table>
   <tr>
-    <td><img src="design/screens/20-on-call-sky.png" width="200" alt="On a call with Nusrat in the same sky blue as the ringing screen"></td>
-    <td><img src="design/screens/09-stranger.png" width="200" alt="A stranger is calling, and a text suggests it is a parcel rider"></td>
+    <td><img src="design/screens/20-on-call-sky.png" width="200" alt="On a call with Nusrat, in the same sky blue tint as the ringing screen"></td>
+    <td><img src="design/screens/09-stranger.png" width="200" alt="A stranger is calling, and a delivery text says it is probably the parcel rider"></td>
     <td><img src="design/screens/10-code-alert.png" width="200" alt="A warning not to read out a code that arrived during a stranger's call"></td>
     <td><img src="design/screens/11-after-call.png" width="200" alt="After a stranger's call: save for a week, save, or block"></td>
   </tr>
   <tr>
-    <td><b>Same colour</b><br>One colour for the whole call</td>
-    <td><b>A stranger</b><br>No colour, maybe a clue</td>
+    <td><b>Same colour</b><br>One tint for the whole call</td>
+    <td><b>A stranger</b><br>No tint, maybe a clue</td>
     <td><b>A code arrives</b><br>Don't read it out</td>
     <td><b>Afterwards</b><br>Keep it for a week, or block</td>
   </tr>
@@ -80,7 +80,7 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 <table>
   <tr>
-    <td><img src="design/screens/14-contact-look.png" width="200" alt="How one person rings: photo or name, colour, ringtone and buzz"></td>
+    <td><img src="design/screens/14-contact-look.png" width="200" alt="How one person rings: photo or name, colour, ringtone and buzz, with a small preview"></td>
     <td><img src="design/screens/15-settings.png" width="200" alt="Settings on one screen: ringing, calls, widgets, photos and privacy"></td>
     <td><img src="design/screens/16-strangers.png" width="200" alt="Strangers: quiet unless expected, and who counts as expected"></td>
     <td><img src="design/screens/17-minutes.png" width="200" alt="Minutes left in a prepaid pack, and who they went to"></td>
@@ -101,7 +101,7 @@ These are all 23 screens, drawn by the app itself in its screenshot tests. The p
 - [First plan](.10x/plans/2026-12-15-slice-1-first-call.md): make and take a real call
 - [Status](.10x/status.md) and [how releases work](RELEASING.md)
 
-It will need Android 13 or newer, and it will never ask for internet access.
+It needs Android 13 or newer, and it never asks for internet access.
 
 ## Privacy
 

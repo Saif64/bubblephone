@@ -151,8 +151,6 @@
         <item quantity="one">%d call</item>
         <item quantity="other">%d calls</item>
     </plurals>
-    <string name="calls_they">They called</string>
-    <string name="calls_you">You called</string>
     <string name="filter_strangers">Strangers</string>
     <string name="missed">Missed</string>
     <string name="missed_twice">Missed twice</string>
