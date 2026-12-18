@@ -75,6 +75,9 @@ fun SettingsScreen(
     onMinutes: () -> Unit,
     onPrivacy: () -> Unit,
     onForgetKeys: () -> Unit = {},
+    /** Whether ringing calls may show through Do Not Disturb. Null hides the row. */
+    dndThrough: Boolean? = null,
+    onDnd: () -> Unit = {},
 ) {
     var forgot by rememberSaveable { mutableStateOf(false) }
     var replies by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +113,16 @@ fun SettingsScreen(
             )
             Line()
             SwitchRow(stringResource(R.string.settings_say), settings.sayName, { onChange { copy(sayName = it) } })
+            if (dndThrough != null) {
+                Line()
+                OpenRow(
+                    stringResource(R.string.settings_dnd),
+                    onDnd,
+                    stringResource(if (dndThrough) R.string.settings_dnd_on else R.string.settings_dnd_off),
+                    BubbleIcons.DoNotDisturb,
+                    stringResource(if (dndThrough) R.string.settings_dnd_value_on else R.string.settings_dnd_value_off),
+                )
+            }
         }
         GroupTitle(stringResource(R.string.settings_calls))
         Group {

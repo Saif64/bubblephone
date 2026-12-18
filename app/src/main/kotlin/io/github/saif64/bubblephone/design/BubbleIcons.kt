@@ -49,4 +49,5 @@ object BubbleIcons {
     val Copy = Lucide.drawable.lucide_ic_copy
     val Delete = Lucide.drawable.lucide_ic_trash_2
     val Birthday = Lucide.drawable.lucide_ic_cake
+    val DoNotDisturb = Lucide.drawable.lucide_ic_moon
 }

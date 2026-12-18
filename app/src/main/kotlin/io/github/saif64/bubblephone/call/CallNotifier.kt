@@ -10,14 +10,18 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
 import io.github.saif64.bubblephone.PhoneApp
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.BubbleIcons
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -40,6 +44,26 @@ class CallNotifier(
         manager.createNotificationChannels(listOf(incoming, ongoing))
     }
 
+    /**
+     * Whether Do Not Disturb lets a call from [number] through, as the phone's own dialer decides: starred contacts,
+     * repeat callers and whatever else the user allowed. Call from a background thread.
+     */
+    fun allowsThroughDnd(number: String?): Boolean {
+        if (manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) return true
+        val caller = number?.let { Uri.fromParts("tel", it, null) } ?: Uri.EMPTY
+        // If Android can't say, the call rings: a call must never be silent by mistake.
+        return runCatching { manager.matchesCallFilter(caller) }.getOrDefault(true)
+    }
+
+    /** Whether the user let ringing calls show through Do Not Disturb, in Android's settings for the channel. */
+    fun overridesDnd(): Boolean = manager.getNotificationChannel(INCOMING)?.canBypassDnd() == true
+
+    /** Android's page for the ringing calls channel, where "Override Do Not Disturb" is. */
+    fun incomingSettings(): Intent =
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, INCOMING)
+
     /** [quiet] when the call is already on screen, so Android's own banner stays away. */
     suspend fun build(
         call: LiveCall,
@@ -52,6 +76,8 @@ class CallNotifier(
                 .Builder()
                 .setName(title)
                 .setImportant(true)
+                // Android matches a call to Do Not Disturb's starred contacts and repeat callers by this.
+                .setUri(call.number?.takeIf { !call.conference }?.let { Uri.fromParts("tel", it, null).toString() })
                 .setIcon(
                     call.contact.thumbnailUri
                         ?.takeIf { !hidden }
@@ -131,6 +157,8 @@ class CallNotifier(
         const val ACTION_CALL = "call"
         const val ACTION_SPEAKER = "speaker"
         const val EXTRA_CALL = "call"
+        const val ACTION_MISSED_SEEN = "missed_seen"
+        const val EXTRA_IDS = "ids"
         private const val INCOMING = "incoming"
         private const val ONGOING = "ongoing"
         private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -147,10 +175,34 @@ class CallActionReceiver : BroadcastReceiver() {
         val calls = graph.calls
         val id = intent.getIntExtra(CallNotifier.EXTRA_CALL, 0)
         when (intent.action) {
-            CallNotifier.ACTION_DECLINE -> calls.decline(id)
-            CallNotifier.ACTION_END -> calls.end(id)
-            CallNotifier.ACTION_SPEAKER -> calls.speaker(calls.state.value.route != AudioRoute.Speaker)
-            CallNotifier.ACTION_CALL -> intent.data?.schemeSpecificPart?.let { graph.dialer.call(it) }
+            CallNotifier.ACTION_DECLINE -> {
+                calls.decline(id)
+            }
+
+            CallNotifier.ACTION_END -> {
+                calls.end(id)
+            }
+
+            CallNotifier.ACTION_SPEAKER -> {
+                calls.speaker(calls.state.value.route != AudioRoute.Speaker)
+            }
+
+            CallNotifier.ACTION_CALL -> {
+                intent.data?.schemeSpecificPart?.let { graph.dialer.call(it) }
+            }
+
+            CallNotifier.ACTION_MISSED_SEEN -> {
+                // Swiped away: those missed calls stay away when someone else's are shown.
+                val ids = intent.getLongArrayExtra(CallNotifier.EXTRA_IDS) ?: return
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        graph.missed.seen(ids)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
         }
     }
 }

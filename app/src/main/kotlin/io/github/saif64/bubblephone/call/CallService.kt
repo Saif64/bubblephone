@@ -78,10 +78,11 @@ class CallService :
         registerReceiver(screen, changes, RECEIVER_NOT_EXPORTED)
         scope.launch { graph.calls.state.collect(::screenAtEar) }
         scope.launch {
+            // Rings again in full when the call on the line ends while another one waits.
             graph.calls.state
-                .map { it.ringing?.id }
+                .map { it.ringing?.id to it.onTheLine }
                 .distinctUntilChanged()
-                .collectLatest(::ring)
+                .collectLatest { (id, busy) -> ring(id, busy) }
         }
         scope.launch {
             graph.calls.state
@@ -127,10 +128,13 @@ class CallService :
     override fun onSilenceRinger() = ringer.hush()
 
     /** Rings for [id] until it is answered, declined or gone. Anything that takes too long rings as usual. */
-    private suspend fun ring(id: Int?) {
+    private suspend fun ring(
+        id: Int?,
+        busy: Boolean,
+    ) {
         ringer.stop()
         if (id == null) return
-        if (graph.calls.state.value.current != null) {
+        if (busy) {
             ringer.waiting()
             return
         }
@@ -199,11 +203,16 @@ class CallService :
         val overlay =
             when {
                 onScreen || !inUse || !Settings.canDrawOverlays(this) -> null
-                state.ringing != null -> OverlayKind.Banner
+
+                // Do Not Disturb keeps a call it holds back off the screen, as the phone's own dialer does.
+                state.ringing != null && state.ringing?.quietByAndroid != true -> OverlayKind.Banner
+
                 call?.phase == Phase.Dialing || call?.phase == Phase.Active || call?.phase == Phase.Held -> OverlayKind.Pill
+
                 else -> null
             }
-        return Show(call, overlay, quiet = onScreen || overlay == OverlayKind.Banner, inUse)
+        val heldBack = state.ringing?.quietByAndroid == true
+        return Show(call, overlay, quiet = onScreen || overlay == OverlayKind.Banner || heldBack, inUse)
     }
 
     private fun checkInUse() {
