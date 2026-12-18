@@ -4,27 +4,32 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,17 +41,12 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,15 +58,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
+import io.github.saif64.bubblephone.design.EndRed
+import io.github.saif64.bubblephone.design.GlassColors
+import io.github.saif64.bubblephone.design.PhotoChip
+import io.github.saif64.bubblephone.design.PhotoChipInk
+import io.github.saif64.bubblephone.design.aurora
+import io.github.saif64.bubblephone.design.glass
+import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.keypad.Keys
 
@@ -91,9 +96,10 @@ data class HeldCall(
 )
 
 /**
- * The on-call screen as on the InCall board: the name and the minutes left, the time so far, the call on hold,
- * the keys pressed last time, where the sound goes, six controls and End call. [timer] is the time so far,
- * or what is happening before it starts.
+ * The on-call screen from the approved board (2026-12-18): the photo fills the top with the name over its fade and
+ * two chips, the SIM and the time; under it the call on hold, the keys pressed last time and the notes; then two big
+ * tiles for the sound and the microphone, a row of small round buttons, and a red End pill. It follows the phone's
+ * light or dark theme. [timer] is the time so far, or what is happening before it starts.
  */
 @Composable
 fun OnCallScreen(
@@ -119,211 +125,247 @@ fun OnCallScreen(
     ring: Float? = null,
     notes: (@Composable () -> Unit)? = null,
 ) {
-    val colors = call.colors
-    Column(Modifier.fillMaxSize().background(colors.ground).padding(callPadding())) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Text(
-                title,
-                Modifier.weight(1f),
-                color = colors.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            when {
-                chip != null -> Chip(chip, colors)
-                call.sim != null -> SimLabel(call.sim, colors.text)
-            }
-        }
-        // Scrolls only on a short screen or with large text, so End call is always in reach. The picture takes
-        // whatever room the rest leaves, and steps aside when there is too little.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val room = constraints.maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                PictureOverRest(
-                    room = room,
-                    picture = { Picture(title, call, photo, ring) },
-                ) {
-                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-                        val fitted = rememberFitted(timer, TIMER_WIDTH, MAX_TIMER)
-                        val size = with(LocalDensity.current) { fitted.size.toSp() }
-                        Text(
-                            timer,
-                            Modifier.semantics { heading() }.lineBox(fitted.size),
-                            color = colors.text,
-                            style =
-                                heroStyle(fitted.size).copy(
-                                    fontSize = size,
-                                    letterSpacing = (-0.035).em,
-                                    fontFeatureSettings = "tnum",
-                                    textAlign = TextAlign.Center,
-                                ),
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                        )
-                        if (held != null) HeldBar(held, colors, onSwap, onMerge)
-                        if (keys.isNotEmpty() && onKey == null) PressedLast(keys, onPressAgain)
-                        notes?.invoke()
-                    }
+    val g = glassColors
+    val bars = WindowInsets.safeDrawing.asPaddingValues()
+    val top = bars.calculateTopPadding()
+    val bottom = maxOf(24.dp, bars.calculateBottomPadding() + 10.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().aurora(g)) {
+        val share = if (onKey != null) KEYPAD_HERO_SHARE else HERO_SHARE
+        val hero = (maxHeight * share).coerceIn(MIN_HERO + top, MAX_HERO + top)
+        Column(Modifier.fillMaxSize()) {
+            Hero(title, call, photo, timer, chip, ring, hero, top, g)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                if (held != null) HeldBar(held, g, onSwap, onMerge)
+                if (onKey != null) {
+                    Keys(g.button, g.edge, g.text, g.soft, onKey)
+                } else {
+                    if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
+                    notes?.invoke()
                 }
             }
-        }
-        Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), Arrangement.spacedBy(14.dp)) {
-            if (onKey != null) Keys(colors.reply, Color.Transparent, colors.text, colors.text, onKey)
-            if (routes.size > 1) Routes(routes, route, colors, onRoute)
-            val shown = if (onKey != null) listOf(CallControl.Mute, CallControl.Keypad, CallControl.Hold) else CallControl.entries
-            for (row in shown.chunked(3)) {
-                Row {
-                    for (control in row) {
+            Column(
+                Modifier.padding(horizontal = 20.dp).padding(top = 12.dp, bottom = bottom),
+                Arrangement.spacedBy(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                    SoundTile(routes, route, g, Modifier.weight(1f), onRoute)
+                    BigTile(
+                        icon = BubbleIcons.Mute,
+                        label = stringResource(R.string.call_mute),
+                        sub = stringResource(if (CallControl.Mute in on) R.string.call_mic_off else R.string.call_mic_on),
+                        on = CallControl.Mute in on,
+                        enabled = CallControl.Mute !in off,
+                        colors = g,
+                        modifier = Modifier.weight(1f),
+                        role = Role.Switch,
+                    ) { onControl(CallControl.Mute) }
+                }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+                    for (control in SMALL) {
                         val enabled = control !in off
                         if (control == CallControl.Later) {
-                            Later(colors, enabled, Modifier.weight(1f), onLater)
+                            Later(g, enabled, onLater)
                         } else {
-                            Control(control, colors, control in on, enabled, Modifier.weight(1f)) { onControl(control) }
+                            SmallRound(control, g, control in on, enabled) { onControl(control) }
                         }
                     }
                 }
+                EndCall(onEnd)
             }
-            EndCall(colors, onEnd, Modifier.padding(top = 2.dp))
         }
     }
 }
 
-/**
- * [picture] above [rest], centred. [rest] is measured first; the picture is as big as the room left over allows,
- * up to [MAX_PICTURE], and is left out below [MIN_PICTURE] so a short screen keeps the time and the controls.
- */
-@Composable
-private fun PictureOverRest(
-    room: Int,
-    picture: @Composable () -> Unit,
-    rest: @Composable () -> Unit,
-) {
-    Layout(contents = listOf(picture, rest)) { (pictures, rests), constraints ->
-        val gap = PICTURE_GAP.roundToPx()
-        val top = PICTURE_TOP.roundToPx()
-        val below = rests.first().measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-        val side =
-            minOf(MAX_PICTURE.roundToPx(), room - below.height - gap - top - BOTTOM_AIR.roundToPx(), constraints.maxWidth)
-        val shown = side >= MIN_PICTURE.roundToPx()
-        val above = if (shown) pictures.first().measure(Constraints.fixed(side, side)) else null
-        val pictureHeight = above?.let { it.height + gap + top } ?: top
-        layout(constraints.maxWidth, pictureHeight + below.height) {
-            above?.place((constraints.maxWidth - above.width) / 2, top)
-            below.place((constraints.maxWidth - below.width) / 2, pictureHeight)
-        }
-    }
-}
+private val SMALL = listOf(CallControl.Keypad, CallControl.Hold, CallControl.Add, CallControl.Later, CallControl.Text)
 
-/**
- * The caller's photo in the call's expressive shape, or their first letter in it, inside a ring that fills
- * towards how long you talked last time.
- */
+/** The photo, or the first letter in the call's shape, with the chips on top and the name over the fade. */
 @Composable
-private fun Picture(
+private fun Hero(
     title: String,
     call: LiveCall,
     photo: ImageBitmap?,
+    timer: String,
+    chip: String?,
     ring: Float?,
+    height: Dp,
+    top: Dp,
+    g: GlassColors,
 ) {
-    val colors = call.colors
-    val shape = call.shape.shape
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clearAndSetSemantics {}
-            .drawBehind {
-                if (ring == null) return@drawBehind
-                val stroke = RING_WIDTH.toPx()
-                val inset = stroke / 2
-                val arcSize = Size(size.width - stroke, size.height - stroke)
-                drawArc(colors.reply, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                drawArc(
-                    colors.bar,
-                    -90f,
-                    360f * ring.coerceIn(0f, 1f),
-                    false,
-                    Offset(inset, inset),
-                    arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }.padding(RING_WIDTH + RING_GAP),
-        Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxWidth().height(height)) {
         if (photo != null) {
             Image(
                 photo,
                 contentDescription = null,
-                Modifier.fillMaxSize().clip(shape),
+                Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 alignment = FaceAlignment,
             )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.28f),
+                        0.22f to Color.Transparent,
+                        0.5f to Color.Transparent,
+                        1f to g.ground,
+                    ),
+                ),
+            )
         } else {
-            BoxWithConstraints(Modifier.fillMaxSize().background(colors.reply, shape), Alignment.Center) {
-                val letter = title.firstOrNull { it.isLetter() }
-                if (call.contact.name != null && letter != null) {
-                    val size = with(LocalDensity.current) { (maxWidth * LETTER_SHARE).toSp() }
-                    Text(
-                        letter.uppercase(),
-                        color = colors.text,
-                        style = BubbleType.headline(LETTER_OPSZ, 1f).copy(fontSize = size),
-                        maxLines = 1,
-                    )
-                } else {
-                    Icon(painterResource(BubbleIcons.People), contentDescription = null, Modifier.size(maxWidth * 0.36f), colors.text)
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = top + 52.dp, bottom = 96.dp), Alignment.Center) {
+                val side = minOf(maxWidth, maxHeight, MAX_LETTER)
+                Box(
+                    Modifier.size(side).glass(g, call.shape.shape).clearAndSetSemantics {},
+                    Alignment.Center,
+                ) {
+                    val letter = title.firstOrNull { it.isLetter() }
+                    if (call.contact.name != null && letter != null) {
+                        val size = with(LocalDensity.current) { (side * LETTER_SHARE).toSp() }
+                        Text(
+                            letter.uppercase(),
+                            color = g.text,
+                            style = BubbleType.headline(LETTER_OPSZ, 1f).copy(fontSize = size),
+                            maxLines = 1,
+                        )
+                    } else {
+                        Icon(painterResource(BubbleIcons.People), contentDescription = null, Modifier.size(side * 0.36f), g.text)
+                    }
                 }
             }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = top + 10.dp, start = 16.dp, end = 16.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically,
+        ) {
+            val sim = call.sim
+            if (sim != null) {
+                PhotoPill(sim.label, Modifier.weight(1f, fill = false))
+            } else {
+                Box(Modifier)
+            }
+            PhotoPill(timer, Modifier.padding(start = 10.dp), numbers = true)
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 6.dp),
+            Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                title,
+                Modifier.semantics { heading() },
+                color = g.text,
+                style = BubbleType.headline(NAME_SIZE, 1.05f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (chip != null) Chip(chip, g)
+            if (ring != null) RingLine(ring, g)
         }
     }
 }
 
-/** "6 min left on your pack", ink with lime words. */
+/** A light chip on the photo, readable on any face, by day or by night. */
+@Composable
+private fun PhotoPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    numbers: Boolean = false,
+) {
+    Box(
+        modifier
+            .heightIn(min = 32.dp)
+            .background(PhotoChip, RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        Alignment.Center,
+    ) {
+        Text(
+            text,
+            color = PhotoChipInk,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = if (numbers) LocalTextStyle.current.copy(fontFeatureSettings = "tnum") else LocalTextStyle.current,
+        )
+    }
+}
+
+/** How far this call has come towards how long you talked last time. */
+@Composable
+private fun RingLine(
+    ring: Float,
+    g: GlassColors,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(g.track)
+            .clearAndSetSemantics {},
+    ) {
+        Box(Modifier.fillMaxWidth(ring.coerceIn(0f, 1f)).fillMaxHeight().background(g.accent, RoundedCornerShape(2.dp)))
+    }
+}
+
+/** "6 min left on your pack", on the accent. */
 @Composable
 private fun Chip(
     text: String,
-    colors: CallColors,
+    g: GlassColors,
 ) {
     Box(
         Modifier
             .heightIn(min = 28.dp)
-            .background(colors.bar, RoundedCornerShape(14.dp))
+            .background(g.accent, RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 4.dp),
         Alignment.Center,
     ) {
-        Text(text, color = colors.knob, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, color = g.onAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
 private fun HeldBar(
     held: HeldCall,
-    colors: CallColors,
+    g: GlassColors,
     onSwap: () -> Unit,
     onMerge: () -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .background(colors.reply, RoundedCornerShape(28.dp))
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            .heightIn(min = 60.dp)
+            .glass(g, RoundedCornerShape(30.dp))
+            .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.call_on_hold_who, held.name),
-                color = colors.text,
+                color = g.text,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(stringResource(R.string.call_waiting, held.waiting), Modifier.alpha(0.8f), color = colors.text, fontSize = 12.sp)
+            Text(stringResource(R.string.call_waiting, held.waiting), color = g.soft, fontSize = 12.sp)
         }
-        SmallButton(stringResource(R.string.call_swap), Color.White, PaperInk, onSwap)
-        if (held.canMerge) SmallButton(stringResource(R.string.call_merge), colors.bar, Color.White, onMerge)
+        SmallButton(stringResource(R.string.call_swap), g.button, g.text, onSwap)
+        if (held.canMerge) SmallButton(stringResource(R.string.call_merge), g.accent, g.onAccent, onMerge)
     }
 }
 
@@ -378,44 +420,61 @@ private fun PressedLast(
     }
 }
 
-/** Phone, Speaker and the Bluetooth device by its own name; the one in use is lime. */
+/**
+ * The sound tile. With only the phone and the speaker it switches the speaker on and off; with a headset or a
+ * Bluetooth device too it opens the list, each by its own name.
+ */
 @Composable
-private fun Routes(
+private fun SoundTile(
     routes: List<RouteOption>,
     route: AudioRoute,
-    colors: CallColors,
+    g: GlassColors,
+    modifier: Modifier,
     onRoute: (AudioRoute) -> Unit,
 ) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val current = routes.firstOrNull { it.route == route }
+    val near = routes.firstOrNull()?.route ?: AudioRoute.Earpiece
+    val canSpeak = routes.any { it.route == AudioRoute.Speaker }
+    val many = routes.size > 2
     val label = stringResource(R.string.call_route)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .background(colors.reply, RoundedCornerShape(26.dp))
-            .padding(4.dp)
-            .semantics { contentDescription = label }
-            .selectableGroup(),
-        Arrangement.spacedBy(4.dp),
-    ) {
-        for (option in routes) {
-            val selected = option.route == route
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(if (selected) colors.knob else Color.Transparent)
-                    .selectable(selected, role = Role.RadioButton) { if (!selected) onRoute(option.route) },
-                Alignment.Center,
-            ) {
-                Text(
-                    option.name ?: stringResource(option.route.label),
-                    Modifier.padding(horizontal = 6.dp),
-                    color = if (selected) PaperInk else colors.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    Box(modifier.semantics { contentDescription = label }) {
+        BigTile(
+            icon = if (route == AudioRoute.Bluetooth) BubbleIcons.Buzz else BubbleIcons.Speaker,
+            label = if (many) stringResource(R.string.call_sound) else stringResource(R.string.call_speaker),
+            sub = current?.name ?: stringResource(route.label),
+            on = route == AudioRoute.Speaker || route == AudioRoute.Bluetooth,
+            enabled = many || canSpeak,
+            colors = g,
+            modifier = Modifier.fillMaxWidth(),
+            role = if (many) Role.DropdownList else Role.Switch,
+        ) {
+            when {
+                many -> open = true
+                route == AudioRoute.Speaker -> onRoute(near)
+                else -> onRoute(AudioRoute.Speaker)
+            }
+        }
+        DropdownMenu(
+            open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = if (g.light) Color.White else Color(0xFF1A1E29),
+        ) {
+            for (option in routes) {
+                val selected = option.route == route
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            option.name ?: stringResource(option.route.label),
+                            color = if (selected) g.accent else g.text,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        if (!selected) onRoute(option.route)
+                    },
                 )
             }
         }
@@ -431,63 +490,113 @@ private val AudioRoute.label: Int
             AudioRoute.Bluetooth -> R.string.call_route_bluetooth
         }
 
+/** A big tile: an icon in a circle, a label and a line under it. The accent when it is on. */
 @Composable
-private fun Control(
-    control: CallControl,
-    colors: CallColors,
+private fun BigTile(
+    @DrawableRes icon: Int,
+    label: String,
+    sub: String,
     on: Boolean,
     enabled: Boolean,
+    colors: GlassColors,
     modifier: Modifier,
+    role: Role,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val ink = if (on) colors.onAccent else colors.text
+    val tile =
+        if (role == Role.Switch) {
+            Modifier.clip(shape).toggleable(on, enabled, role) { onClick() }
+        } else {
+            Modifier.clip(shape).clickable(enabled, role = role, onClick = onClick)
+        }
+    Row(
+        modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .heightIn(min = 76.dp)
+            .then(if (on) Modifier.background(colors.accent, shape) else Modifier.glass(colors, shape))
+            .then(tile)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).background(if (on) colors.onAccent.copy(alpha = 0.14f) else colors.button, CircleShape),
+            Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = ink)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                sub,
+                color = if (on) ink.copy(alpha = 0.75f) else colors.soft,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A small round button with its name under it; the accent and squarer when it is on. */
+@Composable
+private fun SmallRound(
+    control: CallControl,
+    g: GlassColors,
+    on: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier
+        Modifier
+            .width(64.dp)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(20.dp))
             .toggleable(on, enabled, Role.Switch) { onClick() },
         Arrangement.spacedBy(6.dp),
         Alignment.CenterHorizontally,
     ) {
-        ControlFace(control, colors, on)
+        RoundFace(control, g, on)
     }
 }
 
 /** Ends the call and sets a reminder for the time picked. */
 @Composable
 private fun Later(
-    colors: CallColors,
+    g: GlassColors,
     enabled: Boolean,
-    modifier: Modifier,
     onLater: (RemindIn) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Box(modifier) {
+    Box {
         Column(
             Modifier
-                .fillMaxWidth()
+                .width(64.dp)
                 .alpha(if (enabled) 1f else 0.45f)
-                .clip(RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .squashClickable(Modifier, onClick = { if (enabled) open = true }),
             Arrangement.spacedBy(6.dp),
             Alignment.CenterHorizontally,
         ) {
-            ControlFace(CallControl.Later, colors, on = false)
+            RoundFace(CallControl.Later, g, on = false)
         }
         DropdownMenu(
             open,
             onDismissRequest = { open = false },
             shape = RoundedCornerShape(20.dp),
-            containerColor = Color(0xFFFFFDF6),
+            containerColor = if (g.light) Color.White else Color(0xFF1A1E29),
         ) {
             Text(
                 stringResource(R.string.call_later_title),
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                color = PaperSoft,
+                color = g.soft,
                 fontSize = 13.sp,
             )
             for ((choice, label) in LATER) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(label), color = PaperInk, fontWeight = FontWeight.SemiBold) },
+                    text = { Text(stringResource(label), color = g.text, fontWeight = FontWeight.SemiBold) },
                     onClick = {
                         open = false
                         onLater(choice)
@@ -505,45 +614,54 @@ private val LATER =
         RemindIn.Tomorrow to R.string.call_later_tomorrow,
     )
 
-/** A round button that turns lime and squarer when it is on. */
 @Composable
-private fun ControlFace(
+private fun RoundFace(
     control: CallControl,
-    colors: CallColors,
+    g: GlassColors,
     on: Boolean,
 ) {
     Box(
         Modifier
-            .size(64.dp)
-            .background(if (on) colors.knob else colors.reply, RoundedCornerShape(if (on) 20.dp else 32.dp)),
+            .size(52.dp)
+            .background(if (on) g.accent else g.button, RoundedCornerShape(if (on) 16.dp else 26.dp)),
         Alignment.Center,
     ) {
-        Icon(painterResource(control.icon), contentDescription = null, Modifier.size(24.dp), tint = if (on) PaperInk else colors.text)
+        Icon(painterResource(control.icon), contentDescription = null, Modifier.size(22.dp), tint = if (on) g.onAccent else g.text)
     }
     Text(
-        stringResource(control.label),
-        color = colors.text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
+        stringResource(control.short),
+        color = g.text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center,
-        maxLines = 2,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
+
+/** The shorter names that fit under a small round button. */
+private val CallControl.short: Int
+    get() =
+        when (this) {
+            CallControl.Add -> R.string.call_add_short
+            CallControl.Later -> R.string.call_later_short
+            else -> label
+        }
 
 /** A call's length as a pill: 112 dp, and 4.2 dp more for each minute (spec, "Calls"). */
 fun pillWidth(minutes: Float): Dp = 112.dp + 4.2.dp * minutes
 
+/** The red End pill, the same by day and by night. */
 @Composable
 internal fun EndCall(
-    colors: CallColors,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .squashClickable(Modifier.clip(RoundedCornerShape(30.dp)).background(colors.bar), onClick = onEnd)
-            .heightIn(min = 60.dp),
+            .squashClickable(Modifier.clip(RoundedCornerShape(32.dp)).background(EndRed), onClick = onEnd)
+            .heightIn(min = 64.dp),
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
@@ -565,15 +683,12 @@ internal val PaperSoft = Color(0xFF55555C)
 /** The key tiles, the app's own background. */
 private val Tile = Color(0xFFF1F0EA)
 
-private val TIMER_WIDTH = 350.dp
-private val MAX_TIMER = 72.dp
-private val MAX_PICTURE = 220.dp
-private val MIN_PICTURE = 96.dp
-private val PICTURE_TOP = 12.dp
-private val PICTURE_GAP = 14.dp
-private val BOTTOM_AIR = 12.dp
-private val RING_WIDTH = 6.dp
-private val RING_GAP = 6.dp
+private const val HERO_SHARE = 0.46f
+private const val KEYPAD_HERO_SHARE = 0.24f
+private val MIN_HERO = 150.dp
+private val MAX_HERO = 400.dp
+private val MAX_LETTER = 180.dp
+private const val NAME_SIZE = 40f
 private const val LETTER_SHARE = 0.42f
 private const val LETTER_OPSZ = 72f
 private val FaceAlignment = BiasAlignment(0f, -0.4f)

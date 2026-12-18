@@ -2,59 +2,39 @@ package io.github.saif64.bubblephone.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -62,11 +42,8 @@ import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.app.PhoneState
 import io.github.saif64.bubblephone.app.Phrases
 import io.github.saif64.bubblephone.app.cityOf
-import io.github.saif64.bubblephone.call.HeroText
-import io.github.saif64.bubblephone.call.SimLabel
 import io.github.saif64.bubblephone.call.peopleShape
 import io.github.saif64.bubblephone.call.pillWidth
-import io.github.saif64.bubblephone.call.rememberFitted
 import io.github.saif64.bubblephone.calls.kindIcon
 import io.github.saif64.bubblephone.data.CallKind
 import io.github.saif64.bubblephone.data.PastCall
@@ -75,7 +52,6 @@ import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.Headline
-import io.github.saif64.bubblephone.design.PillButton
 import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.avatarColor
 import io.github.saif64.bubblephone.design.dashedPill
@@ -86,7 +62,6 @@ import io.github.saif64.bubblephone.design.readableOn
 import io.github.saif64.bubblephone.design.squashClickable
 import java.time.Instant
 import java.time.ZoneId
-import kotlin.math.abs
 
 /** Screens 1 and 2: who is waiting on you, or the day drawn as pills when nobody is. */
 @Composable
@@ -105,80 +80,72 @@ fun HomeScreen(
     val owedPhoto = reminder?.let { state.contact(it.person) }?.let { it.photoUri ?: it.thumbnailUri }
     if (waiting.isEmpty() && reminder == null) {
         AllClear(state, phrases, onCall, onPerson)
-        if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
-        OftenNow(state, onCall)
+        if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes, onText = onText)
         return
     }
+    // Strangers get a lime card of their own under the stack; the stack is the people you know and who you owe.
+    val known = waiting.filter { state.savedName(it.key) != null }
+    val strangers = waiting.filter { state.savedName(it.key) == null }
+    val cards =
+        buildList {
+            for (person in known) {
+                val contact = state.contact(person.key)
+                add(
+                    StackCard(
+                        key = person.key,
+                        number = person.number,
+                        name = state.savedName(person.key) ?: person.number,
+                        photo = contact?.let { it.photoUri ?: it.thumbnailUri },
+                        why = phrases.missedAt(person),
+                        note = noteFor(state, person.key),
+                    ),
+                )
+            }
+            if (reminder != null && known.none { state.personKey(it.key) == reminder.person }) {
+                val name = state.savedName(reminder.person) ?: reminder.number
+                add(
+                    StackCard(
+                        key = reminder.person,
+                        number = reminder.number,
+                        name = name,
+                        photo = owedPhoto,
+                        why = stringResource(R.string.home_you_said, phrases.spoken(reminder.at)),
+                        note = noteFor(state, reminder.person),
+                    ),
+                )
+            }
+        }
+    val count = cards.size + strangers.size
     Text(
-        phrases.fullDay(phrases.dateOf(state.now)),
-        Modifier.padding(top = 18.dp),
+        phrases.fullDay(phrases.dateOf(state.now)) + " \u00B7 " + pluralStringResource(R.plurals.home_waiting, count, count),
+        Modifier.padding(top = 18.dp).semantics { heading() },
         color = BubbleColors.TextSecondary,
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
     )
-    // Strangers get a lime card of their own under the stack, and the headline names only the people you know.
-    val known = waiting.filter { state.savedName(it.key) != null }
-    val strangers = waiting.filter { state.savedName(it.key) == null }
-    val told = known.ifEmpty { waiting }
-    val names = told.map { state.savedName(it.key) ?: it.number }
-    val rang =
-        when (told.size) {
-            0 -> null
-            1 -> phrases.rang(names[0], told[0])
-            2 -> stringResource(R.string.home_two, phrases.rang(names[0], told[0]), phrases.rang(names[1], told[1]))
-            else -> pluralStringResource(R.plurals.home_many, told.size - 1, phrases.rang(names[0], told[0]), told.size - 1)
-        }
-    Headline(
-        buildAnnotatedString {
-            if (rang != null) append(rang)
-            if (reminder != null) {
-                val name = state.savedName(reminder.person) ?: reminder.number
-                val said = stringResource(if (rang == null) R.string.home_owe_only else R.string.home_owe, name)
-                // Their face sits just before their name, as in the mockup.
-                val at = said.indexOf(name)
-                if (owedPhoto != null && at >= 0) {
-                    append(said.substring(0, at))
-                    appendInlineContent(OWED_FACE, name)
-                    append(said.substring(at))
-                } else {
-                    append(said)
-                }
-                append(' ')
-                withStyle(SpanStyle(color = BubbleColors.Link)) { append(phrases.spoken(reminder.at) + ".") }
-            } else {
-                append('.')
-            }
-        },
-        38f,
-        Modifier.padding(top = 6.dp).semantics { heading() },
-        line = 1.02f,
-        inlineContent =
-            if (owedPhoto == null) {
-                emptyMap()
-            } else {
-                mapOf(
-                    OWED_FACE to
-                        InlineTextContent(Placeholder(38.sp, 34.sp, PlaceholderVerticalAlign.TextCenter)) {
-                            Avatar(it, owedPhoto, 34.dp, Modifier.padding(end = 4.dp))
-                        },
-                )
-            },
-    )
-    if (known.isNotEmpty()) MissedStack(state, known, phrases, onCall, onText, onPerson)
+    PhotoStack(cards, onCall, onText, onPerson, Modifier.padding(top = 12.dp))
     for ((index, stranger) in strangers.take(MOST_STRANGERS).withIndex()) {
         val top =
             when {
                 index > 0 -> 8.dp
-                known.isEmpty() -> 18.dp
-                else -> 10.dp
+                cards.isEmpty() -> 14.dp
+                else -> 12.dp
             }
         StrangerCard(stranger, phrases, onCall, onPerson, Modifier.padding(top = top))
     }
-    if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes)
-    OftenNow(state, onCall)
+    if (widgets) GlanceWidgets(state, phrases, onCall, onPerson, onMinutes, onText = onText)
 }
 
-private const val OWED_FACE = "owed"
+/** The first thing on someone's "next time you talk" list. */
+private fun noteFor(
+    state: PhoneState,
+    key: String,
+): String? {
+    val person = state.personKey(key)
+    return state.kept.nextTimes
+        .firstOrNull { it.person == person }
+        ?.text
+}
 
 /** More strangers than this wait in Calls, under Strangers. */
 private const val MOST_STRANGERS = 2
@@ -248,202 +215,6 @@ private fun StrangerCard(
 }
 
 private val StrangerDash = Color(0xFF8AA61F)
-
-/** Missed calls as a stack of cards. Swipe the front one to see the next. */
-@Composable
-private fun MissedStack(
-    state: PhoneState,
-    waiting: List<Waiting>,
-    phrases: Phrases,
-    onCall: (String) -> Unit,
-    onText: (String) -> Unit,
-    onPerson: (String) -> Unit,
-) {
-    var front by rememberSaveable { mutableIntStateOf(0) }
-    val person = waiting[front % waiting.size]
-    val name = state.savedName(person.key) ?: person.number
-    val ground = avatarColor(name)
-    val ink = readableOn(ground)
-    val next = stringResource(R.string.home_next)
-    val shape = RoundedCornerShape(32.dp)
-    Box(Modifier.padding(top = 18.dp, bottom = 16.dp)) {
-        val page = BubbleColors.Background
-        Peek(lerp(ground, page, 0.68f), inset = 24, drop = 15)
-        Peek(lerp(ground, page, 0.35f), inset = 12, drop = 8)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .pointerInput(waiting.size) {
-                    var pulled = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { pulled = 0f },
-                        onDragEnd = {
-                            if (abs(pulled) >
-                                48.dp.toPx()
-                            ) {
-                                front = Math.floorMod(front + if (pulled < 0) 1 else -1, waiting.size)
-                            }
-                        },
-                    ) { change, by ->
-                        change.consume()
-                        pulled += by
-                    }
-                }.semantics {
-                    if (waiting.size > 1) {
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(next) {
-                                    front = (front + 1) % waiting.size
-                                    true
-                                },
-                            )
-                    }
-                }.heroPick("missed/${person.key}")
-                .squashClickable(Modifier.clip(shape).background(ground)) { onPerson(person.key) }
-                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(BubbleIcons.Missed), contentDescription = null, Modifier.size(15.dp), ink)
-                    Text(phrases.missedAt(person), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                }
-                state.simOf(person.missed.first())?.let { if (state.sims.size > 1) SimLabel(it, ink) }
-            }
-            Row(
-                Modifier.padding(top = 8.dp, bottom = 14.dp),
-                Arrangement.spacedBy(14.dp),
-                Alignment.CenterVertically,
-            ) {
-                Avatar(
-                    name,
-                    state.contact(person.key)?.let { it.photoUri ?: it.thumbnailUri },
-                    64.dp,
-                    Modifier.heroFrom(personHeroKey(person.key), "missed/${person.key}").rotate(-6f),
-                    initialSize = 36.sp,
-                    shape = RoundedCornerShape(24.dp),
-                    ground = lerp(ground, Color.White, 0.6f),
-                )
-                BoxWithConstraints(Modifier.weight(1f)) {
-                    val fitted = rememberFitted(name, maxWidth, 68.dp)
-                    Column { for (line in fitted.lines) HeroText(line, fitted, ink) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val dark = BubbleColors.OnLime
-                PillButton(
-                    stringResource(R.string.call_back),
-                    { onCall(person.number) },
-                    dark,
-                    Color.White,
-                    Modifier.weight(1f),
-                    BubbleIcons.Call,
-                    height = 52.dp,
-                    size = 16.sp,
-                )
-                PillButton(
-                    stringResource(R.string.call_text),
-                    { onText(person.number) },
-                    Color.White,
-                    dark,
-                    Modifier.width(100.dp),
-                    icon = BubbleIcons.Text,
-                    height = 52.dp,
-                    size = 16.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.Peek(
-    color: Color,
-    inset: Int,
-    drop: Int,
-) = Box(
-    Modifier
-        .align(Alignment.BottomCenter)
-        .fillMaxWidth()
-        .padding(horizontal = inset.dp)
-        .height(40.dp)
-        .offset(y = drop.dp)
-        .background(color, RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)),
-)
-
-/** Up to four people you often call at this hour, as Material 3 Expressive pills: a shaped face, the name, a call button. */
-@Composable
-private fun OftenNow(
-    state: PhoneState,
-    onCall: (String) -> Unit,
-) {
-    val often = remember(state) { oftenNow(state.calls, state.now, state.zone).filter { state.savedName(it) != null } }
-    if (often.isEmpty()) return
-    Text(
-        stringResource(R.string.home_often),
-        Modifier.padding(top = 18.dp, bottom = 10.dp).semantics { heading() },
-        color = BubbleColors.TextPrimary,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Bold,
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (pair in often.take(4).chunked(2)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in 0 until 2) {
-                    val key = pair.getOrNull(i)
-                    if (key == null) {
-                        Box(Modifier.weight(1f))
-                    } else {
-                        OftenPill(state, key, onCall, Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OftenPill(
-    state: PhoneState,
-    key: String,
-    onCall: (String) -> Unit,
-    modifier: Modifier,
-) {
-    val name = state.savedName(key).orEmpty()
-    val ground = avatarColor(name)
-    val ink = readableOn(ground)
-    val face = lerp(ground, Color.White, 0.62f)
-    val photo = state.contact(key)?.let { it.photoUri ?: it.thumbnailUri }
-    // The button's corners differ from one pill to the next, as in the expressive mockups.
-    val corner = if (Math.floorMod(key.hashCode(), 2) == 0) 11.dp else 16.dp
-    Row(
-        modifier
-            .squashClickable(Modifier.clip(RoundedCornerShape(28.dp)).background(ground), stringResource(R.string.call_person, name)) {
-                state
-                    .callsWith(key)
-                    .firstOrNull()
-                    ?.number
-                    ?.let(onCall)
-            }.height(56.dp)
-            .padding(start = 6.dp, end = 8.dp),
-        Arrangement.spacedBy(6.dp),
-        Alignment.CenterVertically,
-    ) {
-        Avatar(name, photo, 44.dp, initialSize = 20.sp, shape = peopleShape(key), ground = face)
-        Text(
-            name.substringBefore(' '),
-            Modifier.weight(1f),
-            color = ink,
-            style = BubbleType.headline(17f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(corner)).background(ink), Alignment.Center) {
-            // A dark button takes a white phone; a white one takes the pill's own colour.
-            val phone = if (ink == Color.White) ground else Color.White
-            Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(16.dp), phone)
-        }
-    }
-}
 
 /** Nobody is waiting, so it says so and draws the day. */
 @Composable

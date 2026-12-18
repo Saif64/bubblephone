@@ -34,38 +34,38 @@ data class Palette(
 
 val DayPalette =
     Palette(
-        background = Color(0xFFF3F3EE),
+        background = Color(0xFFEEF1F5),
         surface = Color(0xFFFFFFFF),
-        border = Color(0xFFDEDED6),
+        border = Color(0xFFDDE2EA),
         textPrimary = Color(0xFF111113),
         textSecondary = Color(0xFF55555C),
         headline = Color(0xFF111113),
-        accent = Color(0xFF2D4BFF),
+        accent = Color(0xFF1D3CFF),
         onAccent = Color(0xFFFFFFFF),
-        link = Color(0xFF2D4BFF),
+        link = Color(0xFF1D3CFF),
         onAccentSoft = Color(0xFFE3E7FF),
         ink = Color(0xFF111113),
         onInk = Color(0xFFFFFFFF),
-        missed = Color(0xFFC23A1E),
-        missedText = Color(0xFFB3311A),
+        missed = Color(0xFFE5322D),
+        missedText = Color(0xFFC4211C),
         noAnswer = Color(0xFF8B8B92),
         firstSim = Color(0xFF2D4BFF),
         light = true,
     )
 
-/** Ink after dark, with lime for what matters. No pink, by day or by night. */
+/** Night glass: deep navy with a periwinkle accent; lime stays for the call button. No pink, by day or by night. */
 val NightPalette =
     Palette(
-        background = Color(0xFF111113),
-        surface = Color(0xFF1D1D20),
-        border = Color(0xFF2E2E33),
+        background = Color(0xFF060912),
+        surface = Color(0xFF141822),
+        border = Color(0xFF262B36),
         textPrimary = Color(0xFFFFFFFF),
         textSecondary = Color(0xFFB4B3AB),
-        headline = Color(0xFFD4F54A),
-        accent = Color(0xFFD4F54A),
-        onAccent = Color(0xFF111113),
+        headline = Color(0xFFFFFFFF),
+        accent = Color(0xFF7F9CFF),
+        onAccent = Color(0xFF071A3A),
         link = Color(0xFFC9D3FF),
-        onAccentSoft = Color(0xFF111113),
+        onAccentSoft = Color(0xFF071A3A),
         ink = Color(0xFFD4F54A),
         onInk = Color(0xFF111113),
         missed = Color(0xFFFF7A45),

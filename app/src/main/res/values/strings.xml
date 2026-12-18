@@ -93,13 +93,6 @@
     <string name="missed_at">Missed at %s</string>
     <string name="missed_at_both">Missed at %1$s and %2$s</string>
     <string name="home_stranger_rang">Rang at %s, not in your contacts</string>
-    <string name="home_two">%1$s, and %2$s</string>
-    <plurals name="home_many">
-        <item quantity="one">%1$s, and %2$d more is waiting</item>
-        <item quantity="other">%1$s, and %2$d more are waiting</item>
-    </plurals>
-    <string name="home_owe">, and you owe %s a call at</string>
-    <string name="home_owe_only">You owe %s a call at</string>
     <string name="home_next">Show the next person</string>
     <string name="widget_birthday">Birthday today</string>
     <string name="widget_turns">%1$s turns %2$d</string>
@@ -143,7 +136,6 @@
         <item quantity="one">%d blocked</item>
         <item quantity="other">%d blocked</item>
     </plurals>
-    <string name="home_often">You often call around now</string>
     <string name="home_clear">Nobody is waiting on you.</string>
     <string name="home_no_talk">No calls yet today.</string>
     <plurals name="home_people">
@@ -445,6 +437,7 @@
     <string name="call_wanted_to_say">You wanted to say</string>
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
+    <string name="call_swipe_up">Swipe up to answer</string>
     <string name="call_slide_lime">Slide the lime button, or tap Decline</string>
     <string name="call_slide">Slide the round button, or tap Decline</string>
     <string name="call_end">End call</string>
@@ -454,6 +447,11 @@
     <string name="call_keypad">Keypad</string>
     <string name="call_add">Add someone</string>
     <string name="call_text">Text</string>
+    <string name="call_mic_on">Mic is on</string>
+    <string name="call_mic_off">Mic is off</string>
+    <string name="call_sound">Sound</string>
+    <string name="call_add_short">Add</string>
+    <string name="call_later_short">Later</string>
     <string name="call_back_to">Back to the call</string>
     <string name="call_ringing">Ringing</string>
     <string name="call_ringing_on">Ringing on %s</string>
@@ -492,4 +490,25 @@
         <item quantity="one">%d min left on your pack</item>
         <item quantity="other">%d min left on your pack</item>
     </plurals>
+    <string name="home_open_person">Open %s</string>
+    <string name="home_stack_position">%1$d of %2$d</string>
+    <string name="home_note_line">Note: %s</string>
+    <string name="home_swipe_for">Swipe for %s</string>
+    <string name="home_and">" and "</string>
+    <string name="home_you_said">You said %s</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%d waiting on you</item>
+        <item quantity="other">%d waiting on you</item>
+    </plurals>
+    <string name="widget_favourites">Favourites</string>
+    <string name="widget_tap_to_call">Tap to call</string>
+    <string name="widget_call">Call</string>
+    <string name="widget_wish">Wish</string>
+    <string name="widget_notes">From your call notes</string>
+    <plurals name="widget_notes_open">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <string name="widget_notes_more">%1$s, and %2$d more</string>
+    <string name="widget_pace">About %s a day to make it last</string>
 </resources>
