@@ -70,6 +70,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.calls.CallsScreen
+import io.github.saif64.bubblephone.card.MyCardRoute
+import io.github.saif64.bubblephone.card.ScanRoute
 import io.github.saif64.bubblephone.data.Look
 import io.github.saif64.bubblephone.data.numberKey
 import io.github.saif64.bubblephone.design.BubbleColors
@@ -103,6 +105,8 @@ private const val LOOK = "look:"
 private const val SETTINGS = "settings"
 private const val STRANGERS = "strangers"
 private const val MINUTES = "minutes"
+private const val MY_CARD = "my-card"
+private const val SCAN_CARD = "scan-card"
 private const val TABS = "tabs"
 private const val SHELL_PREFS = "shell"
 private const val SWIPED = "swiped"
@@ -263,7 +267,17 @@ fun Shell(
                                     onForgetKeys = graph.keys::forgetAll,
                                     dndThrough = dndThrough,
                                     onDnd = { context.openIfAny(graph.notifier.incomingSettings()) },
+                                    onMyCard = { open(MY_CARD) },
+                                    onScanCard = { open(SCAN_CARD) },
                                 )
+                            }
+
+                            here == MY_CARD -> {
+                                MyCardRoute(state.sims, top, bottom + 16.dp, onBack = back, onScan = { open(SCAN_CARD) })
+                            }
+
+                            here == SCAN_CARD -> {
+                                ScanRoute(top, bottom + 16.dp, onBack = back, onOpen = { onPerson(numberKey(it)) }, onCall = onCall)
                             }
 
                             here == STRANGERS -> {
@@ -359,6 +373,7 @@ fun Shell(
                                                         context.openIfAny(EditAsk(numbers = listOf(number)).intent(context))
                                                     },
                                                     onBlock = { number -> model.block(number) },
+                                                    onSearch = { open(SEARCH) },
                                                 )
                                             }
 

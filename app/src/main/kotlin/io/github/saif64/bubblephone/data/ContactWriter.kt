@@ -316,6 +316,9 @@ class ContactWriter(
             }
         }.getOrNull()
 
+    /** Deletes the contact at [uri], a lookup URI from [save]. Used to undo a save straight after it. */
+    fun delete(uri: Uri): Boolean = runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)
+
     /** The saved contact with this number, if there is one. */
     fun contactWithNumber(number: String): Long? =
         runCatching {

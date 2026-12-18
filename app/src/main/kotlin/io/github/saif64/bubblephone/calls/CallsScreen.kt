@@ -1,6 +1,14 @@
 package io.github.saif64.bubblephone.calls
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +23,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +33,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -86,6 +100,8 @@ fun CallsScreen(
     onText: (String) -> Unit = {},
     onSave: (String) -> Unit = {},
     onBlock: (String) -> Unit = {},
+    onSearch: () -> Unit = {},
+    list: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -115,81 +131,160 @@ fun CallsScreen(
             }
         }
     val dayCalls = heat.firstOrNull { it.date == day }
+    val summary =
+        if (dayCalls != null && dayCalls.calls > 0) {
+            val count = pluralStringResource(R.plurals.calls_day_count, dayCalls.calls, dayCalls.calls)
+            val missed = pluralStringResource(R.plurals.calls_missed_count, dayCalls.missed, dayCalls.missed)
+            listOfNotNull(
+                count,
+                phrases.minutes(dayCalls.minutes).takeIf { dayCalls.minutes > 0 },
+                missed.takeIf { dayCalls.missed > 0 },
+            ).joinToString(" · ")
+        } else {
+            null
+        }
+    val title = phrases.day(day, state.now)
+    // Once the week strip scrolls away, a slim bar keeps it, the day and search at the top (approved 2026-12-18).
+    var stripBottom by remember { mutableFloatStateOf(0f) }
+    val pinned by remember {
+        derivedStateOf { list.firstVisibleItemIndex > 0 || (stripBottom > 0f && list.firstVisibleItemScrollOffset > stripBottom) }
+    }
 
-    LazyColumn(Modifier.padding(horizontal = 16.dp), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(key = "top") {
-            top()
-            WeekStrip(heat, day, g, Modifier.padding(top = 14.dp)) { picked = it.toEpochDay() }
-            Text(
-                phrases.day(day, state.now),
-                Modifier.padding(top = 18.dp).semantics { heading() },
-                color = g.text,
-                style = BubbleType.headline(28f),
-            )
-            if (dayCalls != null && dayCalls.calls > 0) {
-                val count = pluralStringResource(R.plurals.calls_day_count, dayCalls.calls, dayCalls.calls)
-                val missed = pluralStringResource(R.plurals.calls_missed_count, dayCalls.missed, dayCalls.missed)
-                val parts =
-                    listOfNotNull(
-                        count,
-                        phrases.minutes(dayCalls.minutes).takeIf { dayCalls.minutes > 0 },
-                        missed.takeIf { dayCalls.missed > 0 },
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.padding(horizontal = 16.dp), list, padding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item(key = "top") {
+                Column {
+                    top()
+                    WeekStrip(
+                        heat,
+                        day,
+                        g,
+                        Modifier
+                            .padding(top = 14.dp)
+                            .onPlaced { stripBottom = it.boundsInParent().bottom },
+                    ) { picked = it.toEpochDay() }
+                    Text(title, Modifier.padding(top = 18.dp).semantics { heading() }, color = g.text, style = BubbleType.headline(28f))
+                    if (summary != null) Text(summary, Modifier.padding(top = 4.dp), color = g.soft, fontSize = 14.sp)
+                }
+            }
+            if (needs.isNotEmpty()) {
+                item(key = "needs") {
+                    Section(
+                        stringResource(R.string.calls_needs_you),
+                        pluralStringResource(R.plurals.calls_people, needs.size, needs.size),
+                        g,
                     )
-                Text(parts.joinToString(" · "), Modifier.padding(top = 4.dp), color = g.soft, fontSize = 14.sp)
-            }
-        }
-        if (needs.isNotEmpty()) {
-            item(key = "needs") {
-                Section(stringResource(R.string.calls_needs_you), pluralStringResource(R.plurals.calls_people, needs.size, needs.size), g)
-            }
-            items(needs, key = { "need ${it.key}" }) { need ->
-                Box(Modifier.animateItem()) {
-                    NeedsCard(state, need, phrases, today, g, onPerson, onLong, onCall, onText, onSave, onBlock)
+                }
+                items(needs, key = { "need ${it.key}" }) { need ->
+                    Box(Modifier.animateItem()) {
+                        NeedsCard(state, need, phrases, today, g, onPerson, onLong, onCall, onText, onSave, onBlock)
+                    }
                 }
             }
-        }
-        if (dayRows.isNotEmpty()) {
-            item(key = "talked") {
-                val talked = dayRows.sumOf { row -> row.calls.filter { it.talked }.sumOf { it.minutes } }
-                Section(
-                    if (onToday) stringResource(R.string.calls_talked_today) else stringResource(R.string.calls_on, phrases.fullDay(day)),
-                    phrases.minutes(talked).takeIf { talked > 0 },
-                    g,
-                )
+            if (dayRows.isNotEmpty()) {
+                item(key = "talked") {
+                    val talked = dayRows.sumOf { row -> row.calls.filter { it.talked }.sumOf { it.minutes } }
+                    Section(
+                        if (onToday) {
+                            stringResource(
+                                R.string.calls_talked_today,
+                            )
+                        } else {
+                            stringResource(R.string.calls_on, phrases.fullDay(day))
+                        },
+                        phrases.minutes(talked).takeIf { talked > 0 },
+                        g,
+                    )
+                }
+                item(key = "talked rows") {
+                    Panel(g, Modifier.animateItem()) {
+                        dayRows.forEachIndexed { i, row ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), 1.dp, g.track)
+                            PersonRow(state, row, phrases, today, phrases.time(row.call.at), g, onPerson, onLong)
+                        }
+                    }
+                }
             }
-            item(key = "talked rows") {
-                Panel(g, Modifier.animateItem()) {
-                    dayRows.forEachIndexed { i, row ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), 1.dp, g.track)
-                        PersonRow(state, row, phrases, today, phrases.time(row.call.at), g, onPerson, onLong)
+            if (needs.isEmpty() && dayRows.isEmpty() && state.loaded) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(if (onToday) R.string.calls_quiet_today else R.string.calls_quiet_day),
+                        Modifier.padding(top = 8.dp),
+                        color = g.soft,
+                        fontSize = 15.sp,
+                    )
+                }
+            }
+            for ((title, rows) in listOf(R.string.calls_earlier to earlier.first, R.string.calls_before to earlier.second)) {
+                if (rows.isEmpty()) continue
+                item(key = "title $title") { Section(stringResource(title), null, g) }
+                // One row per person, so a long history stays a short list. Their page has every call.
+                items(rows, key = { "row $title ${it.call.id}" }) { row ->
+                    Box(Modifier.animateItem()) {
+                        Panel(g) {
+                            PersonRow(
+                                state,
+                                row,
+                                phrases,
+                                today,
+                                phrases.shortDay(row.call.day(state.zone), state.now),
+                                g,
+                                onPerson,
+                                onLong,
+                            )
+                        }
                     }
                 }
             }
         }
-        if (needs.isEmpty() && dayRows.isEmpty() && state.loaded) {
-            item(key = "empty") {
-                Text(
-                    stringResource(if (onToday) R.string.calls_quiet_today else R.string.calls_quiet_day),
-                    Modifier.padding(top = 8.dp),
-                    color = g.soft,
-                    fontSize = 15.sp,
-                )
-            }
-        }
-        for ((title, rows) in listOf(R.string.calls_earlier to earlier.first, R.string.calls_before to earlier.second)) {
-            if (rows.isEmpty()) continue
-            item(key = "title $title") { Section(stringResource(title), null, g) }
-            // One row per person, so a long history stays a short list. Their page has every call.
-            items(rows, key = { "row $title ${it.call.id}" }) { row ->
-                Box(Modifier.animateItem()) {
-                    Panel(g) {
-                        PersonRow(state, row, phrases, today, phrases.shortDay(row.call.day(state.zone), state.now), g, onPerson, onLong)
-                    }
-                }
-            }
+        AnimatedVisibility(
+            pinned,
+            Modifier.align(Alignment.TopCenter),
+            enter = fadeIn(tween(FADE_MS)) + slideInVertically(tween(MOVE_MS, easing = Emphasized)) { -it / 2 },
+            exit = fadeOut(tween(FADE_MS)) + slideOutVertically(tween(MOVE_MS, easing = Emphasized)) { -it / 2 },
+        ) {
+            PinnedDay(title, summary, heat, day, g, onSearch) { picked = it.toEpochDay() }
         }
     }
 }
+
+/** The bar the top of Calls collapses into: the day and its calls, search, and the week strip, smaller. */
+@Composable
+private fun PinnedDay(
+    title: String,
+    summary: String?,
+    heat: List<DayHeat>,
+    day: LocalDate,
+    g: GlassColors,
+    onSearch: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        Modifier
+            .padding(horizontal = 12.dp)
+            .padding(top = 4.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(g.ground.copy(alpha = BAR_ALPHA))
+            .border(1.dp, g.edge, shape)
+            .padding(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = g.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (summary != null) Text(summary, color = g.soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            RoundButton(BubbleIcons.Search, stringResource(R.string.search_hint), onSearch, g.button, g.text, size = 44.dp)
+        }
+        WeekStrip(heat, day, g, Modifier.padding(top = 10.dp), compact = true, onPick = onPick)
+    }
+}
+
+private const val BAR_ALPHA = 0.94f
+private const val MOVE_MS = 320
+private const val FADE_MS = 180
+private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** Seven days, today last. Fuller days fill higher, and the chosen day is solid. */
 @Composable
@@ -198,6 +293,7 @@ private fun WeekStrip(
     chosen: LocalDate,
     g: GlassColors,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onPick: (LocalDate) -> Unit,
 ) {
     val most = heat.maxOfOrNull { it.calls }?.coerceAtLeast(1) ?: 1
@@ -205,13 +301,13 @@ private fun WeekStrip(
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         for (cell in heat) {
             val selected = cell.date == chosen
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(if (compact) 16.dp else 20.dp)
             val weekday = cell.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
             val spoken = pluralStringResource(R.plurals.calls_strip_day, cell.calls, weekday, cell.calls)
             Box(
                 Modifier
                     .weight(1f)
-                    .height(78.dp)
+                    .height(if (compact) 58.dp else 78.dp)
                     .clip(shape)
                     .then(if (selected) Modifier.background(g.accent) else Modifier.glass(g, shape))
                     .selectable(selected, role = Role.Tab) { onPick(cell.date) }
@@ -230,7 +326,7 @@ private fun WeekStrip(
                     )
                 }
                 Column(
-                    Modifier.fillMaxSize().clearAndSetSemantics {}.padding(vertical = 10.dp),
+                    Modifier.fillMaxSize().clearAndSetSemantics {}.padding(vertical = if (compact) 6.dp else 10.dp),
                     Arrangement.SpaceBetween,
                     Alignment.CenterHorizontally,
                 ) {
@@ -239,11 +335,15 @@ private fun WeekStrip(
                             .getDisplayName(TextStyle.SHORT, locale)
                             .take(3),
                         color = if (selected) g.onAccent else g.soft,
-                        fontSize = 12.sp,
+                        fontSize = if (compact) 11.sp else 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
-                    Text("${cell.date.dayOfMonth}", color = if (selected) g.onAccent else g.text, style = BubbleType.headline(20f))
+                    Text(
+                        "${cell.date.dayOfMonth}",
+                        color = if (selected) g.onAccent else g.text,
+                        style = BubbleType.headline(if (compact) 16f else 20f),
+                    )
                     // A red dot for a day with a missed call.
                     Box(Modifier.size(6.dp).clip(CircleShape).background(if (cell.missed > 0) g.missed else Color.Transparent))
                 }

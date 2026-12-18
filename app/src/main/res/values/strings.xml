@@ -525,4 +525,38 @@
     </plurals>
     <string name="widget_notes_more">%1$s, and %2$d more</string>
     <string name="widget_pace">About %s a day to make it last</string>
+    <!-- Your contact card: a QR code any phone camera reads as a contact. -->
+    <string name="card_group">Contact card</string>
+    <string name="card_mine">My contact card</string>
+    <string name="card_mine_body">A code anyone can scan to save you</string>
+    <string name="card_scan">Scan a contact card</string>
+    <string name="card_scan_body">Save someone from their code</string>
+    <string name="card_name_hint">Your name</string>
+    <string name="card_number_hint">Your number</string>
+    <string name="card_number_spoken">Your number on %s</string>
+    <string name="card_no_number">No number yet</string>
+    <string name="card_no_sim">No SIM is in the phone.</string>
+    <string name="card_needs_number">Add your number below to make your code.</string>
+    <string name="card_code_spoken">Contact code for %s</string>
+    <string name="card_point_here">Point any phone camera here to save you.</string>
+    <string name="card_number_in_code">Number in the code</string>
+    <string name="card_both">Both</string>
+    <string name="card_share">Share image</string>
+    <string name="card_share_title">Share your contact card</string>
+    <string name="card_private">Made on this phone. The code holds only your name and the number you pick, as a standard vCard.</string>
+    <string name="card_aim">Point at a contact code</string>
+    <string name="card_not_a_card">That code isn\'t a contact card</string>
+    <string name="card_camera_needed">Allow the camera to scan, or read a code from a photo.</string>
+    <string name="card_allow_camera">Allow camera</string>
+    <string name="card_from_photo">From a photo</string>
+    <string name="card_torch_on">Turn on the light</string>
+    <string name="card_torch_off">Turn off the light</string>
+    <string name="card_new">New</string>
+    <string name="card_known">Saved</string>
+    <string name="card_not_now">Not now</string>
+    <string name="card_save">Save contact</string>
+    <string name="card_open">Open profile</string>
+    <string name="card_saved">Saved to your phone\'s contacts</string>
+    <string name="card_save_failed">Couldn\'t save. Contacts may need permission.</string>
+    <string name="card_undo">Undo save</string>
 </resources>

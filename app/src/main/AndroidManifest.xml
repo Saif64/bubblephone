@@ -25,7 +25,13 @@
     <!-- Only while a stranger rings or is on the line: delivery clues and the code alert (ADR-005). -->
     <uses-permission android:name="android.permission.READ_SMS" />
 
+    <!-- Only on the "Scan a contact card" screen, asked there. Frames never leave the phone. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Optional: fills your own number into your contact card from the SIM. -->
+    <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
+
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <queries>
         <!-- Says the caller's name in earphones. -->
@@ -48,6 +54,17 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.BubblePhone">
+
+        <!-- Shares your contact card's picture with the app you pick. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/card_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
