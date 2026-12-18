@@ -87,4 +87,51 @@ class CallRowsTest {
         assertEquals(3, today.minutes)
         assertEquals(1, today.people)
     }
+
+    @Test
+    fun `the week strip counts each of the last seven days, today last`() {
+        val calls =
+            listOf(
+                call("01711000001", CallKind.Missed, at(18, 9)),
+                call("01711000002", CallKind.Outgoing, at(18, 8), 600),
+                call("01711000001", CallKind.Incoming, at(16, 20), 61),
+                call("01711000003", CallKind.Incoming, at(11, 12), 60),
+            )
+        val week = weekHeat(calls, java.time.LocalDate.of(2026, 12, 18), zone)
+        assertEquals(7, week.size)
+        assertEquals(java.time.LocalDate.of(2026, 12, 12), week.first().date)
+        assertEquals(listOf(0, 0, 0, 0, 1, 0, 2), week.map { it.calls })
+        assertEquals(10, week.last().minutes)
+        assertEquals(1, week.last().missed)
+    }
+
+    @Test
+    fun `a missed call wins the day, then your own call`() {
+        val calls =
+            listOf(
+                call("01711000001", CallKind.Outgoing, at(18, 10), 60),
+                call("01711000001", CallKind.Missed, at(18, 9)),
+                call("01711000001", CallKind.Outgoing, at(17, 9), 60),
+                call("01711000001", CallKind.Incoming, at(17, 8), 60),
+                call("01711000001", CallKind.Incoming, at(15, 8), 60),
+            )
+        val dots = historyDots(calls, java.time.LocalDate.of(2026, 12, 18), zone)
+        assertEquals(listOf(Dot.None, Dot.None, Dot.None, Dot.Incoming, Dot.None, Dot.Outgoing, Dot.Missed), dots)
+    }
+
+    @Test
+    fun `one row per person, newest first, private numbers apart`() {
+        val rows =
+            byPerson(
+                listOf(
+                    call("01711000001", CallKind.Missed, at(18, 9)),
+                    call("01711000002", CallKind.Outgoing, at(18, 8), 60),
+                    call("+8801711000001", CallKind.Incoming, at(17, 8), 60),
+                    call(null, CallKind.Missed, at(17, 7)),
+                    call(null, CallKind.Missed, at(17, 6)),
+                ),
+            )
+        assertEquals(listOf(2, 1, 1, 1), rows.map { it.times })
+        assertEquals(CallKind.Missed, rows.first().call.kind)
+    }
 }
