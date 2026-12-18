@@ -58,6 +58,7 @@ import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.GlassColors
 import io.github.saif64.bubblephone.design.PillButton
+import io.github.saif64.bubblephone.design.RoundButton
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.heroFrom
@@ -385,20 +386,16 @@ private fun NeedsCard(
                     g.edge,
                     12.dp,
                 )
-                PillButton(
+                RoundButton(
+                    BubbleIcons.Block,
                     stringResource(R.string.after_block),
                     { onBlock(number) },
                     g.button,
                     g.missedText,
-                    button,
-                    BubbleIcons.Block,
-                    46.dp,
-                    14.sp,
-                    g.edge,
-                    12.dp,
+                    size = 46.dp,
                 )
             } else {
-                PillButton(stringResource(R.string.call_back), {
+                PillButton(stringResource(R.string.menu_call), {
                     onCall(number)
                 }, g.accent, g.onAccent, button, BubbleIcons.Call, 46.dp, 14.sp, side = 12.dp)
                 PillButton(
@@ -413,9 +410,14 @@ private fun NeedsCard(
                     g.edge,
                     12.dp,
                 )
-                PillButton(stringResource(R.string.call_later_short), {
-                    onLong(call)
-                }, g.button, g.text, button, BubbleIcons.Later, 46.dp, 14.sp, g.edge, 12.dp)
+                RoundButton(
+                    BubbleIcons.Later,
+                    stringResource(R.string.call_later_short),
+                    { onLong(call) },
+                    g.button,
+                    g.text,
+                    size = 46.dp,
+                )
             }
         }
     }
