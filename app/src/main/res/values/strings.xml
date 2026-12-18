@@ -379,6 +379,7 @@
     <string name="call_talked_today">You talked today, for %s.</string>
     <string name="call_talked_yesterday">You last talked yesterday, for %s.</string>
     <string name="call_talked_on">You last talked on %1$s, for %2$s.</string>
+    <string name="call_note_unlock">Unlock to see and write your notes</string>
     <string name="call_note_hint">Write something down</string>
     <string name="ring_say">%s is calling</string>
 
@@ -487,7 +488,6 @@
     <string name="call_route_headset">Headset</string>
     <string name="call_route_bluetooth">Bluetooth</string>
     <string name="call_pack_out">Your pack has run out</string>
-    <string name="call_write_note">Write a note</string>
     <plurals name="call_pack_left">
         <item quantity="one">%d min left on your pack</item>
         <item quantity="other">%d min left on your pack</item>

@@ -2,6 +2,7 @@ package io.github.saif64.bubblephone.call
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -35,14 +44,34 @@ import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.data.NextTime
 import io.github.saif64.bubblephone.design.BubbleIcons
 
-/** What you wanted to say, to tick off, and notes that are saved as you type (screens 8 and 20). */
+/**
+ * What you wanted to say, to tick off, and notes that are saved as you type (screens 8 and 20).
+ *
+ * The words live here while you type and are handed to [onNote] after each change, so a slow save or a call
+ * whose side info never loaded can't swallow a letter. On a locked phone the card stays in view but asks to
+ * be unlocked first, through [onUnlock], so private words never show on the lock screen.
+ */
 @Composable
 fun NotesCard(
     items: List<NextTime>,
     note: String,
     onTick: (NextTime) -> Unit,
     onNote: (String) -> Unit,
+    key: Any,
+    locked: Boolean = false,
+    onUnlock: () -> Unit = {},
 ) {
+    var text by rememberSaveable(key) { mutableStateOf(note) }
+    // A note saved earlier for this call turns up once the side info has loaded.
+    LaunchedEffect(key, note) { if (text.isEmpty() && note.isNotEmpty()) text = note }
+    val focus = remember { FocusRequester() }
+    var wantFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(wantFocus, locked) {
+        if (wantFocus && !locked) {
+            focus.requestFocus()
+            wantFocus = false
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -51,7 +80,24 @@ fun NotesCard(
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(R.string.call_notes), color = PaperSoft, fontSize = 13.sp)
-            Text(stringResource(R.string.call_autosaved), color = PaperSoft, fontSize = 13.sp)
+            if (!locked) Text(stringResource(R.string.call_autosaved), color = PaperSoft, fontSize = 13.sp)
+        }
+        if (locked) {
+            Text(
+                stringResource(R.string.call_note_unlock),
+                Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 32.dp)
+                    .clickable(role = Role.Button) {
+                        wantFocus = true
+                        onUnlock()
+                    },
+                color = PaperInk,
+                fontSize = 17.sp,
+                lineHeight = 1.45.em,
+            )
+            return@Column
         }
         for (item in items) {
             Row(
@@ -75,11 +121,14 @@ fun NotesCard(
             }
         }
         Box(Modifier.padding(top = 8.dp)) {
-            if (note.isEmpty()) Text(stringResource(R.string.call_note_hint), color = PaperSoft, fontSize = 17.sp, lineHeight = 1.45.em)
+            if (text.isEmpty()) Text(stringResource(R.string.call_note_hint), color = PaperSoft, fontSize = 17.sp, lineHeight = 1.45.em)
             BasicTextField(
-                note,
-                onNote,
-                Modifier.fillMaxWidth(),
+                text,
+                {
+                    text = it
+                    onNote(it)
+                },
+                Modifier.fillMaxWidth().heightIn(min = 32.dp).focusRequester(focus),
                 textStyle = LocalTextStyle.current.copy(color = PaperInk, fontSize = 17.sp, lineHeight = 1.45.em),
                 cursorBrush = SolidColor(Color(0xFF2D4BFF)),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),

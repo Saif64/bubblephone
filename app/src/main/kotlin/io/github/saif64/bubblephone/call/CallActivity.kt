@@ -1,8 +1,10 @@
 package io.github.saif64.bubblephone.call
 
 import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.MainActivity
 import io.github.saif64.bubblephone.PhoneApp
@@ -55,9 +58,25 @@ class CallActivity : ComponentActivity() {
         }
     }
 
+    /** Unlocking with a face or a finger while the call is up doesn't always pause this screen. */
+    private val present =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                locked = keyguard.isKeyguardLocked
+            }
+        }
+
     override fun onResume() {
         super.onResume()
         locked = keyguard.isKeyguardLocked
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) locked = keyguard.isKeyguardLocked
     }
 
     private fun close() {
@@ -79,9 +98,12 @@ class CallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         calls.onScreen.value = true
+        ContextCompat.registerReceiver(this, present, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED)
+        locked = keyguard.isKeyguardLocked
     }
 
     override fun onStop() {
+        unregisterReceiver(present)
         calls.onScreen.value = false
         super.onStop()
     }
