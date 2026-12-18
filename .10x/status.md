@@ -34,3 +34,9 @@ Next: merge on green CI, debug APK from CI; the owner pushes the `v1.0.0` tag an
 ## v1.0.1 (17 Dec 2026)
 
 Floating keypad button and hero flights into the person page (ADR-011). Own signing key recorded (ADR-010). PR #5.
+
+## v1.1.0 (18 Dec 2026)
+
+Glass redesign that follows light and dark: in-call, ringing, Home photo stack and widgets, Calls as people with a
+week strip, profile at a glance, stranger screens on glass. A note saved with a call comes back on that person's next
+call (LastNoteTest). No pink, coral, salmon or peach in any palette. PR #6. The owner merges and pushes `v1.1.0`.
