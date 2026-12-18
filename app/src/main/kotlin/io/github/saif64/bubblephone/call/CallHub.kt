@@ -38,6 +38,8 @@ class CallHub(
     private val prefs: SharedPreferences,
     private val scope: CoroutineScope,
     private val keys: KeyMemory,
+    /** Whether Do Not Disturb lets this number ring. Blocks, so it runs off the main thread. */
+    private val allowsThroughDnd: (String?) -> Boolean = { true },
 ) {
     private class Entry(
         val id: Int,
@@ -50,6 +52,10 @@ class CallHub(
         var resolved = false
         var activeSince: Long? = null
         var heldSince: Long? = null
+
+        /** Do Not Disturb has been asked about this call, and lets it ring. */
+        var dndChecked = false
+        var dndAllows = true
 
         /** What was pressed on the keypad, with the wait before each press. */
         val presses = mutableListOf<KeyPress>()
@@ -95,10 +101,23 @@ class CallHub(
 
     /** Returns the new call's phase. */
     fun added(call: Call): Phase {
-        entries += Entry(++lastId, call, shuffle(), PhotoShape.entries.random())
+        val entry = Entry(++lastId, call, shuffle(), PhotoShape.entries.random())
+        entries += entry
         call.registerCallback(callback)
+        val phase = phaseOf(call)
+        if (phase == Phase.Ringing) checkDnd(entry) else entry.dndChecked = true
         publish()
-        return phaseOf(call)
+        return phase
+    }
+
+    /** Asks Android once, as a ringing call arrives, the way its own dialer does. */
+    private fun checkDnd(entry: Entry) {
+        val number = numberOf(entry.call)
+        scope.launch {
+            entry.dndAllows = withContext(Dispatchers.IO) { allowsThroughDnd(number) }
+            entry.dndChecked = true
+            publish()
+        }
     }
 
     /** Returns the call as it was, if it was known here. */
@@ -268,9 +287,9 @@ class CallHub(
             conference = details.hasProperty(Call.Details.PROPERTY_CONFERENCE),
             canHold = details.can(Call.Details.CAPABILITY_HOLD),
             canReply = details.can(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
-            resolved = entry.resolved || numberOf(entry.call) == null,
+            resolved = (entry.resolved || numberOf(entry.call) == null) && entry.dndChecked,
             startedAt = details.creationTimeMillis,
-            quietByAndroid = details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true,
+            quietByAndroid = details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true || !entry.dndAllows,
             outgoing = details.callDirection == Call.Details.DIRECTION_OUTGOING,
             canMerge = details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) || entry.call.conferenceableCalls.isNotEmpty(),
             heldSince = entry.heldSince,

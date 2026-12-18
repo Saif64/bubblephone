@@ -49,6 +49,6 @@ class AppGraph(
     val reminders = Reminders(app, store, contacts)
     val notifier = CallNotifier(app)
     val keys = KeyMemory(app.getSharedPreferences("keys", 0))
-    val calls = CallHub(contacts, sims, store, settings, app.getSharedPreferences("calls", 0), scope, keys)
+    val calls = CallHub(contacts, sims, store, settings, app.getSharedPreferences("calls", 0), scope, keys, notifier::allowsThroughDnd)
     val side = CallSide(store, history, texts, reminders, keys)
 }

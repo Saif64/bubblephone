@@ -83,6 +83,9 @@ data class CallsState(
     val current: LiveCall?
         get() = calls.filter { it.phase != Phase.Ringing }.minByOrNull { ORDER.indexOf(it.phase) }
 
+    /** A call that is still on the line, so another one only beeps in the ear. One that just ended doesn't count. */
+    val onTheLine: Boolean get() = current.let { it != null && it.phase != Phase.Ended }
+
     private companion object {
         val ORDER = listOf(Phase.ChooseSim, Phase.Dialing, Phase.Active, Phase.Held, Phase.Ended)
     }

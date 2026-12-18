@@ -230,6 +230,11 @@
     <string name="settings_twice">Two calls in 3 minutes ring loud</string>
     <string name="settings_twice_body">Even on silent, for people you know</string>
     <string name="settings_say">Say the name in my earphones</string>
+    <string name="settings_dnd">Calls through Do Not Disturb</string>
+    <string name="settings_dnd_on">Calls Do Not Disturb allows ring and show, like the phone\'s own dialer</string>
+    <string name="settings_dnd_off">Turn on Override Do Not Disturb so allowed calls show</string>
+    <string name="settings_dnd_value_on">On</string>
+    <string name="settings_dnd_value_off">Off</string>
     <string name="settings_calls">Calls</string>
     <string name="settings_minutes">Minutes</string>
     <string name="settings_minutes_left">%1$d left on %2$s</string>

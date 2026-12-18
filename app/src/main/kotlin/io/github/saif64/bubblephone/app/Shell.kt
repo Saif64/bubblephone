@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.saif64.bubblephone.AppGraph
@@ -242,6 +243,12 @@ fun Shell(
 
                             here == SETTINGS -> {
                                 val settings by graph.settings.settings.collectAsStateWithLifecycle()
+                                var dndThrough by remember { mutableStateOf(graph.notifier.overridesDnd()) }
+                                // Back from Android's page for the channel, where the switch is.
+                                LifecycleResumeEffect(Unit) {
+                                    dndThrough = graph.notifier.overridesDnd()
+                                    onPauseOrDispose { }
+                                }
                                 SettingsScreen(
                                     settings = settings,
                                     minutesLeft = minutesLeft(state),
@@ -253,6 +260,8 @@ fun Shell(
                                     onMinutes = { open(MINUTES) },
                                     onPrivacy = { context.openIfAny(Intent(Intent.ACTION_VIEW, POLICY.toUri())) },
                                     onForgetKeys = graph.keys::forgetAll,
+                                    dndThrough = dndThrough,
+                                    onDnd = { context.openIfAny(graph.notifier.incomingSettings()) },
                                 )
                             }
 

@@ -63,6 +63,7 @@ class MissedCalls(
                     .setShowWhen(true)
                     .setAutoCancel(true)
                     .setContentIntent(open)
+                    .setDeleteIntent(seenIntent(person.key, person.missed.map { it.id }.filter { it in unseen }))
                     .addAction(action(R.string.call_back, callBack(context, person.number)))
                     .addAction(
                         action(
@@ -76,6 +77,22 @@ class MissedCalls(
             manager.notify(TAG, person.key.hashCode(), notification)
         }
     }
+
+    /** One person's notification was swiped away. Call from a background thread. */
+    fun seen(ids: LongArray) = history.markMissedSeen(ids)
+
+    private fun seenIntent(
+        key: String,
+        ids: List<Long>,
+    ): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            key.hashCode(),
+            Intent(context, CallActionReceiver::class.java)
+                .setAction(CallNotifier.ACTION_MISSED_SEEN)
+                .putExtra(CallNotifier.EXTRA_IDS, ids.toLongArray()),
+            FLAGS,
+        )
 
     /** They have been seen, here or in the app. */
     fun clear() {
@@ -140,13 +157,15 @@ internal fun CallHistory.unseenMissed(): Set<Long> {
     return ids
 }
 
-/** Without this, Android would announce the same missed calls again after a restart. */
-internal fun CallHistory.markMissedSeen() {
+/** Without this, Android would announce the same missed calls again after a restart. [ids]: only these, else all. */
+internal fun CallHistory.markMissedSeen(ids: LongArray? = null) {
     if (context.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) return
     val seen =
         ContentValues().apply {
             put(Calls.NEW, 0)
             put(Calls.IS_READ, 1)
         }
-    context.contentResolver.update(Calls.CONTENT_URI, seen, "${Calls.TYPE} = ${Calls.MISSED_TYPE} AND ${Calls.NEW} = 1", null)
+    val only = ids?.takeIf { it.isNotEmpty() }?.joinToString(prefix = " AND ${Calls._ID} IN (", postfix = ")").orEmpty()
+    if (ids != null && only.isEmpty()) return
+    context.contentResolver.update(Calls.CONTENT_URI, seen, "${Calls.TYPE} = ${Calls.MISSED_TYPE} AND ${Calls.NEW} = 1$only", null)
 }
