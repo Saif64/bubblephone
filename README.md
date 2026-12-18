@@ -40,7 +40,7 @@ A free, open-source phone app for Android, from the maker of [Bubble](https://gi
   </tr>
 </table>
 
-Swipe between Home, Calls and People, and swipe back from any screen to see where it goes before you let go. Hold a call or a person for a quick sheet: call on either SIM, remind me later, text, copy, block.
+Swipe between Home, Calls and People, and swipe back from any screen to see where it goes before you let go. Hold a call or a person for a quick sheet: call on either SIM, remind me later, text, copy, block. On a person's page, a phone with two SIMs shows one call button for each, with the one you usually use filled in.
 
 ## Someone you know
 
