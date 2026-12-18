@@ -147,30 +147,42 @@
         <item quantity="other">You talked for %1$d minutes today, with %2$s.</item>
     </plurals>
     <string name="home_up">%s is up.</string>
-
-    <plurals name="calls_day_total">
-        <item quantity="one">%1$d call, %2$s</item>
-        <item quantity="other">%1$d calls, %2$s</item>
-    </plurals>
     <plurals name="calls_day_count">
         <item quantity="one">%d call</item>
         <item quantity="other">%d calls</item>
     </plurals>
     <string name="calls_they">They called</string>
     <string name="calls_you">You called</string>
-    <string name="filter_all">All</string>
-    <string name="filter_missed">Missed</string>
-    <string name="filter_missed_count">Missed %d</string>
     <string name="filter_strangers">Strangers</string>
-    <string name="filter_notes">Notes</string>
     <string name="missed">Missed</string>
     <string name="missed_twice">Missed twice</string>
     <string name="missed_times">Missed %d times</string>
     <string name="declined">Declined</string>
     <string name="blocked">Blocked</string>
     <string name="no_answer">No answer</string>
-    <string name="calls_empty">No calls here yet.</string>
-    <string name="calls_empty_filter">Nothing to show for this filter.</string>
+    <string name="calls_needs_you">Needs you</string>
+    <plurals name="calls_people">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <plurals name="calls_missed_count">
+        <item quantity="one">%d missed</item>
+        <item quantity="other">%d missed</item>
+    </plurals>
+    <plurals name="calls_strip_day">
+        <item quantity="one">%1$s, %2$d call</item>
+        <item quantity="other">%1$s, %2$d calls</item>
+    </plurals>
+    <string name="calls_talked_today">Talked today</string>
+    <string name="calls_on">On %s</string>
+    <string name="calls_earlier">Earlier this week</string>
+    <string name="calls_before">Before that</string>
+    <string name="calls_quiet_today">No calls yet today.</string>
+    <string name="calls_quiet_day">No calls that day.</string>
+    <string name="calls_stranger_rang">Not in contacts · rang at %s</string>
+    <string name="calls_last_days">last 7 days</string>
+    <string name="calls_you_called">You called · %s</string>
+    <string name="calls_they_called">They called · %s</string>
     <string name="calls_they_described">%1$s called, %2$s, %3$s</string>
     <string name="calls_you_described">%1$s, you called, %2$s, %3$s</string>
 

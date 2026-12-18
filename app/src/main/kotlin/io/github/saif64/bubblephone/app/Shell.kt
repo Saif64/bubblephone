@@ -337,9 +337,19 @@ fun Shell(
                                             }
 
                                             Tab.Calls -> {
-                                                CallsScreen(state, padding, bar, onPerson) { call ->
-                                                    call.number?.let { menu = MenuFor(call.key, it, call) }
-                                                }
+                                                CallsScreen(
+                                                    state,
+                                                    padding,
+                                                    bar,
+                                                    onPerson,
+                                                    onLong = { call -> call.number?.let { menu = MenuFor(call.key, it, call) } },
+                                                    onCall = onCall,
+                                                    onText = onText,
+                                                    onSave = { number ->
+                                                        context.openIfAny(EditAsk(numbers = listOf(number)).intent(context))
+                                                    },
+                                                    onBlock = { number -> model.block(number) },
+                                                )
                                             }
 
                                             Tab.People -> {
