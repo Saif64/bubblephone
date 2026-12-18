@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -69,7 +70,6 @@ import io.github.saif64.bubblephone.home.Waiting
 import io.github.saif64.bubblephone.home.waiting
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * Screen 3, "People, not calls" (approved 2026-12-18): a week strip with a heat fill, then the people who need you,
@@ -201,11 +201,12 @@ private fun WeekStrip(
     onPick: (LocalDate) -> Unit,
 ) {
     val most = heat.maxOfOrNull { it.calls }?.coerceAtLeast(1) ?: 1
+    val locale = LocalConfiguration.current.locales[0]
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         for (cell in heat) {
             val selected = cell.date == chosen
             val shape = RoundedCornerShape(20.dp)
-            val weekday = cell.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            val weekday = cell.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
             val spoken = pluralStringResource(R.plurals.calls_strip_day, cell.calls, weekday, cell.calls)
             Box(
                 Modifier
@@ -235,7 +236,7 @@ private fun WeekStrip(
                 ) {
                     Text(
                         cell.date.dayOfWeek
-                            .getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                            .getDisplayName(TextStyle.SHORT, locale)
                             .take(3),
                         color = if (selected) g.onAccent else g.soft,
                         fontSize = 12.sp,
