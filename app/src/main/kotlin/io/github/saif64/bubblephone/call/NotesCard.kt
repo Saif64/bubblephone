@@ -27,7 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.data.NextTime
 import io.github.saif64.bubblephone.design.BubbleIcons
+import io.github.saif64.bubblephone.design.glass
+import io.github.saif64.bubblephone.design.glassColors
 
 /**
  * What you wanted to say, to tick off, and notes that are saved as you type (screens 8 and 20).
@@ -60,7 +63,10 @@ fun NotesCard(
     key: Any,
     locked: Boolean = false,
     onUnlock: () -> Unit = {},
+    /** The note saved with the last call, and when that was: "Your note from yesterday's call". */
+    last: Pair<String, String>? = null,
 ) {
+    val g = glassColors
     var text by rememberSaveable(key) { mutableStateOf(note) }
     // A note saved earlier for this call turns up once the side info has loaded.
     LaunchedEffect(key, note) { if (text.isEmpty() && note.isNotEmpty()) text = note }
@@ -79,8 +85,8 @@ fun NotesCard(
             .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(R.string.call_notes), color = PaperSoft, fontSize = 13.sp)
-            if (!locked) Text(stringResource(R.string.call_autosaved), color = PaperSoft, fontSize = 13.sp)
+            Text(stringResource(R.string.call_notes), color = g.soft, fontSize = 13.sp)
+            if (!locked) Text(stringResource(R.string.call_autosaved), color = g.soft, fontSize = 13.sp)
         }
         if (locked) {
             Text(
@@ -93,11 +99,27 @@ fun NotesCard(
                         wantFocus = true
                         onUnlock()
                     },
-                color = PaperInk,
+                color = g.text,
                 fontSize = 17.sp,
                 lineHeight = 1.45.em,
             )
             return@Column
+        }
+        if (last != null) {
+            // Last time's note comes back, so what you agreed is in front of you now.
+            Column(
+                Modifier
+                    .padding(top = 8.dp)
+                    .fillMaxWidth()
+                    .background(g.track, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(BubbleIcons.Note), contentDescription = null, Modifier.size(14.dp), g.accent)
+                    Text(last.second, color = g.soft, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(last.first, Modifier.padding(top = 3.dp), color = g.text, fontSize = 15.sp, lineHeight = 1.4.em)
+            }
         }
         for (item in items) {
             Row(
@@ -110,18 +132,18 @@ fun NotesCard(
                 Arrangement.spacedBy(11.dp),
                 Alignment.CenterVertically,
             ) {
-                TickBox(item.done)
+                TickBox(item.done, g.text)
                 Text(
                     item.text,
                     Modifier.weight(1f),
-                    color = if (item.done) PaperSoft else PaperInk,
+                    color = if (item.done) g.soft else g.text,
                     fontSize = 16.sp,
                     textDecoration = if (item.done) TextDecoration.LineThrough else null,
                 )
             }
         }
         Box(Modifier.padding(top = 8.dp)) {
-            if (text.isEmpty()) Text(stringResource(R.string.call_note_hint), color = PaperSoft, fontSize = 17.sp, lineHeight = 1.45.em)
+            if (text.isEmpty()) Text(stringResource(R.string.call_note_hint), color = g.soft, fontSize = 17.sp, lineHeight = 1.45.em)
             BasicTextField(
                 text,
                 {
@@ -129,8 +151,8 @@ fun NotesCard(
                     onNote(it)
                 },
                 Modifier.fillMaxWidth().heightIn(min = 32.dp).focusRequester(focus),
-                textStyle = LocalTextStyle.current.copy(color = PaperInk, fontSize = 17.sp, lineHeight = 1.45.em),
-                cursorBrush = SolidColor(Color(0xFF2D4BFF)),
+                textStyle = LocalTextStyle.current.copy(color = g.text, fontSize = 17.sp, lineHeight = 1.45.em),
+                cursorBrush = SolidColor(g.accent),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
             )
         }
@@ -138,16 +160,33 @@ fun NotesCard(
 }
 
 @Composable
-fun TickBox(done: Boolean) {
-    val shape = RoundedCornerShape(4.dp)
-    val drawn = if (done) Modifier.background(PaperInk, shape) else Modifier.border(1.5.dp, PaperInk.copy(alpha = 0.6f), shape)
+fun TickBox(
+    done: Boolean,
+    ink: Color = PaperInk,
+) {
+    val shape = RoundedCornerShape(6.dp)
+    val drawn = if (done) Modifier.background(ink, shape) else Modifier.border(1.5.dp, ink.copy(alpha = 0.6f), shape)
     Box(Modifier.size(20.dp).then(drawn), Alignment.Center) {
-        if (done) Icon(painterResource(BubbleIcons.Check), contentDescription = null, Modifier.size(14.dp), Color.White)
+        if (done) {
+            Icon(
+                painterResource(BubbleIcons.Check),
+                contentDescription = null,
+                Modifier.size(14.dp),
+                if (ink ==
+                    PaperInk
+                ) {
+                    Color.White
+                } else {
+                    glassColors.ground
+                },
+            )
+        }
     }
 }
 
-/** The notes card as in the mockup: flat cream with a soft shadow. */
+/** The notes card on glass, light or dark with the theme. */
+@Composable
 internal fun Modifier.notesPaper(): Modifier {
-    val shape = RoundedCornerShape(18.dp)
-    return shadow(20.dp, shape, ambientColor = Color(0x26111113), spotColor = Color(0x26111113)).background(Color(0xFFFFFDF6), shape)
+    val shape = RoundedCornerShape(22.dp)
+    return clip(shape).glass(glassColors, shape)
 }

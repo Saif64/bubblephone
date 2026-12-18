@@ -107,3 +107,19 @@ fun Modifier.glass(
     colors: GlassColors,
     shape: Shape,
 ): Modifier = background(colors.glass, shape).border(1.dp, colors.edge, shape)
+
+/**
+ * The call's own colour, kept from the first design ("one colour for the whole call"): the two glows take the
+ * caller's palette, so each call still has its colour while the cards and words follow the theme. A stranger has
+ * no colour and keeps the plain glows.
+ */
+fun GlassColors.tintedBy(
+    ground: Color,
+    near: Color,
+    stranger: Boolean,
+): GlassColors =
+    if (stranger) {
+        this
+    } else {
+        copy(blueBlob = ground.copy(alpha = if (light) 0.55f else 0.5f), tealBlob = near.copy(alpha = if (light) 0.4f else 0.32f))
+    }

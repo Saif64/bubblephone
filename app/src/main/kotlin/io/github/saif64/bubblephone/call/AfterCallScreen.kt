@@ -50,6 +50,9 @@ import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.Chip
 import io.github.saif64.bubblephone.design.Headline
 import io.github.saif64.bubblephone.design.PillButton
+import io.github.saif64.bubblephone.design.aurora
+import io.github.saif64.bubblephone.design.glass
+import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
 
 enum class RemindIn { Hour, Tonight, Tomorrow }
@@ -72,10 +75,11 @@ fun AfterCallScreen(
     var blocking by rememberSaveable { mutableStateOf(false) }
     var reminded by rememberSaveable { mutableStateOf<RemindIn?>(null) }
     var note by rememberSaveable { mutableStateOf("") }
+    val g = glassColors
     Column(
         Modifier
             .fillMaxSize()
-            .background(BubbleColors.Background)
+            .aurora(g)
             .padding(callPadding())
             .imePadding()
             .padding(horizontal = 16.dp),
@@ -91,20 +95,21 @@ fun AfterCallScreen(
                         .padding(horizontal = 6.dp),
                     Alignment.Center,
                 ) {
-                    Text(stringResource(R.string.after_skip), color = BubbleColors.Link, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.after_skip), color = g.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Headline(
                 AnnotatedString(stringResource(R.string.after_title)),
                 56f,
                 Modifier.padding(top = 14.dp, bottom = 18.dp).semantics { heading() },
+                g.text,
                 line = 0.98f,
             )
             val pill = RoundedCornerShape(28.dp)
             Row(
                 Modifier
-                    .background(BubbleColors.Surface, pill)
-                    .border(1.dp, BubbleColors.Border, pill)
+                    .clip(pill)
+                    .glass(g, pill)
                     .heightIn(min = 56.dp)
                     .padding(start = 8.dp, end = 20.dp),
                 Arrangement.spacedBy(10.dp),
@@ -112,10 +117,10 @@ fun AfterCallScreen(
             ) {
                 Avatar("?", null, 38.dp, initialSize = 16.sp)
                 Column {
-                    Text(number, color = BubbleColors.TextPrimary, fontWeight = FontWeight.Bold, lineHeight = 1.22.em)
+                    Text(number, color = g.text, fontWeight = FontWeight.Bold, lineHeight = 1.22.em)
                     Text(
                         stringResource(R.string.after_just_now, length),
-                        color = BubbleColors.TextSecondary,
+                        color = g.soft,
                         fontSize = 13.sp,
                         lineHeight = 1.22.em,
                     )
@@ -130,7 +135,7 @@ fun AfterCallScreen(
                     } else {
                         stringResource(R.string.after_week_as, suggestedName, until)
                     },
-                    butter = true,
+                    first = true,
                 ) { if (suggestedName == null) naming = true else onSaveForWeek(suggestedName) }
                 Choice(
                     BubbleIcons.AddPerson,
@@ -147,7 +152,7 @@ fun AfterCallScreen(
             Text(
                 stringResource(R.string.after_remind),
                 Modifier.padding(top = 30.dp, bottom = 10.dp).semantics { heading() },
-                color = BubbleColors.TextPrimary,
+                color = g.text,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -171,15 +176,15 @@ fun AfterCallScreen(
             Modifier
                 .padding(top = 12.dp)
                 .fillMaxWidth()
-                .background(BubbleColors.Surface, field)
-                .border(1.dp, BubbleColors.Border, field)
+                .clip(field)
+                .glass(g, field)
                 .heightIn(min = 58.dp)
                 .padding(horizontal = 18.dp),
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically,
         ) {
-            Icon(painterResource(BubbleIcons.Note), contentDescription = null, Modifier.size(20.dp), BubbleColors.TextSecondary)
-            Field(note, stringResource(R.string.after_note), Modifier.weight(1f)) {
+            Icon(painterResource(BubbleIcons.Note), contentDescription = null, Modifier.size(20.dp), g.accent)
+            Field(note, stringResource(R.string.after_note), Modifier.weight(1f), g.text, g.soft) {
                 note = it
                 onNote(it)
             }
@@ -204,17 +209,14 @@ private fun Choice(
     icon: Int,
     title: String,
     body: String,
-    butter: Boolean = false,
+    first: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val g = glassColors
     val shape = RoundedCornerShape(24.dp)
-    val ink = if (butter) BubbleColors.OnLime else BubbleColors.TextPrimary
-    val drawn =
-        if (butter) {
-            Modifier.clip(shape).background(BubbleColors.Butter)
-        } else {
-            Modifier.clip(shape).background(BubbleColors.Surface).border(1.dp, BubbleColors.Border, shape)
-        }
+    // The likely choice is solid accent; the others sit on glass.
+    val ink = if (first) g.onAccent else g.text
+    val drawn = if (first) Modifier.clip(shape).background(g.accent) else Modifier.clip(shape).glass(g, shape)
     Row(
         Modifier
             .fillMaxWidth()
@@ -227,7 +229,7 @@ private fun Choice(
         Icon(painterResource(icon), contentDescription = null, Modifier.size(23.dp), ink)
         Column {
             Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(body, color = if (butter) Color(0xFF4B4420) else BubbleColors.TextSecondary, fontSize = 14.sp)
+            Text(body, color = if (first) g.onAccent.copy(alpha = 0.78f) else g.soft, fontSize = 14.sp)
         }
     }
 }

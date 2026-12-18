@@ -31,6 +31,8 @@ data class SideInfo(
     /** A code that arrived while this stranger was on the line. */
     val code: ArrivedCode? = null,
     val note: String = "",
+    /** The note saved with the last call with them, shown again on this one. */
+    val lastNote: CallNote? = null,
     /** The keys pressed last time on this number's phone menu. */
     val keys: List<KeyPress> = emptyList(),
     /** Minutes left on the pack of the SIM you rang from, before this call. */
@@ -69,6 +71,7 @@ class CallSide(
                     look = store.look(call.person),
                     clue = if (stranger) call.number?.let { texts.clue(it) } else null,
                     note = store.note(call.startedAt)?.text.orEmpty(),
+                    lastNote = call.person.takeIf { it.isNotEmpty() }?.let { store.lastNote(it, call.startedAt) },
                     keys = call.number?.let(keyMemory::of).orEmpty(),
                     packLeft =
                         pack?.let {
