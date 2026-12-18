@@ -92,7 +92,8 @@ class CallSide(
         call: LiveCall,
         text: String,
     ) {
-        change(call.id) { copy(note = text) }
+        // Kept even when the side info never loaded, so the words are there when the screen comes back.
+        known.update { all -> all + (call.id to (all[call.id] ?: SideInfo()).copy(note = text)) }
         if (text.isBlank()) store.deleteNote(call.startedAt) else store.save(CallNote(call.startedAt, call.person, text))
     }
 

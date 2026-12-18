@@ -11,13 +11,11 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,15 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.AppGraph
 import io.github.saif64.bubblephone.R
@@ -253,7 +247,6 @@ private fun OnTheLine(
     val other = state.calls.find { it.id != call.id && it.phase == Phase.Held }
     val heldFor by elapsedSince(other?.heldSince)
     var replayed by rememberSaveable(call.id) { mutableStateOf(false) }
-    var noting by rememberSaveable(call.id) { mutableStateOf(false) }
     val minutesSoFar = ((elapsed + 59_999) / 60_000).toInt()
     val packLeft = info.packLeft?.let { (it - minutesSoFar).coerceAtLeast(0) }
     OnCallScreen(
@@ -312,43 +305,24 @@ private fun OnTheLine(
         },
         onEnd = { calls.end(call.id) },
         onKey = if (keypad) ({ calls.tone(call.id, it) }) else null,
-        // Private words stay off a locked screen, and there is no one to note a conference or a private number under.
+        // There is no one to note a conference or a private number under. On a locked phone the card stays,
+        // but asks to be unlocked before it shows or takes any words.
         notes =
-            when {
-                keypad || locked || call.person.isEmpty() || call.conference -> {
-                    null
-                }
-
-                noting || info.nextTimes.isNotEmpty() || info.note.isNotBlank() -> {
-                    {
-                        NotesCard(
-                            info.nextTimes,
-                            info.note,
-                            onTick = { scope.launch { graph.side.tick(call, it) } },
-                            onNote = { scope.launch { graph.side.saveNote(call, it) } },
-                        )
-                    }
-                }
-
-                else -> {
-                    { WriteNote { noting = true } }
+            if (keypad || call.person.isEmpty() || call.conference) {
+                null
+            } else {
+                {
+                    NotesCard(
+                        info.nextTimes,
+                        info.note,
+                        onTick = { scope.launch { graph.side.tick(call, it) } },
+                        onNote = { text -> scope.launch { graph.side.saveNote(call, text) } },
+                        key = call.id,
+                        locked = locked,
+                        onUnlock = { onUnlock {} },
+                    )
                 }
             },
-    )
-}
-
-/** A quiet way in to notes when there are none yet, so the screen stays as drawn. */
-@Composable
-private fun WriteNote(onClick: () -> Unit) {
-    Text(
-        stringResource(R.string.call_write_note),
-        Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        textDecoration = TextDecoration.Underline,
     )
 }
 

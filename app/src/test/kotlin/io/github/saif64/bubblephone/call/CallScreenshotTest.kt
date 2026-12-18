@@ -121,7 +121,7 @@ class CallScreenshotTest {
                 onPressAgain = {},
                 onLater = {},
                 onEnd = {},
-                notes = { NotesCard(emptyList(), "Dinner on Friday, 8 pm. Bring dessert", {}, {}) },
+                notes = { NotesCard(emptyList(), "Dinner on Friday, 8 pm. Bring dessert", {}, {}, key = 1) },
             )
         }
 
@@ -147,7 +147,13 @@ class CallScreenshotTest {
                 onLater = {},
                 onEnd = {},
                 notes = {
-                    NotesCard(listOf(NextTime(1, "a", "Ask about Thursday's check-up", true)), "Third floor. Bring the old reports", {}, {})
+                    NotesCard(
+                        listOf(NextTime(1, "a", "Ask about Thursday's check-up", true)),
+                        "Third floor. Bring the old reports",
+                        {},
+                        {},
+                        key = 1,
+                    )
                 },
             )
         }
