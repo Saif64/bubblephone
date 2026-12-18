@@ -211,6 +211,7 @@ fun Shell(
                                     onAdd = { model.addNextTime(state.personKey(key), it) },
                                     onTick = model::tick,
                                     onLook = { open(LOOK + key) },
+                                    onCallOn = model::call,
                                 )
                             }
 
