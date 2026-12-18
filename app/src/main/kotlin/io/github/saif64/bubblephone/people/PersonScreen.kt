@@ -2,6 +2,7 @@ package io.github.saif64.bubblephone.people
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -85,6 +87,7 @@ import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.heroBounds
 import io.github.saif64.bubblephone.design.personHeroKey
 import io.github.saif64.bubblephone.home.waiting
+import io.github.saif64.bubblephone.phone.Sim
 import java.time.Duration
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -104,6 +107,7 @@ fun PersonScreen(
     onAdd: (String) -> Unit,
     onTick: (NextTime) -> Unit,
     onLook: () -> Unit,
+    onCallOn: (String, Sim) -> Unit = { number, _ -> onCall(number) },
 ) {
     val context = LocalContext.current
     val phrases = remember(context, state.zone) { Phrases(context, state.zone) }
@@ -177,20 +181,10 @@ fun PersonScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            val callLabel = sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call)
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
-                PillButton(callLabel, { onCall(number) }, g.accent, g.onAccent, Modifier.weight(1f), BubbleIcons.Call, 54.dp, 16.sp)
-                PillButton(
-                    stringResource(R.string.call_text),
-                    { onText(number) },
-                    g.button,
-                    g.text,
-                    Modifier.width(112.dp),
-                    BubbleIcons.Text,
-                    54.dp,
-                    16.sp,
-                    g.edge,
-                )
+            if (state.sims.size > 1) {
+                SimButtons(state.sims, sim ?: state.sims.first(), { onCallOn(number, it) }, { onText(number) }, g)
+            } else {
+                CallAndText(sim, { onCall(number) }, { onText(number) }, g)
             }
         }
         Stats(calls, state.now, phrases, g)
@@ -512,4 +506,68 @@ private fun habit(
         often,
         pluralStringResource(R.plurals.minutes_long, average, average),
     )
+}
+
+/** Call, and Text beside it, for a phone with one SIM. */
+@Composable
+private fun CallAndText(
+    sim: Sim?,
+    onCall: () -> Unit,
+    onText: () -> Unit,
+    g: GlassColors,
+) {
+    val callLabel = sim?.let { stringResource(R.string.person_call_from, it.label) } ?: stringResource(R.string.keypad_call)
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
+        PillButton(callLabel, onCall, g.accent, g.onAccent, Modifier.weight(1f), BubbleIcons.Call, 54.dp, 16.sp)
+        PillButton(
+            stringResource(R.string.call_text),
+            onText,
+            g.button,
+            g.text,
+            Modifier.width(112.dp),
+            BubbleIcons.Text,
+            54.dp,
+            16.sp,
+            g.edge,
+        )
+    }
+}
+
+/**
+ * One button for each SIM, so either is one tap (design A, picked 2026-12-18). The SIM you use with them is filled.
+ * Two share the row; more scroll sideways. Text shrinks to a round button.
+ */
+@Composable
+private fun SimButtons(
+    sims: List<Sim>,
+    usual: Sim,
+    onCall: (Sim) -> Unit,
+    onText: () -> Unit,
+    g: GlassColors,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).then(if (sims.size > 2) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+            Arrangement.spacedBy(8.dp),
+        ) {
+            sims.forEach { sim ->
+                val filled = sim.handle == usual.handle
+                val name = stringResource(R.string.menu_call_on, sim.label)
+                PillButton(
+                    sim.label,
+                    { onCall(sim) },
+                    if (filled) g.accent else g.button,
+                    if (filled) g.onAccent else g.text,
+                    (if (sims.size > 2) Modifier.widthIn(min = 120.dp) else Modifier.weight(1f))
+                        .semantics(mergeDescendants = true) { contentDescription = name },
+                    BubbleIcons.Sim,
+                    54.dp,
+                    16.sp,
+                    if (filled) null else g.edge,
+                    side = 14.dp,
+                )
+            }
+        }
+        RoundButton(BubbleIcons.Text, stringResource(R.string.call_text), onText, g.button, g.text, size = 54.dp, iconSize = 22.dp)
+    }
 }
