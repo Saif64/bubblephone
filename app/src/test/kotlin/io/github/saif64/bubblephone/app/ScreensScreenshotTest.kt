@@ -1,7 +1,5 @@
 package io.github.saif64.bubblephone.app
 
-import android.content.ComponentName
-import android.telecom.PhoneAccountHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +20,6 @@ import io.github.saif64.bubblephone.look.LookScreen
 import io.github.saif64.bubblephone.minutes.MinutesScreen
 import io.github.saif64.bubblephone.people.PeopleScreen
 import io.github.saif64.bubblephone.people.PersonScreen
-import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.ring.StrangerLog
 import io.github.saif64.bubblephone.search.search
 import io.github.saif64.bubblephone.settings.Settings
@@ -76,15 +73,12 @@ class ScreensScreenshotTest {
     @Test
     fun person_05() = compose.snap { PersonScreen(Samples.ammu, "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {}) }
 
-    /** A button for each SIM, the usual one filled. */
+    /** One SIM: a single Call button with Text beside it. person_05 covers two SIMs. */
     @Test
-    fun person_twoSims() =
+    fun person_oneSim() =
         compose.snap {
-            val sims =
-                listOf("Personal", "Work").mapIndexed { i, label ->
-                    Sim(PhoneAccountHandle(ComponentName("com.android.phone", "Telephony"), "${i + 1}"), label, i)
-                }
-            PersonScreen(Samples.ammu.copy(sims = sims), "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {})
+            val ammu = Samples.ammu
+            PersonScreen(ammu.copy(sims = ammu.sims.take(1)), "1000000001", 44.dp, 34.dp, {}, {}, {}, {}, {}, {}, {})
         }
 
     @Test
