@@ -11,17 +11,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.luminance
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.saif64.bubblephone.MainActivity
 import io.github.saif64.bubblephone.PhoneApp
 import io.github.saif64.bubblephone.design.BubbleTheme
-import io.github.saif64.bubblephone.design.ThemeMode
+import io.github.saif64.bubblephone.design.paletteOf
 
 /** The call, over the lock screen too. It closes when the last call ends. */
 class CallActivity : ComponentActivity() {
@@ -43,14 +43,14 @@ class CallActivity : ComponentActivity() {
             val asking = ended.takeIf { shown == null && !locked }
             LaunchedEffect(shown == null, asking == null) { if (shown == null && asking == null) close() }
             if (shown != null) {
-                val light = shown.colors.ground.luminance() > 0.3f
+                // Call screens follow the phone's light or dark theme, as the rest of the app does (approved 2026-12-18).
+                val light = paletteOf(settings.theme, isSystemInDarkTheme()).light
                 LaunchedEffect(light) {
                     val bars =
                         if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
                     enableEdgeToEdge(bars, bars)
                 }
-                // Call screens bring their own colours, the same by day and by night.
-                BubbleTheme(ThemeMode.Day) { CallScreen(graph, state, locked, ::unlock, ::addSomeone) }
+                BubbleTheme(settings.theme) { CallScreen(graph, state, locked, ::unlock, ::addSomeone) }
             } else if (asking != null) {
                 LaunchedEffect(Unit) { enableEdgeToEdge() }
                 BubbleTheme(settings.theme) { AfterCall(graph, asking, onDone = ::close) }
