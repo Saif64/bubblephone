@@ -207,7 +207,7 @@ fun MyCardScreen(
                 side = 12.dp,
             )
             PillButton(
-                stringResource(R.string.card_scan),
+                stringResource(R.string.card_scan_short),
                 onScan,
                 g.accent,
                 g.onAccent,

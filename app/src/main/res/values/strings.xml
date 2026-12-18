@@ -530,6 +530,7 @@
     <string name="card_mine">My contact card</string>
     <string name="card_mine_body">A code anyone can scan to save you</string>
     <string name="card_scan">Scan a contact card</string>
+    <string name="card_scan_short">Scan a card</string>
     <string name="card_scan_body">Save someone from their code</string>
     <string name="card_name_hint">Your name</string>
     <string name="card_number_hint">Your number</string>

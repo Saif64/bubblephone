@@ -266,7 +266,7 @@ private fun PinnedDay(
             .padding(top = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(g.ground.copy(alpha = BAR_ALPHA))
+            .background(g.ground)
             .border(1.dp, g.edge, shape)
             .padding(12.dp),
     ) {
@@ -281,7 +281,6 @@ private fun PinnedDay(
     }
 }
 
-private const val BAR_ALPHA = 0.94f
 private const val MOVE_MS = 320
 private const val FADE_MS = 180
 private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)

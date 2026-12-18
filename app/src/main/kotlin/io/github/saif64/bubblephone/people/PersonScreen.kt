@@ -273,7 +273,7 @@ private fun PinnedBar(
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(g.ground.copy(alpha = BAR_ALPHA))
+                .background(g.ground)
                 .border(1.dp, g.edge, shape)
                 .padding(start = 16.dp, end = 16.dp, top = top, bottom = 12.dp),
         ) {
@@ -322,7 +322,6 @@ private fun CallButtons(
 private val BAR_ROW = 56.dp
 private val BAR_BUTTONS = 58.dp
 private val BAR_BUTTON = 48.dp
-private const val BAR_ALPHA = 0.94f
 private const val SHRINK = 0.18f
 private const val DRIFT = 0.45f
 private const val MOVE_MS = 320
