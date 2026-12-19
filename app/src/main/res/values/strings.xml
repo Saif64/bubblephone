@@ -451,7 +451,23 @@
     <string name="call_wanted_to_say">You wanted to say</string>
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
-    <string name="call_swipe_up">Swipe up to answer</string>
+    <string name="ring_slide_to_answer">Slide to answer</string>
+    <string name="ring_hold_answer">Hold, answer</string>
+    <string name="ring_end_answer">End, answer</string>
+    <string name="ring_on_line">On the line: %s</string>
+    <string name="ring_tag_locked">Locked</string>
+    <string name="ring_tag_new">New number</string>
+    <string name="ring_tag_seen">Seen before</string>
+    <string name="ring_tag_delivery">Probably a delivery</string>
+    <string name="ring_tag_private">Hidden number</string>
+    <string name="ring_tag_short">Company number</string>
+    <string name="ring_locked_line">Unlock to see who it is</string>
+    <string name="ring_private_line">They hid their number, so you can\'t call or text back.</string>
+    <string name="ring_short_line">Short numbers are usually a company or a service.</string>
+    <plurals name="ring_seen_times">
+        <item quantity="one">Called %d time before, not saved.</item>
+        <item quantity="other">Called %d times before, not saved.</item>
+    </plurals>
     <string name="call_slide_lime">Slide the lime button, or tap Decline</string>
     <string name="call_slide">Slide the round button, or tap Decline</string>
     <string name="call_end">End call</string>

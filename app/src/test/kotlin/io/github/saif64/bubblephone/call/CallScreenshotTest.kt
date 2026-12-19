@@ -34,6 +34,7 @@ class CallScreenshotTest {
     private val personal = Sim(handle, "Personal", 0)
     private val work = Sim(handle, "Work", 1)
     private val busy = listOf("Can't talk, in a meeting", "I'll call at six")
+    private val strangerReplies = listOf("Leave it with the guard", "Who is this?")
 
     @Test
     fun violet_18() =
@@ -88,7 +89,82 @@ class CallScreenshotTest {
 
     @Test
     fun stranger() =
-        ringing(null, CallPalette.Sky, RingingWords("Not in your contacts", null, null, listOf("Leave it with the guard", "Who is this?")))
+        ringing(
+            null,
+            CallPalette.Sky,
+            RingingWords("Incoming call", "Called 3 times before, not saved.", null, strangerReplies, kind = CallerKind.Seen),
+        )
+
+    @Test
+    fun stranger_new() =
+        ringing(null, CallPalette.Sky, RingingWords("Incoming call", "First time calling", null, strangerReplies, kind = CallerKind.New))
+
+    @Test
+    fun stranger_new_night() =
+        ringing(
+            null,
+            CallPalette.Sky,
+            RingingWords("Incoming call", "First time calling", null, strangerReplies, kind = CallerKind.New),
+            mode = ThemeMode.Night,
+        )
+
+    @Test
+    fun privateNumber() =
+        ringing(
+            null,
+            CallPalette.Sky,
+            RingingWords("Incoming call", "They hid their number, so you can't call or text back.", kind = CallerKind.Private),
+            number = null,
+            title = "Private number",
+        )
+
+    @Test
+    fun shortNumber() =
+        ringing(
+            null,
+            CallPalette.Sky,
+            RingingWords("Incoming call", "Short numbers are usually a company or a service.", kind = CallerKind.Short),
+            number = "16999",
+            sim = work,
+        )
+
+    @Test
+    fun locked() =
+        ringing(
+            "Someone you know",
+            CallPalette.Ocean,
+            RingingWords("Incoming call", "Unlock to see who it is", "Unlock to see your note", busy, kind = CallerKind.Locked),
+        )
+
+    @Test
+    fun secondCall() =
+        ringing(
+            "Rafi",
+            CallPalette.Violet,
+            RingingWords("Incoming call", "Nusrat goes on hold if you answer.", null, busy, onLine = "Nusrat"),
+            sim = work,
+            onEndAndAnswer = {},
+        )
+
+    @Test
+    fun photo_night() =
+        ringing(
+            "Nusrat",
+            CallPalette.Sky,
+            RingingWords("Incoming call", "You talked today, for 12 minutes.", "Ask about the flat", busy),
+            PhotoShape.Cookie,
+            "nusrat",
+            mode = ThemeMode.Night,
+        )
+
+    @Test
+    fun letter_night() =
+        ringing(
+            "Rafi",
+            CallPalette.Violet,
+            RingingWords("Incoming call", "You said you would call at six.", null, busy),
+            mode = ThemeMode.Night,
+        )
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
@@ -253,8 +329,9 @@ class CallScreenshotTest {
 
     private val clued =
         RingingWords(
-            "First time calling",
+            "Incoming call",
             replies = listOf("Leave it with the guard", "Who is this?"),
+            kind = CallerKind.Delivery,
             clue =
                 Clue(
                     Sms("City Courier", "Your parcel is out for delivery. Rider Karim, 01000 482 019, will call you.", 0),
@@ -313,9 +390,13 @@ class CallScreenshotTest {
         photoFrom: String? = null,
         sim: Sim = personal,
         fontScale: Float = 1f,
-    ) = compose.snap(fontScale) {
-        val call = call(name, palette).copy(shape = shape, sim = sim)
-        RingingScreen(name ?: "01000 482019", call, photoFrom?.let(::photoIn), words, {}, {}, {})
+        mode: ThemeMode = ThemeMode.Day,
+        number: String? = "01000482019",
+        title: String? = null,
+        onEndAndAnswer: (() -> Unit)? = null,
+    ) = compose.snap(fontScale, mode) {
+        val call = call(name, palette).copy(shape = shape, sim = sim, number = number)
+        RingingScreen(title ?: name ?: number ?: "", call, photoFrom?.let(::photoIn), words, {}, {}, {}, onEndAndAnswer)
     }
 
     private fun call(
