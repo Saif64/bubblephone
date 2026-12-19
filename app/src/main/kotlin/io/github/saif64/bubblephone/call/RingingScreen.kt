@@ -43,8 +43,11 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -129,8 +132,8 @@ data class RingingWords(
  * one frosted capsule; the rest is calm sky in the caller's colour, or grey for a stranger.
  *
  * A saved contact with a photo gets the photo across the top two thirds, with the capsule under the face. Without a
- * photo their first letter stands large in their shape. A stranger gets a tag that says what kind of stranger, so every
- * caller has a screen of their own. Decline is a tap on the red pill; Answer slides along the dock, so a pocket never
+ * photo their first letter stands large in their shape. A stranger gets a tag, and a large mark of the same kind, so
+ * every caller has a screen of their own. Decline is a tap on the red pill; Answer slides along the dock, so a pocket never
  * picks up. A second call offers Decline, Hold and answer, and End and answer.
  */
 @Composable
@@ -156,17 +159,15 @@ fun RingingScreen(
             ),
         ),
     ) {
-        if (heroPhoto != null) PhotoBehind(heroPhoto, maxHeight * PHOTO_SHARE, g)
+        if (heroPhoto != null) PhotoBehind(heroPhoto, maxHeight * PHOTO_SHARE)
         Column(Modifier.fillMaxSize().padding(callPadding()).padding(horizontal = SIDE)) {
             words.onLine?.let { OnLinePill(it, g) }
             if (heroPhoto != null) Spacer(Modifier.weight(1f))
-            Cloud(title, call, words, if (hero) null else photo, big = hero, g = g)
+            Cloud(title, call, words, big = heroPhoto != null || words.onLine == null, g = g)
             if (heroPhoto == null) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    if (hero) {
-                        val side = minOf(maxWidth * 0.56f, maxHeight - 24.dp, LETTER_BOX)
-                        if (side >= SMALLEST_LETTER) Letter(title, call, side)
-                    }
+                    val side = minOf(maxWidth * 0.56f, maxHeight - 24.dp, if (words.onLine == null) LETTER_BOX else SECOND_BOX)
+                    if (side >= SMALLEST_LETTER) Mark(title, call, words.kind, photo, side, g)
                 }
             }
             if (words.onLine != null) {
@@ -223,20 +224,23 @@ private val SecondSim = Color(0xFFC23A1E)
 private fun PhotoBehind(
     photo: ImageBitmap,
     height: Dp,
-    g: GlassColors,
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
-        Image(photo, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = FaceAlignment)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.18f),
-                    0.3f to Color.Transparent,
-                    0.55f to Color.Transparent,
-                    1f to g.ground,
-                ),
-            ),
+        Image(
+            photo,
+            contentDescription = null,
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // The photo itself fades out, so the sky shows through and there is no edge.
+                    drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                },
+            contentScale = ContentScale.Crop,
+            alignment = FaceAlignment,
         )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.3f to Color.Transparent)))
     }
 }
 
@@ -246,7 +250,6 @@ private fun Cloud(
     title: String,
     call: LiveCall,
     words: RingingWords,
-    photo: ImageBitmap?,
     big: Boolean,
     g: GlassColors,
 ) {
@@ -276,8 +279,7 @@ private fun Cloud(
             )
             call.sim?.let { SimLabel(it, g.soft) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!big) Avatar(title, call, words.kind, photo, g)
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 if (stranger) Tag(words.kind)
                 Text(
@@ -302,31 +304,50 @@ private fun Cloud(
     }
 }
 
-/** A small face: their photo, their letter in their shape, or a stranger's kind as an icon. */
+/**
+ * The large piece in the middle, settling in on the expressive spring: their photo or first letter in their shape,
+ * or for a stranger the icon of their kind in its tag colour, so a stranger's screen is never empty.
+ */
 @Composable
-private fun Avatar(
+private fun Mark(
     title: String,
     call: LiveCall,
     kind: CallerKind,
     photo: ImageBitmap?,
+    side: Dp,
     g: GlassColors,
 ) {
-    val box = Modifier.size(AVATAR).clearAndSetSemantics {}
+    val arrived = arrival()
+    val settle =
+        Modifier
+            .size(side)
+            .graphicsLayer {
+                scaleX = 0.85f + 0.15f * arrived.value
+                scaleY = scaleX
+                rotationZ = -8f * (1f - arrived.value)
+            }.clearAndSetSemantics {}
     when {
         kind == CallerKind.Known && photo != null -> {
-            Image(photo, contentDescription = null, box.clip(CircleShape), contentScale = ContentScale.Crop, alignment = FaceAlignment)
+            Image(
+                photo,
+                contentDescription = null,
+                settle.clip(call.shape.shape),
+                contentScale = ContentScale.Crop,
+                alignment = FaceAlignment,
+            )
         }
 
         kind == CallerKind.Known -> {
-            Box(box.background(call.colors.ground, call.shape.shape), Alignment.Center) {
-                Text(firstLetter(title), color = call.colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Box(settle.background(call.colors.ground, call.shape.shape), Alignment.Center) {
+                val size = with(LocalDensity.current) { (side * 0.46f).toSp() }
+                Text(firstLetter(title), color = call.colors.text, style = BubbleType.headline(72f, 1f).copy(fontSize = size), maxLines = 1)
             }
         }
 
         else -> {
             val (bg, ink) = tagColors(kind, g.light)
-            Box(box.background(bg, CircleShape), Alignment.Center) {
-                Icon(painterResource(iconFor(kind)), contentDescription = null, Modifier.size(26.dp), tint = ink)
+            Box(settle.background(bg, PhotoShape.Cookie.shape), Alignment.Center) {
+                Icon(painterResource(iconFor(kind)), contentDescription = null, Modifier.size(side * 0.34f), tint = ink)
             }
         }
     }
@@ -398,30 +419,6 @@ private fun OnLinePill(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-/** Their first letter, large, in their shape and colour. Settles in on the expressive spring. */
-@Composable
-private fun Letter(
-    title: String,
-    call: LiveCall,
-    side: Dp,
-) {
-    val arrived = arrival()
-    Box(
-        Modifier
-            .size(side)
-            .graphicsLayer {
-                scaleX = 0.85f + 0.15f * arrived.value
-                scaleY = scaleX
-                rotationZ = -8f * (1f - arrived.value)
-            }.background(call.colors.ground, call.shape.shape)
-            .clearAndSetSemantics {},
-        Alignment.Center,
-    ) {
-        val size = with(LocalDensity.current) { (side * 0.46f).toSp() }
-        Text(firstLetter(title), color = call.colors.text, style = BubbleType.headline(72f, 1f).copy(fontSize = size), maxLines = 1)
     }
 }
 
@@ -648,7 +645,7 @@ private val SIDE = 14.dp
 private const val PHOTO_SHARE = 0.66f
 private val LETTER_BOX = 200.dp
 private val SMALLEST_LETTER = 96.dp
-private val AVATAR = 58.dp
+private val SECOND_BOX = 150.dp
 private val DOCK = 76.dp
 private val DOCK_PAD = 8.dp
 private val KNOB = 60.dp
