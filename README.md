@@ -1,12 +1,12 @@
 # bubblePhone
 
-A free, open-source phone app for Android, from the maker of [Bubble](https://github.com/Saif64/bubble) and [bubbleMail](https://github.com/Saif64/bubblemail). Calls ring on frosted glass in the caller's own colour, the people who rang come first, and strangers stay quiet unless you expect them. It follows your phone's light or dark theme.
+A free, open-source phone app for Android, from the maker of [Bubble](https://github.com/Saif64/bubble) and [bubbleMail](https://github.com/Saif64/bubblemail). Calls ring in one glass capsule over a sky in the caller's own colour, every stranger is tagged for what it is (new, seen before, delivery, hidden, company), the people who rang come first, and strangers stay quiet unless you expect them. It follows your phone's light or dark theme.
 
 > **Download:** the signed APK is on the [releases page](https://github.com/Saif64/bubblephone/releases/latest). It needs Android 13 or newer.
 
 <table>
   <tr>
-    <td><img src="design/screens/18-call-violet.png" width="200" alt="Rafi is calling, on glass tinted violet, with replies you can send"></td>
+    <td><img src="design/screens/18-call-violet.png" width="200" alt="Rafi is calling: the letter R large in a violet shape, with replies you can send and a dock to slide to answer"></td>
     <td><img src="design/screens/19-call-sky.png" width="200" alt="Nusrat is calling, her photo filling the top of the screen"></td>
     <td><img src="design/screens/21-call-mint.png" width="200" alt="A contact with a Bangla name is calling, on glass tinted mint"></td>
     <td><img src="design/screens/22-call-forest.png" width="200" alt="Bhaiya is calling from Toronto, with a photo and the local time there"></td>
@@ -46,7 +46,7 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 <table>
   <tr>
-    <td><img src="design/screens/07-ringing-name.png" width="200" alt="Ammu is calling, and the screen shows what you wanted to tell her"></td>
+    <td><img src="design/screens/07-ringing-name.png" width="200" alt="Ammu is calling: her letter large in her shape, and what you wanted to tell her in the capsule"></td>
     <td><img src="design/screens/12-ringing-photo.png" width="200" alt="Ammu is calling, her photo filling the top, with what you wanted to say"></td>
     <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo on top, speaker and mute below"></td>
     <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: notes saved with the call, and the list for next time"></td>
@@ -64,7 +64,7 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 <table>
   <tr>
     <td><img src="design/screens/20-on-call-sky.png" width="200" alt="On a call with Nusrat, in the same sky blue tint as the ringing screen"></td>
-    <td><img src="design/screens/09-stranger.png" width="200" alt="A stranger is calling, and a delivery text says it is probably the parcel rider"></td>
+    <td><img src="design/screens/09-stranger.png" width="200" alt="A stranger is calling, tagged as probably a delivery because a text named the parcel rider"></td>
     <td><img src="design/screens/10-code-alert.png" width="200" alt="A warning not to read out a code that arrived during a stranger's call"></td>
     <td><img src="design/screens/11-after-call.png" width="200" alt="After a stranger's call: save for a week, save, or block"></td>
   </tr>
