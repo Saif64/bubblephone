@@ -40,3 +40,11 @@ Floating keypad button and hero flights into the person page (ADR-011). Own sign
 Glass redesign that follows light and dark: in-call, ringing, Home photo stack and widgets, Calls as people with a
 week strip, profile at a glance, stranger screens on glass. A note saved with a call comes back on that person's next
 call (LastNoteTest). No pink, coral, salmon or peach in any palette. PR #6. The owner merges and pushes `v1.1.0`.
+
+## v1.2.0 (19 Dec 2026)
+
+Ringing screen rebuilt as Fluid cloud (ADR-012): one glass capsule over the caller's sky, a photo across the top or
+a large letter in their shape, and a tag and large mark for every stranger (new, seen before, delivery, possible
+spam, hidden, company, locked). Possible spam comes from the phone's own call log only. Decline is a tap, answer
+slides along the dock, and a second call offers decline, hold and answer, or end and answer. PR #7. The owner merges
+and pushes `v1.2.0`.
