@@ -104,6 +104,9 @@ enum class CallerKind {
     /** A number a delivery text named. */
     Delivery,
 
+    /** A stranger who rang several times today and hung up each time, from this phone's own call log. */
+    Spam,
+
     /** The caller hid their number. */
     Private,
 
@@ -368,6 +371,7 @@ private fun tagFor(kind: CallerKind): Int =
         CallerKind.New -> R.string.ring_tag_new
         CallerKind.Seen -> R.string.ring_tag_seen
         CallerKind.Delivery -> R.string.ring_tag_delivery
+        CallerKind.Spam -> R.string.ring_tag_spam
         CallerKind.Private -> R.string.ring_tag_private
         CallerKind.Short -> R.string.ring_tag_short
     }
@@ -378,6 +382,7 @@ private fun iconFor(kind: CallerKind): Int =
         CallerKind.New -> BubbleIcons.Strangers
         CallerKind.Seen -> BubbleIcons.Calls
         CallerKind.Delivery -> BubbleIcons.Parcel
+        CallerKind.Spam -> BubbleIcons.Block
         CallerKind.Short -> BubbleIcons.People
     }
 
@@ -392,6 +397,7 @@ private fun tagColors(
             CallerKind.New -> listOf(0xFFFFF4C4, 0xFF665000, 0xFF2B260E, 0xFFF2D86B)
             CallerKind.Seen -> listOf(0xFFDFE7FF, 0xFF1D3CFF, 0xFF121C3D, 0xFF9DB2FF)
             CallerKind.Delivery -> listOf(0xFFE5F2D6, 0xFF3B6311, 0xFF1C2812, 0xFFB2E07F)
+            CallerKind.Spam -> listOf(0xFFFFDCAA, 0xFF8F3600, 0xFF33200C, 0xFFFFA94D)
             CallerKind.Short -> listOf(0xFFE3E3FA, 0xFF3B35B0, 0xFF1B1A38, 0xFFB0ACFF)
         }
     return if (light) Color(lightBg) to Color(lightInk) else Color(darkBg) to Color(darkInk)
