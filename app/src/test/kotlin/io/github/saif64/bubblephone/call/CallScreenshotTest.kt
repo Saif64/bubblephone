@@ -113,7 +113,13 @@ class CallScreenshotTest {
         ringing(
             null,
             CallPalette.Sky,
-            RingingWords("Incoming call", "Rang 4 times today and hung up each time.", null, listOf("Who is this?"), kind = CallerKind.Spam),
+            RingingWords(
+                "Incoming call",
+                "Rang 4 times today and hung up each time.",
+                null,
+                listOf("Who is this?"),
+                kind = CallerKind.Spam,
+            ),
             number = "01977000431",
             sim = work,
         )
