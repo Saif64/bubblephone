@@ -101,6 +101,13 @@ fun CallScreen(
                     onAnswer = { calls.answer(ringing.id) },
                     onDecline = { calls.decline(ringing.id) },
                     onReply = { calls.decline(ringing.id, it) },
+                    onEndAndAnswer =
+                        current?.takeIf { it.phase != Phase.Ended }?.let { line ->
+                            {
+                                calls.end(line.id)
+                                calls.answer(ringing.id)
+                            }
+                        },
                 )
             }
 
@@ -161,8 +168,12 @@ private fun wordsFor(
                 stringResource(R.string.call_goes_on_hold, current.title(context))
             }
 
-            !known || hidden -> {
-                null
+            hidden -> {
+                stringResource(R.string.ring_locked_line)
+            }
+
+            !known -> {
+                strangerLine(call, info, locked)
             }
 
             note != null && info.nextTimes.isEmpty() && info.lastNote != null -> {
@@ -188,14 +199,9 @@ private fun wordsFor(
         }
     val own = settings.replies ?: stringArrayResource(R.array.replies).toList()
     return RingingWords(
-        header =
-            stringResource(
-                when {
-                    known -> R.string.call_incoming
-                    call.number != null && info.past.isEmpty() -> R.string.call_first_time
-                    else -> R.string.call_not_in_contacts
-                },
-            ),
+        header = stringResource(R.string.call_incoming),
+        kind = kindOf(call, info, known, locked, hidden),
+        onLine = current?.takeIf { it.phase != Phase.Ended }?.title(context),
         // "Mobile · you talk most weekends", as on the Incoming board.
         line = if (known && !hidden && current == null) withKind(call.contact.kind, line) else line,
         note = note,
@@ -214,6 +220,41 @@ private fun wordsFor(
                 .orEmpty(),
     )
 }
+
+/** Which kind of caller this is, so the ringing screen can tag it. */
+internal fun kindOf(
+    call: LiveCall,
+    info: SideInfo,
+    known: Boolean,
+    locked: Boolean,
+    hidden: Boolean,
+): CallerKind =
+    when {
+        hidden -> CallerKind.Locked
+        known -> CallerKind.Known
+        call.number == null -> CallerKind.Private
+        call.number.count { it.isDigit() } in 1..SHORT_NUMBER -> CallerKind.Short
+        info.clue != null && !locked -> CallerKind.Delivery
+        info.past.isNotEmpty() -> CallerKind.Seen
+        else -> CallerKind.New
+    }
+
+/** The one line under a stranger's number: what this app knows about them. */
+@Composable
+private fun strangerLine(
+    call: LiveCall,
+    info: SideInfo,
+    locked: Boolean,
+): String? =
+    when {
+        call.number == null -> stringResource(R.string.ring_private_line)
+        call.number.count { it.isDigit() } in 1..SHORT_NUMBER -> stringResource(R.string.ring_short_line)
+        info.clue != null && !locked -> null
+        info.past.isEmpty() -> stringResource(R.string.call_first_time)
+        else -> pluralStringResource(R.plurals.ring_seen_times, info.past.size, info.past.size)
+    }
+
+private const val SHORT_NUMBER = 6
 
 @Composable
 private fun OnTheLine(
