@@ -45,6 +45,7 @@ import io.github.saif64.bubblephone.design.PrimaryButton
 import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.notify.textIntent
 import io.github.saif64.bubblephone.phone.Sim
+import io.github.saif64.bubblephone.ring.spamTries
 import io.github.saif64.bubblephone.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -173,7 +174,7 @@ private fun wordsFor(
             }
 
             !known -> {
-                strangerLine(call, info, locked)
+                strangerLine(call, info, locked, now)
             }
 
             note != null && info.nextTimes.isEmpty() && info.lastNote != null -> {
@@ -200,7 +201,7 @@ private fun wordsFor(
     val own = settings.replies ?: stringArrayResource(R.array.replies).toList()
     return RingingWords(
         header = stringResource(R.string.call_incoming),
-        kind = kindOf(call, info, known, locked, hidden),
+        kind = kindOf(call, info, known, locked, hidden, now),
         onLine = current?.takeIf { it.phase != Phase.Ended }?.title(context),
         // "Mobile · you talk most weekends", as on the Incoming board.
         line = if (known && !hidden && current == null) withKind(call.contact.kind, line) else line,
@@ -228,6 +229,7 @@ internal fun kindOf(
     known: Boolean,
     locked: Boolean,
     hidden: Boolean,
+    now: Long,
 ): CallerKind =
     when {
         hidden -> CallerKind.Locked
@@ -235,6 +237,7 @@ internal fun kindOf(
         call.number == null -> CallerKind.Private
         call.number.count { it.isDigit() } in 1..SHORT_NUMBER -> CallerKind.Short
         info.clue != null && !locked -> CallerKind.Delivery
+        spamTries(info.past, now) != null -> CallerKind.Spam
         info.past.isNotEmpty() -> CallerKind.Seen
         else -> CallerKind.New
     }
@@ -245,14 +248,18 @@ private fun strangerLine(
     call: LiveCall,
     info: SideInfo,
     locked: Boolean,
-): String? =
-    when {
+    now: Long,
+): String? {
+    val tries = spamTries(info.past, now)
+    return when {
         call.number == null -> stringResource(R.string.ring_private_line)
         call.number.count { it.isDigit() } in 1..SHORT_NUMBER -> stringResource(R.string.ring_short_line)
         info.clue != null && !locked -> null
         info.past.isEmpty() -> stringResource(R.string.call_first_time)
+        tries != null -> pluralStringResource(R.plurals.ring_spam_tries, tries, tries)
         else -> pluralStringResource(R.plurals.ring_seen_times, info.past.size, info.past.size)
     }
+}
 
 private const val SHORT_NUMBER = 6
 
