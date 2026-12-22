@@ -25,6 +25,8 @@ data class ContactInfo(
     val ringtone: String? = null,
     /** What kind of number rang, in the phone's words: "Mobile", "Work". */
     val kind: String? = null,
+    /** A larger copy of the same photo, kept when it was set in bubblePhone, for the full-screen Poster. */
+    val posterUri: String? = null,
 )
 
 /** Resolves phone numbers to contact names and photos. Falls back to the raw number without contacts permission. */
@@ -86,6 +88,7 @@ class ContactLookup(
                     person = firstNumber(c.getLong(4))?.let(::numberKey),
                     ringtone = c.getString(5),
                     kind = if (c.isNull(6)) null else Phone.getTypeLabel(context.resources, c.getInt(6), c.getString(7)).toString(),
+                    posterUri = if (c.isNull(3)) null else Posters.uriFor(context, c.getLong(4), c.getLong(3)),
                 )
             }
         } catch (e: RuntimeException) {

@@ -55,3 +55,9 @@ Pocket and Poster (ADR-013). Unlocked: calls drop in as a Pocket sheet over the 
 island, and pulling the island down opens a call sheet with End, Mute, Speaker, Hold and Full screen. Locked, or opened
 full screen: the Poster, with the photo or the caller's colour filling the screen, the name large, Remind me, Decline and
 Message above an iOS-style slide to answer, and glass round buttons while you talk. The owner merges and pushes `v1.3.0`.
+
+## v1.3.1 (22 Dec 2026)
+
+Sharp Poster photos (ADR-014): a photo set in bubblePhone keeps a large uncut copy for the full screen, and a photo
+too small to fill the screen sharply sits sharp at the top over a blurred copy of itself. The owner merges and pushes
+`v1.3.1`.
