@@ -46,7 +46,9 @@ class CallService :
     CallAudio {
     private val graph by lazy { (application as PhoneApp).graph }
     private val scope = MainScope()
-    private val overlay by lazy { CallOverlay(this, graph.calls, graph.side) { startActivity(CallActivity.intent(this)) } }
+    private val overlay by lazy {
+        CallOverlay(this, graph.calls, graph.side, { graph.settings.settings.value.theme }) { startActivity(CallActivity.intent(this)) }
+    }
 
     /** On and unlocked: someone is using the phone, so a call must not take the whole screen. */
     private val inUse = MutableStateFlow(false)

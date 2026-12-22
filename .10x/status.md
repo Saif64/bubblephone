@@ -48,3 +48,10 @@ a large letter in their shape, and a tag and large mark for every stranger (new,
 spam, hidden, company, locked). Possible spam comes from the phone's own call log only. Decline is a tap, answer
 slides along the dock, and a second call offers decline, hold and answer, or end and answer. PR #7. The owner merges
 and pushes `v1.2.0`.
+
+## v1.3.0 (22 Dec 2026)
+
+Pocket and Poster (ADR-013). Unlocked: calls drop in as a Pocket sheet over the open app, answering folds it into the
+island, and pulling the island down opens a call sheet with End, Mute, Speaker, Hold and Full screen. Locked, or opened
+full screen: the Poster, with the photo or the caller's colour filling the screen, the name large, Remind me, Decline and
+Message above an iOS-style slide to answer, and glass round buttons while you talk. The owner merges and pushes `v1.3.0`.

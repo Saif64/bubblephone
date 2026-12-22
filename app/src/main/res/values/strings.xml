@@ -452,6 +452,11 @@
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
     <string name="ring_slide_to_answer">Slide to answer</string>
+    <string name="ring_remind_me">Remind me</string>
+    <string name="ring_message">Message</string>
+    <string name="pocket_pull_down">Pull down for full screen</string>
+    <string name="pocket_tuck">Swipe up to tuck it into the island</string>
+    <string name="pocket_full_screen">Full screen</string>
     <string name="ring_hold_answer">Hold, answer</string>
     <string name="ring_end_answer">End, answer</string>
     <string name="ring_on_line">On the line: %s</string>
