@@ -97,7 +97,7 @@ fun CallScreen(
                 RingingScreen(
                     title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
                     call = if (hidden) ringing.copy(number = null) else ringing,
-                    photo = rememberPhoto(ringing.contact.photoUri.takeIf { !hidden }),
+                    photo = rememberPhoto((ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }),
                     words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
                     onAnswer = { calls.answer(ringing.id) },
                     onDecline = { calls.decline(ringing.id) },
@@ -340,7 +340,7 @@ private fun OnTheLine(
             ),
         held = other?.let { HeldCall(it.title(context), clock(heldFor / 1000).removePrefix("0"), call.canMerge || it.canMerge) },
         keys = if (replayed || locked) emptyList() else info.keys,
-        photo = rememberPhoto(call.contact.photoUri.takeIf { !(locked && settings.hideNames) }, PHOTO_SIZE),
+        photo = rememberPhoto((call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }, PHOTO_SIZE),
         ring = info.lastTalk?.takeIf { call.activeSince != null && it.seconds > 0 }?.let { elapsed / (it.seconds * 1000f) },
         routes = state.routes,
         route = if (state.route == AudioRoute.Wired) AudioRoute.Wired else state.route,

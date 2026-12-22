@@ -262,7 +262,7 @@ class CallHub(
                 val contact = if (found.name == null) found.copy(name = store.weekName(numberKey(number))) else found
                 val look = store.look(contact.person ?: numberKey(number))
                 val photo = contact.photoUri.takeIf { settings.settings.value.photos && look?.nameOnly != true }
-                entry.contact = contact.copy(photoUri = photo)
+                entry.contact = contact.copy(photoUri = photo, posterUri = contact.posterUri.takeIf { photo != null })
                 CallPalette.entries.find { it.name == look?.palette }?.let { entry.palette = it }
             }
             entry.resolved = true

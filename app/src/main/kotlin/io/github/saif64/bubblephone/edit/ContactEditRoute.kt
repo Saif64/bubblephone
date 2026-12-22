@@ -67,11 +67,12 @@ class ContactEditModel(
         mutable.update { it.copy(shownPhoto = uri.toString(), message = null) }
         viewModelScope.launch(Dispatchers.IO) {
             val jpeg = writer.photoFrom(uri)
+            val poster = jpeg?.let { writer.posterFrom(uri) }
             mutable.update {
                 if (jpeg == null) {
                     it.copy(shownPhoto = it.draft.photoUri, photo = PhotoChange.None, message = R.string.edit_photo_unreadable)
                 } else {
-                    it.copy(photo = PhotoChange.Set(jpeg))
+                    it.copy(photo = PhotoChange.Set(jpeg, poster))
                 }
             }
         }

@@ -59,6 +59,8 @@ sealed interface PhotoChange {
 
     class Set(
         val jpeg: ByteArray,
+        /** The same picture larger and uncut, kept for the full-screen Poster. */
+        val poster: ByteArray? = null,
     ) : PhotoChange
 }
 
@@ -243,8 +245,19 @@ class ContactWriter(
                 return null
             }
         val savedRaw = raw ?: results.firstOrNull()?.uri?.let(ContentUris::parseId) ?: return null
-        if (photo is PhotoChange.Set) writePhoto(savedRaw, photo.jpeg)
+        val wrote = photo is PhotoChange.Set && writePhoto(savedRaw, photo.jpeg)
         val contactId = contactOf(savedRaw) ?: return null
+        when {
+            photo is PhotoChange.Remove -> {
+                Posters.forget(context, contactId)
+            }
+
+            wrote && photo is PhotoChange.Set -> {
+                val big = photo.poster
+                val fileId = photoFileOf(contactId)
+                if (big != null && fileId != null) Posters.save(context, contactId, fileId, big) else Posters.forget(context, contactId)
+            }
+        }
         return Contacts.getLookupUri(resolver, ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId))
     }
 
@@ -302,6 +315,14 @@ class ContactWriter(
                 null,
             )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
+    /** The id of the full-size photo file Android keeps for [contactId], once a photo is written. */
+    private fun photoFileOf(contactId: Long): Long? =
+        runCatching {
+            resolver
+                .query(ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId), arrayOf(Contacts.PHOTO_FILE_ID), null, null, null)
+                ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+        }.getOrNull()
+
     private fun contactOf(raw: Long): Long? =
         resolver
             .query(ContentUris.withAppendedId(RawContacts.CONTENT_URI, raw), arrayOf(RawContacts.CONTACT_ID), null, null, null)
@@ -353,8 +374,30 @@ class ContactWriter(
             }
         }.getOrNull()
 
-    private companion object {
-        const val MAX_PHOTO = 720
-        const val JPEG_QUALITY = 90
+    /** The picture at [uri] uncut, at most [MAX_POSTER] px on its long side, for the full-screen Poster. */
+    fun posterFrom(uri: Uri): ByteArray? =
+        runCatching {
+            val bitmap =
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                    val side = max(info.size.width, info.size.height)
+                    val scale = min(1f, MAX_POSTER.toFloat() / side)
+                    decoder.setTargetSize(
+                        max(1, (info.size.width * scale).roundToInt()),
+                        max(1, (info.size.height * scale).roundToInt()),
+                    )
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                out.toByteArray()
+            }
+        }.getOrNull()
+
+    companion object {
+        private const val MAX_PHOTO = 720
+
+        /** Tall enough to fill a phone screen with little stretching, small enough to decode quickly. */
+        const val MAX_POSTER = 1920
+        private const val JPEG_QUALITY = 90
     }
 }

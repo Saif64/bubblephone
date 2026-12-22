@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -22,10 +24,17 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -51,6 +60,7 @@ import io.github.saif64.bubblephone.design.aurora
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.design.tintedBy
+import kotlin.math.max
 
 /**
  * The "Poster" full-screen call, picked on 2026-12-22 for a locked phone and for the call pulled out of the island.
@@ -128,8 +138,20 @@ internal fun PosterGround(
     val colour = look.colour
     when {
         photo != null -> {
-            Box(Modifier.fillMaxSize()) {
-                Image(photo, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = PosterFace)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val stretch = max(constraints.maxWidth / photo.width.toFloat(), constraints.maxHeight / photo.height.toFloat())
+                if (stretch <= SHARP_STRETCH) {
+                    Image(
+                        photo,
+                        contentDescription = null,
+                        Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = PosterFace,
+                        filterQuality = FilterQuality.High,
+                    )
+                } else {
+                    SmallPhoto(photo)
+                }
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
@@ -179,6 +201,43 @@ internal fun PosterGround(
         }
     }
 }
+
+/**
+ * A photo too small to fill the screen sharply, as Android keeps contact photos at most 720 px square: it fills the
+ * width at the top, sharp, and fades into a blurred copy of itself that fills the rest. The blur is drawn once on a still
+ * picture, so it costs nothing while the screen shows.
+ */
+@Composable
+private fun SmallPhoto(photo: ImageBitmap) {
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            photo,
+            contentDescription = null,
+            Modifier.fillMaxSize().blur(BACK_BLUR, BlurredEdgeTreatment.Rectangle),
+            contentScale = ContentScale.Crop,
+            alignment = PosterFace,
+        )
+        Image(
+            photo,
+            contentDescription = null,
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(photo.width / photo.height.toFloat())
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // The sharp photo fades out at its foot, so there is no edge between it and the blur.
+                    drawRect(Brush.verticalGradient(0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                },
+            contentScale = ContentScale.Crop,
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+/** More than this, and a photo stretched over the screen looks soft. */
+private const val SHARP_STRETCH = 1.6f
+private val BACK_BLUR = 40.dp
 
 /** A saved name set large over two lines, "Nadia" over "Rahman", as on a poster. */
 @Composable
