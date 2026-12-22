@@ -44,17 +44,19 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 ## Someone you know
 
+On an unlocked phone a call drops in as a small sheet over the app you are in, and answering folds it into the island around the camera; pull the island down for its buttons. On a locked phone, or when you open the call, you get the full screen: the photo or the caller's colour fills it, and you slide to answer.
+
 <table>
   <tr>
-    <td><img src="design/screens/07-ringing-name.png" width="200" alt="Ammu is calling: her letter large in her shape, and what you wanted to tell her in the capsule"></td>
-    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="Ammu is calling, her photo filling the top, with what you wanted to say"></td>
-    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo on top, speaker and mute below"></td>
+    <td><img src="design/screens/07-ringing-name.png" width="200" alt="A saved contact without a photo is calling: their colour fills the screen, their letter stands large in their shape, with Remind me, Decline and Message above the slide to answer"></td>
+    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="A saved contact is calling: their photo fills the screen and their name stands large, with Decline above the slide to answer"></td>
+    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo fills the screen, glass round buttons and a red End below"></td>
     <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: notes saved with the call, and the list for next time"></td>
   </tr>
   <tr>
     <td><b>By name</b><br>And what you wanted to say</td>
-    <td><b>By photo</b><br>The face comes first</td>
-    <td><b>Talking</b><br>Big buttons, nothing fake</td>
+    <td><b>By photo</b><br>The face fills the screen</td>
+    <td><b>Talking</b><br>The same poster, glass buttons</td>
     <td><b>Notes</b><br>Back on your next call</td>
   </tr>
 </table>
@@ -63,7 +65,7 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 <table>
   <tr>
-    <td><img src="design/screens/20-on-call-sky.png" width="200" alt="On a call with Nusrat, in the same sky blue tint as the ringing screen"></td>
+    <td><img src="design/screens/20-on-call-sky.png" width="200" alt="On a call with Nusrat, in the same sky blue as the ringing screen, with the notes above the buttons"></td>
     <td><img src="design/screens/09-stranger.png" width="200" alt="A stranger is calling, tagged as probably a delivery because a text named the parcel rider"></td>
     <td><img src="design/screens/10-code-alert.png" width="200" alt="A warning not to read out a code that arrived during a stranger's call"></td>
     <td><img src="design/screens/11-after-call.png" width="200" alt="After a stranger's call: save for a week, save, or block"></td>
