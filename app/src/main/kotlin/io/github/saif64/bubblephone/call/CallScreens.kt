@@ -109,6 +109,16 @@ fun CallScreen(
                                 calls.answer(ringing.id)
                             }
                         },
+                    locked = locked,
+                    // Declines now and reminds you in an hour, as Later does on a call.
+                    onRemind =
+                        ringing.number?.takeIf { !hidden }?.let {
+                            {
+                                val at = remindAt(RemindIn.Hour, System.currentTimeMillis(), ZoneId.systemDefault())
+                                graph.scope.launch { graph.side.remindLater(ringing, at) }
+                                calls.decline(ringing.id)
+                            }
+                        },
                 )
             }
 
@@ -513,5 +523,5 @@ internal fun withKind(
         else -> kind + " \u00B7 " + line.removeSuffix(".").replaceFirstChar { it.lowercaseChar() }
     }
 
-/** As big as the on-call picture gets, so the photo is decoded once at the size it is shown. */
-private val PHOTO_SIZE = 220.dp
+/** The on-call Poster fills the screen with the photo; decoded once at about this size, it stays sharp and small. */
+private val PHOTO_SIZE = 420.dp

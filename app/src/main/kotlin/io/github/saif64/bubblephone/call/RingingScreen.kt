@@ -1,14 +1,12 @@
 package io.github.saif64.bubblephone.call
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -35,22 +34,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -65,7 +59,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -74,14 +67,11 @@ import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.AnswerGreen
 import io.github.saif64.bubblephone.design.BubbleIcons
-import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.EndRed
 import io.github.saif64.bubblephone.design.GlassColors
-import io.github.saif64.bubblephone.design.aurora
 import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
-import io.github.saif64.bubblephone.design.tintedBy
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.text.Clue
 import kotlinx.coroutines.launch
@@ -131,13 +121,13 @@ data class RingingWords(
 )
 
 /**
- * The "Fluid cloud" ringing screen, picked on 2026-12-19 (ringing board, option 6). Everything about the caller sits in
- * one frosted capsule; the rest is calm sky in the caller's colour, or grey for a stranger.
+ * The "Poster" ringing screen, picked on 2026-12-22 for a locked phone (call screens board, Poster with slide to answer).
+ * An unlocked phone gets the Pocket sheet over the open app instead ([CallBanner]).
  *
- * A saved contact with a photo gets the photo across the top two thirds, with the capsule under the face. Without a
- * photo their first letter stands large in their shape. A stranger gets a tag, and a large mark of the same kind, so
- * every caller has a screen of their own. Decline is a tap on the red pill; Answer slides along the dock, so a pocket never
- * picks up. A second call offers Decline, Hold and answer, and End and answer.
+ * A saved contact's photo fills the screen and their name stands large over two lines; without a photo their colour
+ * fills it, with their letter large in their shape. A stranger keeps the calm glass sky, a tag of their kind and the
+ * number large. At the bottom: what you meant to say, Remind me, Decline and Message in a row, and the slide to
+ * answer, so a pocket never picks up. A second call offers Decline, Hold and answer, and End and answer.
  */
 @Composable
 fun RingingScreen(
@@ -149,46 +139,108 @@ fun RingingScreen(
     onDecline: () -> Unit,
     onReply: (String) -> Unit,
     onEndAndAnswer: (() -> Unit)? = null,
+    locked: Boolean = false,
+    onRemind: (() -> Unit)? = null,
 ) {
-    val g = glassColors
-    val hero = words.kind == CallerKind.Known && words.onLine == null
-    val heroPhoto = if (hero) photo else null
-    BoxWithConstraints(
-        Modifier.fillMaxSize().aurora(
-            g.tintedBy(
-                call.colors.ground,
-                call.colors.echoes.lastOrNull() ?: call.colors.ground,
-                call.colors == StrangerColors,
-            ),
-        ),
-    ) {
-        if (heroPhoto != null) PhotoBehind(heroPhoto, maxHeight * PHOTO_SHARE)
+    val theme = glassColors
+    val known = words.kind == CallerKind.Known
+    val look = posterLook(call, photo, known, theme)
+    val g = look.glass
+    var replying by rememberSaveable(call.id) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        PosterGround(call, title, look, theme, dim = false)
         Column(Modifier.fillMaxSize().padding(callPadding()).padding(horizontal = SIDE)) {
-            words.onLine?.let { OnLinePill(it, g) }
-            if (heroPhoto != null) Spacer(Modifier.weight(1f))
-            Cloud(title, call, words, big = heroPhoto != null || words.onLine == null, g = g)
-            if (heroPhoto == null) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    val side = minOf(maxWidth * 0.56f, maxHeight - 24.dp, if (words.onLine == null) LETTER_BOX else SECOND_BOX)
-                    if (side >= SMALLEST_LETTER) Mark(title, call, words.kind, photo, side, g)
+            Column(Modifier.padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp)) {
+                if (locked) LockedLine(g)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(
+                        words.header.uppercase(),
+                        Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                        color = g.soft,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.1.em,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    call.sim?.let { SimLabel(it, g.soft) }
                 }
+                words.onLine?.let { OnLinePill(it, g) }
+                if (!known) Tag(words.kind)
+                val shown =
+                    if (known || words.kind == CallerKind.Locked) {
+                        title
+                    } else {
+                        call.number?.let { numberLines(it).joinToString(" ") } ?: title
+                    }
+                PosterName(
+                    shown,
+                    g.text,
+                    if (known) NAME_SIZE else STRANGER_SIZE,
+                    Modifier.semantics { heading() },
+                    split = known,
+                )
+                words.line?.let { Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, maxLines = 2) }
             }
-            if (words.onLine != null) {
-                SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g, Modifier.padding(top = 12.dp))
-            } else {
-                if (words.replies.isNotEmpty()) {
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+                if (words.note != null || words.clue != null) {
                     Column(
-                        Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 14.dp),
-                        Arrangement.spacedBy(8.dp),
-                        Alignment.CenterHorizontally,
+                        Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp),
+                        Arrangement.spacedBy(10.dp),
                     ) {
-                        for (reply in words.replies.take(2)) ReplyButton(reply, g) { onReply(reply) }
+                        words.note?.let { NoteChip(it, g) }
+                        words.clue?.let { ClueLine(it, words.clueTime, g) }
                     }
                 }
-                DeclinePill(onDecline, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
-                AnswerDock(onAnswer, g)
+                if (words.onLine != null) {
+                    SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g)
+                } else {
+                    if (replying && words.replies.isNotEmpty()) {
+                        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                            for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.Bottom) {
+                        if (onRemind != null) {
+                            RoundAction(
+                                stringResource(R.string.ring_remind_me),
+                                BubbleIcons.Later,
+                                g,
+                                onRemind,
+                                size = SIDE_BUTTON,
+                                iconSize = 22.dp,
+                            )
+                        } else {
+                            Spacer(Modifier.width(SIDE_SLOT))
+                        }
+                        RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
+                        if (words.replies.isNotEmpty()) {
+                            RoundAction(
+                                stringResource(R.string.ring_message),
+                                BubbleIcons.Text,
+                                g,
+                                { replying = !replying },
+                                size = SIDE_BUTTON,
+                                iconSize = 22.dp,
+                            )
+                        } else {
+                            Spacer(Modifier.width(SIDE_SLOT))
+                        }
+                    }
+                    AnswerDock(onAnswer, g)
+                }
             }
         }
+    }
+}
+
+/** "Locked", in small letters at the very top, as a lock screen says it. */
+@Composable
+private fun LockedLine(g: GlassColors) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        Icon(painterResource(BubbleIcons.Lock), contentDescription = null, Modifier.size(13.dp), tint = g.soft)
+        Text(stringResource(R.string.ring_tag_locked), color = g.soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -222,140 +274,6 @@ internal fun SimLabel(
 private val FirstSim = Color(0xFF2D4BFF)
 private val SecondSim = Color(0xFFC23A1E)
 
-/** Their photo across the top, fading into the sky so the capsule and the dock sit on calm ground. */
-@Composable
-private fun PhotoBehind(
-    photo: ImageBitmap,
-    height: Dp,
-) {
-    Box(Modifier.fillMaxWidth().height(height)) {
-        Image(
-            photo,
-            contentDescription = null,
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    // The photo itself fades out, so the sky shows through and there is no edge.
-                    drawRect(Brush.verticalGradient(0.5f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                },
-            contentScale = ContentScale.Crop,
-            alignment = FaceAlignment,
-        )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.3f to Color.Transparent)))
-    }
-}
-
-/** The one glass capsule: what kind of call, which SIM, who, and what you meant to say. */
-@Composable
-private fun Cloud(
-    title: String,
-    call: LiveCall,
-    words: RingingWords,
-    big: Boolean,
-    g: GlassColors,
-) {
-    val stranger = words.kind != CallerKind.Known
-    val shown =
-        if (words.kind == CallerKind.Known || words.kind == CallerKind.Locked) {
-            title
-        } else {
-            call.number?.let { numberLines(it).joinToString(" ") } ?: title
-        }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .glass(g, CLOUD)
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp),
-        Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(
-                words.header,
-                Modifier.weight(1f, fill = false).padding(end = 8.dp),
-                color = g.soft,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            call.sim?.let { SimLabel(it, g.soft) }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-                if (stranger) Tag(words.kind)
-                Text(
-                    shown,
-                    Modifier.semantics {
-                        heading()
-                        contentDescription = title
-                    },
-                    color = g.text,
-                    fontSize = if (big) 28.sp else 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 1.15.em,
-                    letterSpacing = (-0.01).em,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                words.line?.let { Text(it, color = g.soft, fontSize = 14.sp, lineHeight = 1.4.em, maxLines = 2) }
-            }
-        }
-        words.note?.let { NoteChip(it, g) }
-        words.clue?.let { ClueLine(it, words.clueTime, g) }
-    }
-}
-
-/**
- * The large piece in the middle, settling in on the expressive spring: their photo or first letter in their shape,
- * or for a stranger the icon of their kind in its tag colour, so a stranger's screen is never empty.
- */
-@Composable
-private fun Mark(
-    title: String,
-    call: LiveCall,
-    kind: CallerKind,
-    photo: ImageBitmap?,
-    side: Dp,
-    g: GlassColors,
-) {
-    val arrived = arrival()
-    val settle =
-        Modifier
-            .size(side)
-            .graphicsLayer {
-                scaleX = 0.85f + 0.15f * arrived.value
-                scaleY = scaleX
-                rotationZ = -8f * (1f - arrived.value)
-            }.clearAndSetSemantics {}
-    when {
-        kind == CallerKind.Known && photo != null -> {
-            Image(
-                photo,
-                contentDescription = null,
-                settle.clip(call.shape.shape),
-                contentScale = ContentScale.Crop,
-                alignment = FaceAlignment,
-            )
-        }
-
-        kind == CallerKind.Known -> {
-            Box(settle.background(call.colors.ground, call.shape.shape), Alignment.Center) {
-                val size = with(LocalDensity.current) { (side * 0.46f).toSp() }
-                Text(firstLetter(title), color = call.colors.text, style = BubbleType.headline(72f, 1f).copy(fontSize = size), maxLines = 1)
-            }
-        }
-
-        else -> {
-            val (bg, ink) = tagColors(kind, g.light)
-            Box(settle.background(bg, PhotoShape.Cookie.shape), Alignment.Center) {
-                Icon(painterResource(iconFor(kind)), contentDescription = null, Modifier.size(side * 0.34f), tint = ink)
-            }
-        }
-    }
-}
-
 /** "New number", "Seen before" and the rest, so a stranger's screen says what it knows at a glance. */
 @Composable
 private fun Tag(kind: CallerKind) {
@@ -374,16 +292,6 @@ private fun tagFor(kind: CallerKind): Int =
         CallerKind.Spam -> R.string.ring_tag_spam
         CallerKind.Private -> R.string.ring_tag_private
         CallerKind.Short -> R.string.ring_tag_short
-    }
-
-private fun iconFor(kind: CallerKind): Int =
-    when (kind) {
-        CallerKind.Known, CallerKind.Locked, CallerKind.Private -> BubbleIcons.Lock
-        CallerKind.New -> BubbleIcons.Strangers
-        CallerKind.Seen -> BubbleIcons.Calls
-        CallerKind.Delivery -> BubbleIcons.Parcel
-        CallerKind.Spam -> BubbleIcons.Block
-        CallerKind.Short -> BubbleIcons.People
     }
 
 /** Soft tag colours from the board, light then dark: no pink, and each pair reads at 4.5:1 or better. */
@@ -427,8 +335,6 @@ private fun OnLinePill(
         }
     }
 }
-
-private fun firstLetter(title: String) = title.firstOrNull { it.isLetter() }?.uppercase() ?: "?"
 
 /** 0 to 1 on the expressive spring. Stands still with "Remove animations" on. */
 @Composable
@@ -507,35 +413,6 @@ private fun ReplyButton(
         Text(text, color = g.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
-
-/** Decline is one tap on a soft red pill, above the dock. */
-@Composable
-private fun DeclinePill(
-    onDecline: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val g = glassColors
-    val decline = stringResource(R.string.call_decline)
-    val ink = if (g.light) DeclineInkLight else DeclineInkDark
-    Row(
-        modifier
-            .squashClickable(
-                Modifier.clip(CircleShape).background(EndRed.copy(alpha = if (g.light) 0.12f else 0.18f), CircleShape),
-                onClickLabel = decline,
-                onClick = onDecline,
-            ).semantics { role = Role.Button }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 20.dp),
-        Arrangement.spacedBy(8.dp),
-        Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(18.dp), tint = ink)
-        Text(decline, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-private val DeclineInkLight = Color(0xFFB42318)
-private val DeclineInkDark = Color(0xFFFF5C52)
 
 /**
  * The glass dock: slide the green knob most of the way right to answer, so a touch in a pocket does nothing. It hops
@@ -646,17 +523,15 @@ private fun RowScope.SecondCallButton(
     }
 }
 
-private val CLOUD = RoundedCornerShape(36.dp)
+private val CARD = RoundedCornerShape(26.dp)
 private val SIDE = 14.dp
-private const val PHOTO_SHARE = 0.66f
-private val LETTER_BOX = 200.dp
-private val SMALLEST_LETTER = 96.dp
-private val SECOND_BOX = 150.dp
+private const val NAME_SIZE = 56f
+private const val STRANGER_SIZE = 38f
+private val DECLINE = 68.dp
+private val SIDE_BUTTON = 54.dp
+private val SIDE_SLOT = 76.dp
 private val DOCK = 76.dp
 private val DOCK_PAD = 8.dp
 private val KNOB = 60.dp
 private const val NUDGE_DP = 12f
 private const val FAR_ENOUGH = 0.8f
-
-/** A face sits in the upper part of most photos. */
-private val FaceAlignment = BiasAlignment(0f, -0.4f)
