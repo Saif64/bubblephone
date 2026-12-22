@@ -150,6 +150,7 @@ class CallScreenshotTest {
             "Someone you know",
             CallPalette.Ocean,
             RingingWords("Incoming call", "Unlock to see who it is", "Unlock to see your note", busy, kind = CallerKind.Locked),
+            locked = true,
         )
 
     @Test
@@ -410,9 +411,21 @@ class CallScreenshotTest {
         number: String? = "01000482019",
         title: String? = null,
         onEndAndAnswer: (() -> Unit)? = null,
+        locked: Boolean = false,
     ) = compose.snap(fontScale, mode) {
         val call = call(name, palette).copy(shape = shape, sim = sim, number = number)
-        RingingScreen(title ?: name ?: number ?: "", call, photoFrom?.let(::photoIn), words, {}, {}, {}, onEndAndAnswer)
+        RingingScreen(
+            title ?: name ?: number ?: "",
+            call,
+            photoFrom?.let(::photoIn),
+            words,
+            {},
+            {},
+            {},
+            onEndAndAnswer,
+            locked = locked,
+            onRemind = {}.takeIf { words.kind != CallerKind.Locked && words.kind != CallerKind.Private },
+        )
     }
 
     private fun call(
