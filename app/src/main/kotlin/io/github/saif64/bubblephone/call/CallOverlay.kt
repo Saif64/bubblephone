@@ -370,9 +370,6 @@ fun CallBanner(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (known) {
-                    call.sim?.let { SimLabel(it, g.soft, Modifier.padding(top = 4.dp)) }
-                }
             }
         }
         Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
