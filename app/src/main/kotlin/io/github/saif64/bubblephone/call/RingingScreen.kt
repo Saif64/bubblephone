@@ -166,7 +166,7 @@ fun RingingScreen(
                     call.sim?.let { SimLabel(it, g.soft) }
                 }
                 words.onLine?.let { OnLinePill(it, g) }
-                if (!known) Tag(words.kind)
+                if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
                 val shown =
                     if (known || words.kind == CallerKind.Locked) {
                         title
