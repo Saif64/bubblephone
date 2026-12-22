@@ -1,6 +1,12 @@
 package io.github.saif64.bubblephone.call
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Shader
 import android.telecom.PhoneAccountHandle
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -173,6 +179,23 @@ class CallScreenshotTest {
             "nusrat",
             mode = ThemeMode.Night,
         )
+
+    /** A poster-sized photo, like one set in bubblePhone's editor, fills the screen sharp. */
+    @Test
+    fun poster_full() =
+        compose.snap {
+            RingingScreen(
+                "Nusrat",
+                call("Nusrat", CallPalette.Sky),
+                posterOf("nusrat"),
+                RingingWords("Incoming call", "You talked today, for 12 minutes.", null, busy),
+                {},
+                {},
+                {},
+                null,
+                onRemind = {},
+            )
+        }
 
     @Test
     fun letter_night() =
@@ -435,6 +458,20 @@ class CallScreenshotTest {
 
     /** A face cut from the first mockups, with their pink turned blue. */
     private fun photoIn(name: String) = BitmapFactory.decodeFile("src/test/resources/faces/$name.png").asImageBitmap()
+
+    /** A 1200 x 2600 picture, bigger than the screen, built from a test face on a blue ground. */
+    private fun posterOf(name: String): androidx.compose.ui.graphics.ImageBitmap {
+        val face = BitmapFactory.decodeFile("src/test/resources/faces/$name.png")
+        val poster = Bitmap.createBitmap(1200, 2600, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(poster)
+        val ground =
+            Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, 2600f, 0xFF27406B.toInt(), 0xFF0E1B33.toInt(), Shader.TileMode.CLAMP)
+            }
+        canvas.drawRect(0f, 0f, 1200f, 2600f, ground)
+        canvas.drawBitmap(face, null, Rect(0, 300, 1200, 1500), Paint(Paint.FILTER_BITMAP_FLAG))
+        return poster.asImageBitmap()
+    }
 
     private companion object {
         val PHONE_SPEAKER = listOf(RouteOption(AudioRoute.Earpiece), RouteOption(AudioRoute.Speaker))
