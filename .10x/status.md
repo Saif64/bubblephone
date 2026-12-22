@@ -59,5 +59,5 @@ Message above an iOS-style slide to answer, and glass round buttons while you ta
 ## v1.3.1 (22 Dec 2026)
 
 Sharp Poster photos (ADR-014): a photo set in bubblePhone keeps a large uncut copy for the full screen, and a photo
-too small to fill the screen sharply sits sharp at the top over a blurred copy of itself. The owner merges and pushes
-`v1.3.1`.
+too small to fill the screen sharply sits sharp at the top over a blurred copy of itself. Screenshot `poster_full`
+covers the full-size path; the face goldens cover the small-photo path. The owner merges and pushes `v1.3.1`.
