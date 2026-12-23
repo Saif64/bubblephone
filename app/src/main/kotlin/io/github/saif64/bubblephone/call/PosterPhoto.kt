@@ -478,7 +478,7 @@ internal const val PERSON_ENLARGE = 1.6f
 private const val PERSON_WIDTH = 0.9f
 private const val FACE_HEIGHT = 0.3f
 private const val FOOT_FADE = 0.35f
-private const val TOP_FADE = 0.06f
+private const val TOP_FADE = 0.2f
 private const val SIDE_FADE = 0.22f
 
 /** Head and shoulders are about this many eye-distances across. */

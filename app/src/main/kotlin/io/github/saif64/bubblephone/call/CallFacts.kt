@@ -49,6 +49,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** Something the phone already knows that is worth seeing while you talk, most useful first (1.4.1). */
 sealed interface CallFact {
@@ -199,8 +201,15 @@ fun factCards(
             }
 
             is CallFact.LastNote -> {
-                val from = phrases.noteFrom(fact.at, now)
-                FactCard(CallIcons.Note, from, fact.text, short = from)
+                val day =
+                    if (phrases.dateOf(fact.at) ==
+                        phrases.dateOf(now)
+                    ) {
+                        stringResource(R.string.fact_today)
+                    } else {
+                        NOTE_DAY.format(phrases.dateOf(fact.at))
+                    }
+                FactCard(CallIcons.Note, stringResource(R.string.fact_note_caption, day), fact.text, short = phrases.noteFrom(fact.at, now))
             }
 
             is CallFact.LastCall -> {
@@ -346,7 +355,7 @@ private fun FactFace(
                         Modifier.padding(start = 8.dp).size((20 * k).dp),
                         tint = g.text,
                     )
-                    DottedLine(g.text, Modifier.weight(1f).height(4.dp).padding(horizontal = 8.dp))
+                    DottedLine(g.text, Modifier.weight(1f).height(ARC_HEIGHT.dp).padding(horizontal = 8.dp))
                     Text(card.to, color = g.text, fontSize = (24 * k).sp, lineHeight = (28 * k).sp, maxLines = 1)
                 }
             }
@@ -373,19 +382,21 @@ private fun FactFace(
     }
 }
 
-/** The dotted line between the two ends, as iOS draws a flight. */
+/** The dotted line between the two ends: a shallow arc of round dots, as iOS draws a flight. */
 @Composable
 private fun DottedLine(
     color: Color,
     modifier: Modifier,
 ) {
     Canvas(modifier) {
-        val step = 6.dp.toPx()
-        val r = 1.4.dp.toPx()
-        var x = r
-        while (x < size.width) {
-            drawCircle(color.copy(alpha = 0.85f), r, Offset(x, size.height / 2f))
-            x += step
+        val r = 1.5.dp.toPx()
+        val rise = ARC_RISE.dp.toPx()
+        val base = size.height - r
+        for (i in 0 until ARC_DOTS) {
+            val t = i / (ARC_DOTS - 1f)
+            val x = r + t * (size.width - 2 * r)
+            val y = base - rise * sin(PI.toFloat() * t)
+            drawCircle(color.copy(alpha = 0.85f), r, Offset(x, y))
         }
     }
 }
@@ -406,6 +417,7 @@ internal fun Modifier.frosted(
 private const val CARD_REF = 342f
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+private val NOTE_DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 private const val CORNER = 0.085f
 private const val PAD_X = 0.062f
 private const val BUTTON = 0.14f
@@ -417,3 +429,6 @@ private const val ENDS_Y = 0.63f
 private val DETAIL = listOf(0.78f, 0.875f)
 private val DETAIL_LONG = listOf(0.74f, 0.84f)
 private const val LONG_VALUE = 12
+private const val ARC_DOTS = 17
+private const val ARC_RISE = 6f
+private const val ARC_HEIGHT = 12

@@ -664,6 +664,11 @@ class CallScreenshotTest {
     @Config(qualifiers = SAIF_PHONE)
     fun saif_card_last_call_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_CALL, BIRTHDAY))
 
+    /** The card's round button pressed: the notes for this call, with a button back to the card. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_pressed_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_CALL), noting = true)
+
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_card_last_call_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL))
@@ -725,6 +730,7 @@ class CallScreenshotTest {
         notes: Boolean = false,
         keypad: Boolean = false,
         facts: List<FactCard> = emptyList(),
+        noting: Boolean = false,
     ) = compose.snap(mode = mode) {
         OnCallScreen(
             title = name,
@@ -747,6 +753,7 @@ class CallScreenshotTest {
             onKey = if (keypad) ({ _ -> }) else null,
             photo = photo,
             facts = facts,
+            noting = noting,
             notes =
                 if (notes) {
                     {
@@ -826,7 +833,7 @@ class CallScreenshotTest {
         val LAST_NOTE =
             FactCard(
                 CallIcons.Note,
-                "Your note from the call on Monday 21 December",
+                "Your note · Mon 21 Dec",
                 "Bring the flight plan and the old reports",
                 short = "Your note from the call on Monday 21 December",
             )

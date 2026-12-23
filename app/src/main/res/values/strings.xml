@@ -506,6 +506,7 @@
     <string name="fact_this_call">This call</string>
     <string name="fact_check">Check before you share</string>
     <string name="fact_wanted_caption">You wanted to say</string>
+    <string name="fact_note_caption">Your note · %s</string>
     <plurals name="fact_more_to_say">
         <item quantity="one">And %d more thing</item>
         <item quantity="other">And %d more things</item>

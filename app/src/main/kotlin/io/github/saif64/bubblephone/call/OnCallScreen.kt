@@ -125,6 +125,8 @@ fun OnCallScreen(
     notes: (@Composable () -> Unit)? = null,
     /** What the phone knows about this call, for the information card; the first shows, the rest a swipe away. */
     facts: List<FactCard> = emptyList(),
+    /** Start with the notes open instead of the card, as after its round button is pressed. */
+    noting: Boolean = false,
 ) {
     val theme = glassColors
     val known = call.contact.name != null
@@ -155,7 +157,7 @@ fun OnCallScreen(
                 }
             val headTop = if (chipBottom.isNaN() || (chip == null && ring == null)) h * PERSON_TOP else chipBottom + 10.dp.px()
             val cardsBottom = h * CARD_BOTTOM - lift
-            var writing by rememberSaveable(call.id) { mutableStateOf(false) }
+            var writing by rememberSaveable(call.id) { mutableStateOf(noting) }
             val hasCards = held != null || keys.isNotEmpty() || notes != null || facts.isNotEmpty()
             // The cards cover the person's body, never the face: the foot goes as far below the cards' top as iOS's card
             // is tall, and the person gives way to the small face when there is too little room above the cards.
