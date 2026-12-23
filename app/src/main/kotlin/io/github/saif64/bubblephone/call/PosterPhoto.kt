@@ -381,43 +381,44 @@ internal fun Portrait(
     )
 }
 
-/** The cut-out person, as large as the room allows without enlarging a photo pixel past [MAX_ENLARGE]. */
+/**
+ * The cut-out person as the main thing on the screen (1.4.1): as wide as [PERSON_WIDTH] of the screen allows without
+ * passing [PERSON_ENLARGE], the head at [top], and the body running down behind the cards, fading out at [bottom] (all in
+ * screen pixels), never past the buttons.
+ */
 @Composable
 internal fun StandingPerson(
     cutout: Cutout,
     top: Float,
     bottom: Float,
 ) {
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val image = cutout.image
-        val roomW = constraints.maxWidth * 0.94f
-        val roomH = (bottom - top).coerceAtLeast(1f)
-        val k = minOf(MAX_ENLARGE, roomW / image.width, roomH / image.height)
+    val image = cutout.image
+    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
+        val k = min(PERSON_ENLARGE, size.width * PERSON_WIDTH / image.width)
         val w = image.width * k
         val h = image.height * k
-        Image(
+        // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
+        val left = size.width / 2f - w * cutout.headX
+        val shown = min(h, bottom - top).coerceAtLeast(1f)
+        drawImage(
             image,
-            contentDescription = null,
-            Modifier
-                // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
-                .offset { IntOffset((constraints.maxWidth / 2f - w * cutout.headX).roundToInt(), top.roundToInt()) }
-                .size(with(density) { w.toDp() }, with(density) { h.toDp() })
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.verticalGradient(0.68f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                }.clearAndSetSemantics {},
-            contentScale = ContentScale.FillBounds,
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(image.width, (shown / k).roundToInt().coerceIn(1, image.height)),
+            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+            dstSize = IntSize(w.roundToInt(), shown.roundToInt()),
             filterQuality = FilterQuality.High,
+        )
+        drawRect(
+            Brush.verticalGradient(1f - FOOT_FADE to Color.Black, 1f to Color.Transparent, startY = top, endY = top + shown),
+            blendMode = BlendMode.DstIn,
         )
     }
 }
 
 /**
- * The photo itself, large and sharp, while there is no cut-out yet: the part around the face, as big as the room between
- * [top] and [bottom] (screen pixels) allows without passing [MAX_ENLARGE], its edges fading into the blur so it reads as
- * the person on the ground and not as a pasted rectangle. A small photo stays as large as it stays sharp.
+ * The photo itself while there is no cut-out yet: the screen's whole width at most (never past [PERSON_ENLARGE]), from
+ * [top] down to [bottom] in screen pixels, its sides and foot melting into the blurred ground so no edge shows. A tall
+ * photo keeps the part around the face; a small one stays as large as it stays sharp.
  */
 @Composable
 internal fun LargePhoto(
@@ -428,49 +429,38 @@ internal fun LargePhoto(
     val photo = poster.photo
     val f = poster.frame
     Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
-        val roomW = size.width * ROOM_WIDTH
-        val roomH = (bottom - top).coerceAtLeast(1f)
-        // The part of the photo to show: the room's shape, kept between a tall portrait and a square.
-        val aspect = (roomW / roomH).coerceIn(TALLEST, WIDEST)
-        // One face: the room's shape around it. A group: the whole group with a margin, so nobody is cut in half.
-        val cropW =
-            if (f.round) min(photo.width.toFloat(), photo.height * aspect) else min(photo.width.toFloat(), f.width * GROUP_MARGIN)
-        val cropH =
-            if (f.round) cropW / aspect else min(photo.height.toFloat(), f.height * GROUP_MARGIN)
-        val faceX = f.left + f.width / 2f
+        val k = min(PERSON_ENLARGE, size.width / photo.width)
+        val w = photo.width * k
+        val room = (bottom - top).coerceAtLeast(1f)
+        val h = min(photo.height * k, room)
+        val cropH = (h / k).coerceAtMost(photo.height.toFloat())
         val faceY = f.top + f.height / 2f
-        val srcLeft = (faceX - cropW / 2f).coerceIn(0f, photo.width - cropW)
         val srcTop = (faceY - cropH * FACE_HEIGHT).coerceIn(0f, photo.height - cropH)
-        val k = minOf(MAX_ENLARGE, roomW / cropW, roomH / cropH)
-        val w = cropW * k
-        val h = cropH * k
         val left = (size.width - w) / 2f
-        val y = top + (roomH - h) * SINK
         drawImage(
             photo,
-            srcOffset = IntOffset(srcLeft.roundToInt(), srcTop.roundToInt()),
-            srcSize = IntSize(cropW.roundToInt(), cropH.roundToInt()),
-            dstOffset = IntOffset(left.roundToInt(), y.roundToInt()),
+            srcOffset = IntOffset(0, srcTop.roundToInt()),
+            srcSize = IntSize(photo.width, cropH.roundToInt()),
+            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
             dstSize = IntSize(w.roundToInt(), h.roundToInt()),
             filterQuality = FilterQuality.High,
         )
-        // Soft on all four sides, softest at the foot, as the cut-out fades into the buttons.
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                EDGE to Color.Black,
-                FOOT to Color.Black,
+                TOP_FADE to Color.Black,
+                1f - FOOT_FADE to Color.Black,
                 1f to Color.Transparent,
-                startY = y,
-                endY = y + h,
+                startY = top,
+                endY = top + h,
             ),
             blendMode = BlendMode.DstIn,
         )
         drawRect(
             Brush.horizontalGradient(
                 0f to Color.Transparent,
-                EDGE to Color.Black,
-                1f - EDGE to Color.Black,
+                SIDE_FADE to Color.Black,
+                1f - SIDE_FADE to Color.Black,
                 1f to Color.Transparent,
                 startX = left,
                 endX = left + w,
@@ -480,14 +470,16 @@ internal fun LargePhoto(
     }
 }
 
-private const val ROOM_WIDTH = 0.94f
-private const val TALLEST = 0.7f
-private const val WIDEST = 1f
-private const val FACE_HEIGHT = 0.42f
-private const val SINK = 0.3f
-private const val EDGE = 0.18f
-private const val GROUP_MARGIN = 1.16f
-private const val FOOT = 0.7f
+/**
+ * The large person and photo may cover this many screen pixels per photo pixel: enough for a usual 720 px contact
+ * photo to fill most of the width. Past it, the photo is drawn smaller rather than soft.
+ */
+internal const val PERSON_ENLARGE = 1.6f
+private const val PERSON_WIDTH = 0.9f
+private const val FACE_HEIGHT = 0.3f
+private const val FOOT_FADE = 0.35f
+private const val TOP_FADE = 0.06f
+private const val SIDE_FADE = 0.22f
 
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f

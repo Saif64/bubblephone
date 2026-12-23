@@ -659,12 +659,72 @@ class CallScreenshotTest {
             )
         }
 
+    /** The information card, as in the owner's iOS 27 picture, for each kind it shows, by day and by night. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_last_call_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(LAST_CALL, BIRTHDAY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_last_call_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(LAST_CALL))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_delivery_day() = talking(astronaut(cut = false), ThemeMode.Day, facts = listOf(DELIVERY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_delivery_night() = talking(astronaut(cut = false), ThemeMode.Night, facts = listOf(DELIVERY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_wanted_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(WANTED))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_wanted_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(WANTED))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_birthday_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(BIRTHDAY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_birthday_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(BIRTHDAY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_note_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(LAST_NOTE))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_card_note_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(LAST_NOTE))
+
+    /** The island's black row with the card's first fact, as the owner's Birthday and View picture. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_island_fact() =
+        compose.snap {
+            CallIsland(
+                call("Eileen Collins", CallPalette.Ocean).copy(phase = Phase.Active),
+                muted = false,
+                speaker = true,
+                onCollapse = {},
+                onOpen = {},
+                onMute = {},
+                onSpeaker = {},
+                onEnd = {},
+                fact = BIRTHDAY,
+            )
+        }
+
     private fun talking(
         photo: PosterPhoto,
         mode: ThemeMode,
         name: String = ASTRONAUT,
         notes: Boolean = false,
         keypad: Boolean = false,
+        facts: List<FactCard> = emptyList(),
     ) = compose.snap(mode = mode) {
         OnCallScreen(
             title = name,
@@ -686,6 +746,7 @@ class CallScreenshotTest {
             onEnd = {},
             onKey = if (keypad) ({ _ -> }) else null,
             photo = photo,
+            facts = facts,
             notes =
                 if (notes) {
                     {
@@ -724,6 +785,52 @@ class CallScreenshotTest {
     }
 
     private companion object {
+        val LAST_CALL =
+            FactCard(
+                CallIcons.Answer,
+                "Last call",
+                "12 minutes",
+                from = "Mon",
+                to = "Today",
+                fromDetail = listOf("21 Dec · 6:20 PM", "You called"),
+                toDetail = listOf("23 Dec · 2:05 PM", "This call"),
+                short = "Talked on Monday 21 December, 12 minutes",
+            )
+        val DELIVERY =
+            FactCard(
+                CallIcons.Delivery,
+                "From a text · Delivery",
+                "Rahim",
+                from = "Text",
+                to = "This call",
+                fromDetail = listOf("1:48 PM", "Pathao"),
+                toDetail = listOf("Check before you share"),
+                short = "Probably your parcel rider, Rahim",
+            )
+        val WANTED =
+            FactCard(
+                CallIcons.Note,
+                "You wanted to say",
+                "Ask about the launch date and the crew dinner",
+                fromDetail = listOf("And 2 more things"),
+                short = "You wanted to say something",
+            )
+        val BIRTHDAY =
+            FactCard(
+                CallIcons.Birthday,
+                "Birthday · from their contact card",
+                "Saturday",
+                fromDetail = listOf("Saturday 26 December", "Turns 70"),
+                short = "Birthday Saturday",
+            )
+        val LAST_NOTE =
+            FactCard(
+                CallIcons.Note,
+                "Your note from the call on Monday 21 December",
+                "Bring the flight plan and the old reports",
+                short = "Your note from the call on Monday 21 December",
+            )
+
         // Where the eyes sit in the test faces: middle of the eyes at 48% across and 49% down, 17% apart.
         const val FACE_X = 0.48f
         const val FACE_Y = 0.49f

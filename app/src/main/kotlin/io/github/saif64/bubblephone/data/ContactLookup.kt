@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
+import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.PhoneLookup
@@ -27,6 +28,8 @@ data class ContactInfo(
     val kind: String? = null,
     /** A larger copy of the same photo, kept when it was set in bubblePhone, for the full-screen Poster. */
     val posterUri: String? = null,
+    /** The birthday on their contact card, as the phone stores it ("1997-12-18" or "--12-18"). */
+    val birthday: String? = null,
 )
 
 /** Resolves phone numbers to contact names and photos. Falls back to the raw number without contacts permission. */
@@ -89,12 +92,30 @@ class ContactLookup(
                     ringtone = c.getString(5),
                     kind = if (c.isNull(6)) null else Phone.getTypeLabel(context.resources, c.getInt(6), c.getString(7)).toString(),
                     posterUri = if (c.isNull(3)) null else Posters.uriFor(context, c.getLong(4), c.getLong(3)),
+                    birthday = birthdayOf(c.getLong(4)),
                 )
             }
         } catch (e: RuntimeException) {
             null
         }
     }
+
+    /** One small query, kept with the rest in the cache: the birthday on the contact card, if any. */
+    private fun birthdayOf(contactId: Long): String? =
+        resolver
+            .query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Event.START_DATE),
+                "${ContactsContract.Data.CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ? AND " +
+                    "${ContactsContract.CommonDataKinds.Event.TYPE} = ?",
+                arrayOf(
+                    "$contactId",
+                    ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY
+                        .toString(),
+                ),
+                null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
     /** In the same order as [io.github.saif64.bubblephone.data.Contacts] lists them. */
     private fun firstNumber(contactId: Long): String? =

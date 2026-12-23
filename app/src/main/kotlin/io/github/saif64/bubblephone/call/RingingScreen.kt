@@ -273,19 +273,19 @@ fun RingingScreen(
             } else {
                 // As on iOS: Message on the left, Remind me on the right; Decline, which iOS has not, between them.
                 if (words.replies.isNotEmpty()) {
-                    RingKey(w * 0.2f, keysY, labelsY, side, BubbleIcons.Text, stringResource(R.string.ring_message), g) {
+                    RingKey(w * 0.2f, keysY, labelsY, side, CallIcons.Message, stringResource(R.string.ring_message), g) {
                         replying =
                             !replying
                     }
                 }
-                RingKey(w * 0.5f, keysY, labelsY, decline, BubbleIcons.EndCall, stringResource(R.string.call_decline), g, EndRed, onDecline)
+                RingKey(w * 0.5f, keysY, labelsY, decline, CallIcons.End, stringResource(R.string.call_decline), g, EndRed, onDecline)
                 if (onRemind != null) {
                     RingKey(
                         w * 0.8f,
                         keysY,
                         labelsY,
                         side,
-                        BubbleIcons.Later,
+                        CallIcons.Later,
                         stringResource(R.string.ring_remind_me),
                         g,
                         onClick = onRemind,
@@ -640,7 +640,7 @@ private fun AnswerDock(
                     },
                 Alignment.Center,
             ) {
-                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(knob * 0.4f), tint = AnswerGreen)
+                Icon(painterResource(CallIcons.Answer), contentDescription = null, Modifier.size(knob * 0.4f), tint = AnswerGreen)
             }
         }
     }
@@ -659,10 +659,10 @@ private fun SecondCallButtons(
         modifier.fillMaxWidth().glass(g, RoundedCornerShape(40.dp)).padding(10.dp),
         Arrangement.spacedBy(8.dp),
     ) {
-        SecondCallButton(stringResource(R.string.call_decline), BubbleIcons.EndCall, EndRed, Color.White, onDecline)
-        SecondCallButton(stringResource(R.string.ring_hold_answer), BubbleIcons.Hold, AnswerGreen, Color.White, onAnswer)
+        SecondCallButton(stringResource(R.string.call_decline), CallIcons.End, EndRed, Color.White, onDecline)
+        SecondCallButton(stringResource(R.string.ring_hold_answer), CallIcons.Hold, AnswerGreen, Color.White, onAnswer)
         if (onEndAndAnswer != null) {
-            SecondCallButton(stringResource(R.string.ring_end_answer), BubbleIcons.Call, g.glass, g.text, onEndAndAnswer)
+            SecondCallButton(stringResource(R.string.ring_end_answer), CallIcons.Answer, g.glass, g.text, onEndAndAnswer)
         }
     }
 }

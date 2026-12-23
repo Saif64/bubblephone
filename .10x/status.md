@@ -63,7 +63,9 @@ sharp between the name and the notes, or, before a cut-out exists, the sharp pho
 into the blur (never stretched, at most 1.25x). The incoming screen uses the same large photo in place of the circle.
 Calls you make now get their cut-out too, once per photo, a moment after the call screen settles. The person moves up
 and shrinks smoothly when the notes grow, and gives way to the small face when the keys are open. The day veil is
-lighter (0.3 to 0.42 white), so the photo's colours show.
+lighter (0.3 to 0.42 white), so the photo's colours show. Positions and sizes follow the owner's iOS 27 pictures as shares of
+the screen (ADR-016), the person runs up to 90% of the width, the iOS information card shows a delivery text, what you
+wanted to say, a birthday, the last note or the last call, and every call surface has filled icons.
 
 ## v1.4.0 (23 Dec 2026)
 
