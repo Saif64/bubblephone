@@ -97,8 +97,6 @@ fun CallScreen(
             ringing != null -> {
                 val hidden = locked && settings.hideNames
                 val ringPhoto = (ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }
-                // Once the ringing stops, the person is cut out of the photo for the next call, never while it rings.
-                DisposableEffect(ringPhoto) { onDispose { ringPhoto?.let { CutoutWork.after(context, it) } } }
                 RingingScreen(
                     title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
                     call = if (hidden) ringing.copy(number = null) else ringing,
@@ -148,9 +146,6 @@ private data class Showing(
     val ringing: LiveCall?,
     val current: LiveCall?,
 )
-
-/** The call screen's own motion is over by then. */
-private const val CUTOUT_AFTER_MS = 1500L
 
 private const val STAGE_DAMPING = 0.86f
 private const val STAGE_STIFFNESS = 320f
@@ -323,14 +318,6 @@ private fun OnTheLine(
     val minutesSoFar = ((elapsed + 59_999) / 60_000).toInt()
     val packLeft = info.packLeft?.let { (it - minutesSoFar).coerceAtLeast(0) }
     val linePhoto = (call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }
-    // A call you make never rings here, so its cut-out is made once the call screen has settled, a single time per photo
-    // (about 60 ms on a recent phone), and shows as soon as it is ready.
-    LaunchedEffect(linePhoto) {
-        if (linePhoto != null) {
-            delay(CUTOUT_AFTER_MS)
-            CutoutWork.after(context, linePhoto)
-        }
-    }
     OnCallScreen(
         title = call.title(context),
         call = call,

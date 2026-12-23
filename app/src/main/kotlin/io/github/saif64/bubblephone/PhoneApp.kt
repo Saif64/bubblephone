@@ -17,7 +17,10 @@ import io.github.saif64.bubblephone.phone.Sims
 import io.github.saif64.bubblephone.ring.StrangerLog
 import io.github.saif64.bubblephone.settings.SettingsStore
 import io.github.saif64.bubblephone.text.TextClues
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import java.io.File
 
 class PhoneApp : Application() {
     val graph: AppGraph by lazy { AppGraph(this) }
@@ -27,6 +30,8 @@ class PhoneApp : Application() {
         graph.notifier.createChannels()
         graph.missed.createChannel()
         graph.reminders.createChannel()
+        // 1.4.1 saved a cut-out of each caller's photo; 1.4.2 shows the photo in the flower instead, so they go.
+        graph.scope.launch(Dispatchers.IO) { File(filesDir, "cutouts").takeIf { it.exists() }?.deleteRecursively() }
     }
 }
 

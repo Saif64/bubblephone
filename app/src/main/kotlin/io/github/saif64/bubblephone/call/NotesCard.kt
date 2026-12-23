@@ -82,7 +82,7 @@ fun NotesCard(
         Modifier
             .fillMaxWidth()
             .notesPaper()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(22.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(R.string.call_notes), color = g.soft, fontSize = 13.sp)

@@ -80,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -171,8 +172,7 @@ fun RingingScreen(
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     // Measured as it is laid out, so the person can stand between the name and the buttons.
     var nameBottom by remember { mutableFloatStateOf(Float.NaN) }
-    var nameLine by remember { mutableIntStateOf(0) }
-    var stackHeight by remember { mutableFloatStateOf(0f) }
+    var stackBottom by remember { mutableFloatStateOf(Float.NaN) }
     var cardTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
@@ -183,9 +183,6 @@ fun RingingScreen(
 
             fun Dp.px() = with(density) { toPx() }
             val inner = w * TEXT_WIDTH
-            // A long stack of lines above the name, or a tall status bar, moves the name down; nothing else does.
-            val headerY = h * HEADER_Y
-            val down = maxOf(0f, bars.calculateTopPadding().px() + 6.dp.px() - (headerY - 14.dp.px() - stackHeight))
             val lift = maxOf(0f, bars.calculateBottomPadding().px() + 8.dp.px() - h * (1f - DOCK_LOWEST))
             val keysY = h * KEYS_Y - lift
             val labelsY = h * LABELS_Y - lift
@@ -194,63 +191,36 @@ fun RingingScreen(
             val decline = w * DECLINE_W
             val hasCard = words.note != null || words.clue != null || (replying && words.replies.isNotEmpty())
             val controlsTop = if (!hasCard || cardTop.isNaN()) keysY - decline / 2f else cardTop
-            val poster = look.poster
-            if (poster != null && !nameBottom.isNaN()) {
-                val cutout = poster.cutout
-                if (cutout != null) {
-                    // iOS 27: the head rises into the name, and the shoulders fade behind the buttons.
-                    StandingPerson(cutout, top = nameBottom - nameLine * HEAD_INTO_NAME, bottom = controlsTop + FADE_UNDER_BUTTONS_PX)
-                } else {
-                    LargePhoto(poster, top = nameBottom, bottom = controlsTop - 12.dp.px())
-                }
-            }
-            Spot(w / 2f, headerY + down - 14.dp.px(), ay = 1f, maxWidth = inner, onPlaced = { t, b -> stackHeight = b - t }) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (locked) LockedLine(g)
-                    words.onLine?.let { OnLinePill(it, g) }
-                    if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
-                    words.line?.let {
-                        Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
-                    }
-                }
-            }
-            Spot(w / 2f, headerY + down, maxWidth = inner) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        words.header,
-                        Modifier.weight(1f, fill = false),
-                        color = g.soft,
-                        fontSize = HEADER_SIZE.sp,
-                        lineHeight = (HEADER_SIZE * 1.2f).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    call.sim?.let { SimLabel(it, g.soft) }
-                }
-            }
+            TopRow(w, h * ROW_Y, words.header, call.sim, g)
             val shown =
                 if (known || words.kind == CallerKind.Locked) {
                     title
                 } else {
                     call.number?.let { numberLines(it).joinToString(" ") } ?: title
                 }
-            Spot(w / 2f, h * NAME_Y + down, maxWidth = inner, onPlaced = { _, b -> nameBottom = b }) {
-                Text(
-                    shown,
-                    Modifier.semantics { heading() },
-                    color = g.text.copy(alpha = if (known) 0.92f else 1f),
-                    fontSize = NAME_SIZE.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = (NAME_SIZE * 1.15f).sp,
-                    letterSpacing = (-0.01).em,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { r -> nameLine = (r.getLineBottom(r.lineCount - 1) - r.getLineTop(r.lineCount - 1)).roundToInt() },
-                )
+            Spot(w / 2f, h * NAME_Y, maxWidth = w * (1f - 2 * TRACK_LEFT), onPlaced = { _, b -> nameBottom = b }) {
+                CallName(shown, g.text, with(density) { (w * BIG_NAME_RING).toSp() })
+            }
+            // Under the name: the short line ("You talked today"), then anything that says who is calling.
+            val under = if (nameBottom.isNaN()) h * (NAME_Y + 0.035f) else nameBottom
+            Spot(w / 2f, under + 2.dp.px(), ay = 0f, maxWidth = inner, onPlaced = { _, b -> stackBottom = b }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    words.line?.let {
+                        Text(it, color = g.soft, fontSize = 17.sp, lineHeight = 1.3.em, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                    if (locked) LockedLine(g)
+                    words.onLine?.let { OnLinePill(it, g) }
+                    if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
+                }
+            }
+            val poster = look.poster
+            if (poster != null && !stackBottom.isNaN()) {
+                // 1.4.2: the photo in the flower, in the open space between the words and the buttons.
+                val top = stackBottom + 16.dp.px()
+                val floor = controlsTop - 16.dp.px()
+                val side = minOf(w * RING_FLOWER_W, floor - top).coerceAtLeast(0f)
+                val cy = (h * RING_FLOWER_Y).coerceIn(top + side / 2f, maxOf(top + side / 2f, floor - side / 2f))
+                Spot(w / 2f, cy) { FlowerPhoto(poster, with(density) { side.toDp() }) }
             }
             val above = keysY - decline / 2f - 18.dp.px()
             if (hasCard) {
@@ -389,15 +359,25 @@ internal fun SimLabel(
     sim: Sim,
     color: Color,
     modifier: Modifier = Modifier,
+    size: TextUnit = 14.sp,
 ) {
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Box(
-            Modifier.size(17.dp).background(if (sim.index == 0) FirstSim else SecondSim, RoundedCornerShape(6.dp)).clearAndSetSemantics {},
+            Modifier
+                .size((size.value * 1.2f).dp)
+                .background(if (sim.index == 0) FirstSim else SecondSim, RoundedCornerShape((size.value * 0.42f).dp))
+                .clearAndSetSemantics {},
             Alignment.Center,
         ) {
-            Text(sim.label.take(1).uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, lineHeight = 1.em)
+            Text(
+                sim.label.take(1).uppercase(),
+                color = Color.White,
+                fontSize = size * 0.75f,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 1.em,
+            )
         }
-        Text(sim.label, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(sim.label, color = color, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -691,23 +671,24 @@ private fun RowScope.SecondCallButton(
 }
 
 private val CARD = RoundedCornerShape(26.dp)
-private const val NAME_SIZE = 34f
 
 // Measured from the owner's iOS 27 incoming picture, as shares of the screen's width (_W) or height (_Y).
-private const val HEADER_Y = 0.147f
-private const val NAME_Y = 0.188f
+private const val NAME_Y = 0.117f
+private const val ROW_Y = 0.065f
+private const val BIG_NAME_RING = 0.157f
+private const val RING_FLOWER_W = 0.635f
+private const val RING_FLOWER_Y = 0.427f
 private const val KEYS_Y = 0.715f
-private const val LABELS_Y = 0.758f
+private const val LABELS_Y = 0.764f
 private const val DOCK_Y = 0.866f
 private const val DOCK_LOWEST = 0.918f
-private const val SIDE_KEY_W = 0.109f
+private const val SIDE_KEY_W = 0.11f
 private const val DECLINE_W = 0.15f
-private const val TRACK_LEFT = 0.088f
+private const val TRACK_LEFT = 0.102f
 private const val TRACK_H = 0.227f
 private const val KNOB_W = 0.198f
 private const val KNOB_GAP = 0.014f
 private const val TEXT_WIDTH = 0.88f
-private const val HEADER_SIZE = 20f
 private const val KEY_LABEL_SIZE = 15f
 
 /** One sweep of light across "slide to answer", as on iOS. */
@@ -718,12 +699,6 @@ private const val WORDS_FADE = 2f
 private val DOCK = 86.dp
 private val DOCK_PAD = 5.dp
 private val KNOB = 76.dp
-
-/** How much of the name's last line the head rises into, as on iOS 27. */
-private const val HEAD_INTO_NAME = 0.42f
-
-/** The shoulders run this far under the buttons before they fade out. */
-private const val FADE_UNDER_BUTTONS_PX = 120f
 
 /** Apple's warm white knob; the phone on it is green. */
 private val KnobCream = Color(0xFFFBF8EE)

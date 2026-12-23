@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,11 +59,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.BubbleIcons
@@ -72,6 +78,7 @@ import io.github.saif64.bubblephone.design.glass
 import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.keypad.Keys
+import io.github.saif64.bubblephone.phone.Sim
 
 enum class CallControl(
     @param:DrawableRes val icon: Int,
@@ -155,76 +162,72 @@ fun OnCallScreen(
                 with(density) {
                     KeySize(round.toDp(), gap.toDp(), (w * SLOT_W).toDp(), KEY_LABEL, (round * KEY_ICON).toDp())
                 }
-            val headTop = if (chipBottom.isNaN() || (chip == null && ring == null)) h * PERSON_TOP else chipBottom + 10.dp.px()
             val cardsBottom = h * CARD_BOTTOM - lift
             var writing by rememberSaveable(call.id) { mutableStateOf(noting) }
             val hasCards = held != null || keys.isNotEmpty() || notes != null || facts.isNotEmpty()
-            // The cards cover the person's body, never the face: the foot goes as far below the cards' top as iOS's card
-            // is tall, and the person gives way to the small face when there is too little room above the cards.
-            val footTarget =
-                when {
-                    !hasCards || cardsTop.isNaN() -> row1 - round / 2f - 12.dp.px()
-                    else -> minOf(cardsBottom, cardsTop + h * (CARD_BOTTOM - CARD_TOP))
-                }
-            val room = if (hasCards && !cardsTop.isNaN()) cardsTop - headTop else footTarget - headTop
-            val large = photo != null && onKey == null && room >= MIN_PERSON.px()
-            val shown by animateFloatAsState(if (large) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "person")
-            val foot by animateFloatAsState(
-                footTarget,
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-                label = "foot",
-            )
-            if (photo != null && shown > 0f) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
-                    val cutout = photo.cutout
-                    if (cutout !=
-                        null
-                    ) {
-                        StandingPerson(cutout, top = headTop, bottom = foot)
-                    } else {
-                        LargePhoto(photo, top = headTop, bottom = foot)
-                    }
-                }
-            }
-            // The face, the time and the name at the top left, as on iOS.
-            val faceSize = with(density) { (w * FACE_W).toDp() }
-            Spot(w * FACE_X, h * FACE_Y, ax = 0f) { CallerFace(call, title, photo, faceSize) }
-            val textX = w * TEXT_X
-            val textW = w * (1f - TEXT_X) - 20.dp.px()
             val sim = call.sim
-            Spot(textX, h * TIMER_Y, ax = 0f, maxWidth = textW) {
-                Text(
-                    if (sim != null) "$timer · ${sim.label}" else timer,
-                    color = g.soft,
-                    fontSize = TIMER_SIZE.sp,
-                    lineHeight = (TIMER_SIZE * 1.2f).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
-                )
-            }
-            Spot(textX, h * NAME_Y, ax = 0f, maxWidth = textW) {
-                Text(
-                    title,
-                    Modifier.semantics { heading() },
-                    color = g.text,
-                    fontSize = NAME_SIZE.sp,
-                    lineHeight = (NAME_SIZE * 1.2f).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (chip != null || ring != null) {
-                Spot(w * CARD_LEFT, h * PERSON_TOP, ax = 0f, ay = 0f, maxWidth = w * (1f - 2 * CARD_LEFT), onPlaced = { _, b ->
-                    chipBottom =
-                        b
-                }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (chip != null) Chip(chip, g)
-                        if (ring != null) RingLine(ring, g)
+            val status = if (call.phase == Phase.Held) stringResource(R.string.call_on_hold) else timer
+            var nameBottom by remember { mutableFloatStateOf(Float.NaN) }
+            val headTop: Float
+            if (onKey == null) {
+                // 1.4.2 (the owner's pick): what is happening at the top left and the SIM at the top right, the name
+                // large in the middle, and the photo in the flower under it.
+                TopRow(w, h * ROW_Y, status, sim, g)
+                Spot(w / 2f, h * BIG_NAME_Y, maxWidth = w * (CARD_RIGHT - CARD_LEFT), onPlaced = { _, b -> nameBottom = b }) {
+                    CallName(title, g.text, with(density) { (w * BIG_NAME).toSp() })
+                }
+                val under = if (nameBottom.isNaN()) h * (BIG_NAME_Y + 0.03f) else nameBottom
+                if (chip != null || ring != null) {
+                    Spot(w / 2f, under + 6.dp.px(), ay = 0f, maxWidth = w * (CARD_RIGHT - CARD_LEFT), onPlaced = {
+                        _,
+                        b,
+                        ->
+                        chipBottom = b
+                    }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (chip != null) Chip(chip, g)
+                            if (ring != null) RingLine(ring, g)
+                        }
                     }
                 }
+                headTop = if ((chip != null || ring != null) && !chipBottom.isNaN()) chipBottom + 8.dp.px() else under + 8.dp.px()
+                if (photo != null) {
+                    // The lowest petal may sit just behind the frosted card, as in the owner's pick.
+                    val floor = if (hasCards && !cardsTop.isNaN()) cardsTop + h * UNDER_CARD else row1 - round / 2f - 16.dp.px()
+                    val side = minOf(w * FLOWER_W, floor - headTop).coerceAtLeast(0f)
+                    val cy = (h * FLOWER_Y).coerceIn(headTop + side / 2f, maxOf(headTop + side / 2f, floor - side / 2f))
+                    Spot(w / 2f, cy) { FlowerPhoto(photo, with(density) { side.toDp() }) }
+                }
+            } else {
+                // The keys open: the small face, the time and the name at the top left, as on iOS.
+                val faceSize = with(density) { (w * FACE_W).toDp() }
+                Spot(w * FACE_X, h * FACE_Y, ax = 0f) { CallerFace(call, title, photo, faceSize) }
+                val textX = w * TEXT_X
+                val textW = w * (1f - TEXT_X) - 20.dp.px()
+                Spot(textX, h * TIMER_Y, ax = 0f, maxWidth = textW) {
+                    Text(
+                        if (sim != null) "$status · ${sim.label}" else status,
+                        color = g.soft,
+                        fontSize = TIMER_SIZE.sp,
+                        lineHeight = (TIMER_SIZE * 1.2f).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+                    )
+                }
+                Spot(textX, h * NAME_Y, ax = 0f, maxWidth = textW) {
+                    Text(
+                        title,
+                        Modifier.semantics { heading() },
+                        color = g.text,
+                        fontSize = NAME_SIZE.sp,
+                        lineHeight = (NAME_SIZE * 1.2f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                headTop = h * PERSON_TOP
             }
             CompositionLocalProvider(LocalKeySize provides keySize) {
                 if (onKey != null) {
@@ -299,6 +302,69 @@ fun OnCallScreen(
         }
     }
 }
+
+/**
+ * What is happening on the left (Calling, the time, On hold) and the SIM on the right, each lined up with the card's
+ * edges, on one line at [y]; either shortens before they could meet. No SIM shows with one SIM.
+ */
+@Composable
+internal fun TopRow(
+    w: Float,
+    y: Float,
+    status: String,
+    sim: Sim?,
+    g: GlassColors,
+) {
+    Spot(w * CARD_LEFT, y, ax = 0f, maxWidth = w * if (sim != null) 0.46f else 0.8f) {
+        Text(
+            status,
+            color = g.soft,
+            fontSize = ROW_SIZE.sp,
+            lineHeight = (ROW_SIZE * 1.2f).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+        )
+    }
+    if (sim != null) {
+        Spot(w * CARD_RIGHT, y, ax = 1f, maxWidth = w * 0.3f) { SimLabel(sim, g.text, size = ROW_SIZE.sp) }
+    }
+}
+
+/**
+ * Nunito Black (OFL-1.1, `assets/licenses/LICENSE-nunito.txt`), for the caller's name on the call screens only (the
+ * owner's pick, 1.4.2). It has Latin letters only; a Bangla name falls back to the phone's own bold font.
+ */
+private val NameFont = FontFamily(Font(R.font.nunito_black, FontWeight.Black))
+
+/** The caller's name, large and heavy, on one line: a long one shrinks to fit, down to 60%, then ends in "...". */
+@Composable
+internal fun CallName(
+    text: String,
+    color: Color,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
+) {
+    BasicText(
+        text,
+        modifier.semantics { heading() },
+        style =
+            BubbleType.Default.copy(
+                color = color,
+                fontFamily = NameFont,
+                fontWeight = FontWeight.Black,
+                fontSize = size,
+                lineHeight = 1.15.em,
+                letterSpacing = (-0.02).em,
+                textAlign = TextAlign.Center,
+            ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.6f, maxFontSize = size, stepSize = 1.sp),
+    )
+}
+
+private const val ROW_SIZE = 19f
 
 /** Closes the notes and brings the information card back. */
 @Composable
@@ -820,14 +886,19 @@ private const val TEXT_X = 0.288f
 private const val TIMER_Y = 0.125f
 private const val NAME_Y = 0.159f
 private const val CARD_LEFT = 0.102f
-private const val CARD_RIGHT = 0.899f
+private const val CARD_RIGHT = 0.898f
 private const val CARD_TOP = 0.423f
 private const val CARD_BOTTOM = 0.622f
 private const val PERSON_TOP = 0.195f
+
+// 1.4.2, from the owner's pick (flower-final): the status and SIM row, the large name and the flower, as shares.
+private const val ROW_Y = 0.065f
+private const val BIG_NAME_Y = 0.117f
+private const val BIG_NAME = 0.157f
+private const val FLOWER_W = 0.62f
+private const val FLOWER_Y = 0.297f
+private const val UNDER_CARD = 0.02f
 private const val KEYPAD_W = 0.8f
 private val KEY_LABEL = 15.sp
 private const val NAME_SIZE = 33f
 private const val TIMER_SIZE = 22f
-
-/** Less room than this between the name and the cards, and the small face shows instead of the large person. */
-private val MIN_PERSON = 150.dp
