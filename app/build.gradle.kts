@@ -64,8 +64,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // MAJOR*10000 + MINOR*100 + PATCH (RELEASING.md).
-        versionCode = 10400
-        versionName = "1.4.0"
+        versionCode = 10401
+        versionName = "1.4.1"
     }
 
     signingConfigs {

@@ -225,7 +225,7 @@ fun RingingScreen(
                 // iOS 27: the head rises into the name, and the shoulders fade behind the buttons.
                 StandingPerson(cutout, top = nameBottom - nameLine * HEAD_INTO_NAME, bottom = controlsTop + FADE_UNDER_BUTTONS_PX)
             } else {
-                MiddlePortrait(poster, top = nameBottom, bottom = controlsTop)
+                LargePhoto(poster, top = nameBottom, bottom = controlsTop)
             }
         }
         Column(
@@ -284,62 +284,6 @@ fun RingingScreen(
                 }
                 AnswerDock(onAnswer, g, Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp))
             }
-        }
-    }
-}
-
-/** The cut-out person, as large as the room allows without enlarging a photo pixel past [MAX_ENLARGE]. */
-@Composable
-private fun StandingPerson(
-    cutout: Cutout,
-    top: Float,
-    bottom: Float,
-) {
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val image = cutout.image
-        val roomW = constraints.maxWidth * 0.94f
-        val roomH = (bottom - top).coerceAtLeast(1f)
-        val k = minOf(MAX_ENLARGE, roomW / image.width, roomH / image.height)
-        val w = image.width * k
-        val h = image.height * k
-        Image(
-            image,
-            contentDescription = null,
-            Modifier
-                // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
-                .offset { IntOffset((constraints.maxWidth / 2f - w * cutout.headX).roundToInt(), top.roundToInt()) }
-                .size(with(density) { w.toDp() }, with(density) { h.toDp() })
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.verticalGradient(0.68f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
-                }.clearAndSetSemantics {},
-            contentScale = ContentScale.FillBounds,
-            filterQuality = FilterQuality.High,
-        )
-    }
-}
-
-/** The sharp circle (or soft square for a group) in the room between the name and the buttons. */
-@Composable
-private fun MiddlePortrait(
-    poster: PosterPhoto,
-    top: Float,
-    bottom: Float,
-) {
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val gap = with(density) { (bottom - top).coerceAtLeast(0f).toDp() }
-        val width = maxWidth
-        Box(
-            Modifier
-                .offset { IntOffset(0, top.roundToInt()) }
-                .size(width, gap)
-                .padding(vertical = 16.dp),
-            Alignment.Center,
-        ) {
-            Portrait(poster, minOf(width * 0.74f, PORTRAIT_MAX), gap - 32.dp)
         }
     }
 }
@@ -683,7 +627,6 @@ private val SIDE_SLOT = 76.dp
 private val DOCK = 86.dp
 private val DOCK_PAD = 5.dp
 private val KNOB = 76.dp
-private val PORTRAIT_MAX = 300.dp
 
 /** How much of the name's last line the head rises into, as on iOS 27. */
 private const val HEAD_INTO_NAME = 0.42f

@@ -577,6 +577,80 @@ class CallScreenshotTest {
         return posterPhotoOf(bitmap, faces, cutout)
     }
 
+    /** Calling someone with a photo and a cut-out: the person stands large between the name and the buttons. */
+    @Test
+    fun talking_cutout_night() = talking(astronaut(cut = true), ThemeMode.Night)
+
+    @Test
+    fun talking_cutout_day() = talking(astronaut(cut = true), ThemeMode.Day)
+
+    /** No cut-out yet: the sharp photo itself, large, its edges fading into the blur; never a small circle. */
+    @Test
+    fun talking_photo_night() = talking(astronaut(cut = false), ThemeMode.Night)
+
+    @Test
+    fun talking_photo_day() = talking(astronaut(cut = false), ThemeMode.Day)
+
+    /** A small stored photo stays as large as it stays sharp. */
+    @Test
+    fun talking_small_photo_day() = talking(photoIn("nusrat"), ThemeMode.Day, name = "Nusrat")
+
+    /** With the notes and an older note open, the person moves up and shrinks instead of being covered. */
+    @Test
+    fun talking_notes_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true)
+
+    @Test
+    fun talking_notes_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true)
+
+    /** The keys open: the person steps aside for the small face at the top left. */
+    @Test
+    fun talking_keypad_day() = talking(astronaut(cut = true), ThemeMode.Day, keypad = true)
+
+    private fun talking(
+        photo: PosterPhoto,
+        mode: ThemeMode,
+        name: String = ASTRONAUT,
+        notes: Boolean = false,
+        keypad: Boolean = false,
+    ) = compose.snap(mode = mode) {
+        OnCallScreen(
+            title = name,
+            call = call(name, CallPalette.Sky).copy(phase = Phase.Active),
+            timer = "01:24",
+            chip = null,
+            on = if (keypad) setOf(CallControl.Keypad) else emptySet(),
+            off = emptySet(),
+            held = null,
+            keys = emptyList(),
+            routes = PHONE_SPEAKER,
+            route = AudioRoute.Earpiece,
+            onControl = {},
+            onRoute = {},
+            onSwap = {},
+            onMerge = {},
+            onPressAgain = {},
+            onLater = {},
+            onEnd = {},
+            onKey = if (keypad) ({ _ -> }) else null,
+            photo = photo,
+            notes =
+                if (notes) {
+                    {
+                        NotesCard(
+                            emptyList(),
+                            "Ask about the launch date",
+                            {},
+                            {},
+                            key = 1,
+                            last = "Bring the flight plan" to "Your note from the call on Monday 21 December",
+                        )
+                    }
+                } else {
+                    null
+                },
+        )
+    }
+
     /** A saved contact ringing with [photo]: the ringing screen as Saif sees it on a locked phone. */
     private fun poster(
         photo: PosterPhoto,

@@ -56,6 +56,15 @@ island, and pulling the island down opens a call sheet with End, Mute, Speaker, 
 full screen: the Poster, with the photo or the caller's colour filling the screen, the name large, Remind me, Decline and
 Message above an iOS-style slide to answer, and glass round buttons while you talk. The owner merges and pushes `v1.3.0`.
 
+## v1.4.1 (23 Dec 2026)
+
+Calling and during a call, a contact's photo is again the main thing on the screen: the cut-out person stands large and
+sharp between the name and the notes, or, before a cut-out exists, the sharp photo itself, large with its edges fading
+into the blur (never stretched, at most 1.25x). The incoming screen uses the same large photo in place of the circle.
+Calls you make now get their cut-out too, once per photo, a moment after the call screen settles. The person moves up
+and shrinks smoothly when the notes grow, and gives way to the small face when the keys are open. The day veil is
+lighter (0.3 to 0.42 white), so the photo's colours show.
+
 ## v1.4.0 (23 Dec 2026)
 
 Incoming call in iOS 27's layout, from the owner's pictures (ADR-015): name centred and large, the person sharp on a

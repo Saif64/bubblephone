@@ -2,6 +2,9 @@ package io.github.saif64.bubblephone.call
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +33,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,7 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -120,44 +129,68 @@ fun OnCallScreen(
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val top = bars.calculateTopPadding()
     val bottom = maxOf(24.dp, bars.calculateBottomPadding() + 16.dp)
-    Box(Modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    var origin by remember { mutableFloatStateOf(0f) }
+    var headerBottom by remember { mutableFloatStateOf(Float.NaN) }
+    var cardsTop by remember { mutableFloatStateOf(Float.NaN) }
+    val room = cardsTop - headerBottom
+    // The person is the main thing on the screen, large and sharp between the name and the cards, unless the keys are
+    // open or the notes leave too little room; then the small face at the top left stands in for it.
+    val large = photo != null && onKey == null && (room.isNaN() || room >= with(density) { MIN_PERSON.toPx() })
+    val shown by animateFloatAsState(if (large) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "person")
+    // The notes growing or the keyboard rising moves the person's foot up smoothly instead of covering the face.
+    val foot by animateFloatAsState(
+        if (cardsTop.isNaN()) 0f else cardsTop - origin,
+        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "foot",
+    )
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot().y }) {
         PosterGround(call, title, look, theme, dim = true)
-        Column(Modifier.fillMaxSize().padding(top = top + 18.dp, bottom = bottom)) {
-            // iOS 27: the face small at the top left, the time over the name beside it.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                Arrangement.spacedBy(14.dp),
-                Alignment.CenterVertically,
-            ) {
-                CallerFace(call, title, photo, if (onKey != null) FACE_SMALL else FACE)
-                Column(Modifier.weight(1f)) {
-                    val sim = call.sim
-                    Text(
-                        if (sim != null) "$timer · ${sim.label}" else timer,
-                        color = g.soft,
-                        fontSize = 17.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
-                    )
-                    Text(
-                        title,
-                        Modifier.semantics { heading() },
-                        color = g.text,
-                        fontSize = if (onKey != null) KEYPAD_NAME_SIZE.sp else NAME_SIZE.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+        if (photo != null && shown > 0f && !headerBottom.isNaN() && !cardsTop.isNaN()) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
+                val head = headerBottom - origin + with(density) { 10.dp.toPx() }
+                val cutout = photo.cutout
+                if (cutout != null) StandingPerson(cutout, top = head, bottom = foot) else LargePhoto(photo, top = head, bottom = foot)
             }
-            if (chip != null || ring != null) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
-                    Arrangement.spacedBy(8.dp),
+        }
+        Column(Modifier.fillMaxSize().padding(top = top + 18.dp, bottom = bottom)) {
+            // iOS 27: the time over the name at the top left, beside the face when the large photo isn't showing.
+            Column(Modifier.onGloballyPositioned { headerBottom = it.positionInRoot().y + it.size.height }) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    Arrangement.spacedBy(14.dp),
+                    Alignment.CenterVertically,
                 ) {
-                    if (chip != null) Chip(chip, g)
-                    if (ring != null) RingLine(ring, g)
+                    if (!large) CallerFace(call, title, photo, if (onKey != null) FACE_SMALL else FACE)
+                    Column(Modifier.weight(1f)) {
+                        val sim = call.sim
+                        Text(
+                            if (sim != null) "$timer · ${sim.label}" else timer,
+                            color = g.soft,
+                            fontSize = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+                        )
+                        Text(
+                            title,
+                            Modifier.semantics { heading() },
+                            color = g.text,
+                            fontSize = if (onKey != null) KEYPAD_NAME_SIZE.sp else NAME_SIZE.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (chip != null || ring != null) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (chip != null) Chip(chip, g)
+                        if (ring != null) RingLine(ring, g)
+                    }
                 }
             }
             // The glass cards sit just above the buttons, as iOS's info card does.
@@ -168,15 +201,21 @@ fun OnCallScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 14.dp, bottom = 22.dp),
-                Arrangement.spacedBy(12.dp, Alignment.Bottom),
+                Arrangement.Bottom,
                 Alignment.CenterHorizontally,
             ) {
-                if (held != null) HeldBar(held, g, onSwap, onMerge)
-                if (onKey != null) {
-                    Keys(g.button, g.edge, g.text, g.soft, onKey)
-                } else {
-                    if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
-                    notes?.invoke()
+                Column(
+                    Modifier.fillMaxWidth().onGloballyPositioned { cardsTop = it.positionInRoot().y },
+                    Arrangement.spacedBy(12.dp),
+                    Alignment.CenterHorizontally,
+                ) {
+                    if (held != null) HeldBar(held, g, onSwap, onMerge)
+                    if (onKey != null) {
+                        Keys(g.button, g.edge, g.text, g.soft, onKey)
+                    } else {
+                        if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
+                        notes?.invoke()
+                    }
                 }
             }
             val end: @Composable () -> Unit = {
@@ -666,3 +705,6 @@ private val ROUND_SLOT = 84.dp
 private val ICON = 28.dp
 private val FACE = 60.dp
 private val FACE_SMALL = 44.dp
+
+/** Less room than this between the name and the cards, and the small face shows instead of the large person. */
+private val MIN_PERSON = 150.dp

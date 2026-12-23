@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -147,6 +148,9 @@ private data class Showing(
     val ringing: LiveCall?,
     val current: LiveCall?,
 )
+
+/** The call screen's own motion is over by then. */
+private const val CUTOUT_AFTER_MS = 1500L
 
 private const val STAGE_DAMPING = 0.86f
 private const val STAGE_STIFFNESS = 320f
@@ -318,6 +322,15 @@ private fun OnTheLine(
     var replayed by rememberSaveable(call.id) { mutableStateOf(false) }
     val minutesSoFar = ((elapsed + 59_999) / 60_000).toInt()
     val packLeft = info.packLeft?.let { (it - minutesSoFar).coerceAtLeast(0) }
+    val linePhoto = (call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }
+    // A call you make never rings here, so its cut-out is made once the call screen has settled, a single time per photo
+    // (about 60 ms on a recent phone), and shows as soon as it is ready.
+    LaunchedEffect(linePhoto) {
+        if (linePhoto != null) {
+            delay(CUTOUT_AFTER_MS)
+            CutoutWork.after(context, linePhoto)
+        }
+    }
     OnCallScreen(
         title = call.title(context),
         call = call,
@@ -344,7 +357,7 @@ private fun OnTheLine(
             ),
         held = other?.let { HeldCall(it.title(context), clock(heldFor / 1000).removePrefix("0"), call.canMerge || it.canMerge) },
         keys = if (replayed || locked) emptyList() else info.keys,
-        photo = rememberPosterPhoto((call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }),
+        photo = rememberPosterPhoto(linePhoto),
         ring = info.lastTalk?.takeIf { call.activeSince != null && it.seconds > 0 }?.let { elapsed / (it.seconds * 1000f) },
         routes = state.routes,
         route = if (state.route == AudioRoute.Wired) AudioRoute.Wired else state.route,

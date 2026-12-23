@@ -6,22 +6,35 @@ import android.graphics.BitmapFactory
 import android.media.FaceDetector
 import android.net.Uri
 import android.util.LruCache
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +48,7 @@ import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -301,17 +315,22 @@ internal object Ready : LruCache<String, PosterPhoto>(12 * 1024 * 1024) {
 @Composable
 internal fun rememberPosterPhoto(uri: String?): PosterPhoto? {
     val context = LocalContext.current
-    val ready by key(uri) {
-        produceState(uri?.let(Ready::get)) {
+    val made by CutoutWork.made.collectAsState()
+    // When a cut-out is made while the photo shows, the photo already showing stays until the new one is ready.
+    var last by remember(uri) { mutableStateOf<PosterPhoto?>(null) }
+    val ready by key(uri, made) {
+        produceState(uri?.let(Ready::get) ?: last) {
+            if (uri == null || Ready.get(uri) != null) return@produceState
             if (uri == null || value != null) return@produceState
             value =
                 withContext(Dispatchers.Default) {
                     runCatching {
                         decode(context, uri.toUri())?.let { posterPhotoOf(it, cutout = Cutouts.saved(context, uri)) }
                     }.getOrNull()
-                }?.also { Ready.put(uri, it) }
+                }?.also { Ready.put(uri, it) } ?: value
         }
     }
+    last = ready
     return ready
 }
 
@@ -362,6 +381,110 @@ internal fun Portrait(
     )
 }
 
+/** The cut-out person, as large as the room allows without enlarging a photo pixel past [MAX_ENLARGE]. */
+@Composable
+internal fun StandingPerson(
+    cutout: Cutout,
+    top: Float,
+    bottom: Float,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val image = cutout.image
+        val roomW = constraints.maxWidth * 0.94f
+        val roomH = (bottom - top).coerceAtLeast(1f)
+        val k = minOf(MAX_ENLARGE, roomW / image.width, roomH / image.height)
+        val w = image.width * k
+        val h = image.height * k
+        Image(
+            image,
+            contentDescription = null,
+            Modifier
+                // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
+                .offset { IntOffset((constraints.maxWidth / 2f - w * cutout.headX).roundToInt(), top.roundToInt()) }
+                .size(with(density) { w.toDp() }, with(density) { h.toDp() })
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0.68f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }.clearAndSetSemantics {},
+            contentScale = ContentScale.FillBounds,
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+/**
+ * The photo itself, large and sharp, while there is no cut-out yet: the part around the face, as big as the room between
+ * [top] and [bottom] (screen pixels) allows without passing [MAX_ENLARGE], its edges fading into the blur so it reads as
+ * the person on the ground and not as a pasted rectangle. A small photo stays as large as it stays sharp.
+ */
+@Composable
+internal fun LargePhoto(
+    poster: PosterPhoto,
+    top: Float,
+    bottom: Float,
+) {
+    val photo = poster.photo
+    val f = poster.frame
+    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
+        val roomW = size.width * ROOM_WIDTH
+        val roomH = (bottom - top).coerceAtLeast(1f)
+        // The part of the photo to show: the room's shape, kept between a tall portrait and a square.
+        val aspect = (roomW / roomH).coerceIn(TALLEST, WIDEST)
+        val cropW = min(photo.width.toFloat(), photo.height * aspect)
+        val cropH = cropW / aspect
+        val faceX = f.left + f.width / 2f
+        val faceY = f.top + f.height / 2f
+        val srcLeft = (faceX - cropW / 2f).coerceIn(0f, photo.width - cropW)
+        val srcTop = (faceY - cropH * FACE_HEIGHT).coerceIn(0f, photo.height - cropH)
+        val k = minOf(MAX_ENLARGE, roomW / cropW, roomH / cropH)
+        val w = cropW * k
+        val h = cropH * k
+        val left = (size.width - w) / 2f
+        val y = top + (roomH - h) * SINK
+        drawImage(
+            photo,
+            srcOffset = IntOffset(srcLeft.roundToInt(), srcTop.roundToInt()),
+            srcSize = IntSize(cropW.roundToInt(), cropH.roundToInt()),
+            dstOffset = IntOffset(left.roundToInt(), y.roundToInt()),
+            dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+            filterQuality = FilterQuality.High,
+        )
+        // Soft on all four sides, softest at the foot, as the cut-out fades into the buttons.
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                EDGE to Color.Black,
+                FOOT to Color.Black,
+                1f to Color.Transparent,
+                startY = y,
+                endY = y + h,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+        drawRect(
+            Brush.horizontalGradient(
+                0f to Color.Transparent,
+                EDGE to Color.Black,
+                1f - EDGE to Color.Black,
+                1f to Color.Transparent,
+                startX = left,
+                endX = left + w,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }
+}
+
+private const val ROOM_WIDTH = 0.94f
+private const val TALLEST = 0.7f
+private const val WIDEST = 1f
+private const val FACE_HEIGHT = 0.42f
+private const val SINK = 0.3f
+private const val EDGE = 0.14f
+private const val FOOT = 0.7f
+
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f
 private val SQUARE_ISH = 0.8f..1.25f
@@ -395,7 +518,11 @@ internal object CutoutWork {
                 }
                 Cutouts.make(app, uri, bitmap)
                 Ready.remove(uri)
+                made.value = made.value + 1
             }
         }
     }
+
+    /** Counts cut-outs made, so a screen showing that photo now picks its cut-out up without waiting for the next call. */
+    val made = MutableStateFlow(0)
 }
