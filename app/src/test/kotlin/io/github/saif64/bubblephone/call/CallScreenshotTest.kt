@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.telecom.PhoneAccountHandle
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.data.ContactInfo
@@ -211,6 +212,18 @@ class CallScreenshotTest {
     /** No person, a landscape: a 4:3 picture from the middle. */
     @Test
     fun photo_no_person() = poster(landscape())
+
+    /** A real photo (NASA, public domain) with the cut-out the model made of it: iOS 27's head in front of the name. */
+    @Test
+    fun photo_real_cutout() = poster(astronaut(cut = true))
+
+    /** The same photo before its cut-out is made, or with no clear person: the sharp circle. */
+    @Test
+    fun photo_real_circle() = poster(astronaut(cut = false))
+
+    /** The cut-out by day. */
+    @Test
+    fun photo_real_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day)
 
     /** The same small photo by day: dark words on a pale blur. */
     @Test
@@ -556,6 +569,22 @@ class CallScreenshotTest {
         c.drawOval(-300f, 700f, 1100f, 1700f, Paint().apply { color = 0xFF3F7D5B.toInt() })
         c.drawOval(600f, 760f, 2000f, 1800f, Paint().apply { color = 0xFF2C5E45.toInt() })
         return posterPhotoOf(bitmap, emptyList())
+    }
+
+    /**
+     * The astronaut photo from scikit-image (NASA, public domain), 512 px, with the mask MediaPipe's selfie model
+     * gave for it on a computer, cut by the app's own code.
+     */
+    private fun astronaut(cut: Boolean): PosterPhoto {
+        val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/astronaut.png")
+        val faces = listOf(Face(223f, 122f, 45f))
+        if (!cut) return posterPhotoOf(bitmap, faces)
+        val m = BitmapFactory.decodeFile("src/test/resources/faces/astronaut-mask.png")
+        val px = IntArray(SIDE * SIDE)
+        m.getPixels(px, 0, SIDE, 0, 0, SIDE, SIDE)
+        val mask = FloatArray(px.size) { ((px[it] shr 16) and 0xFF) / 255f }
+        val cutout = cutoutBitmap(bitmap, mask)?.let { Cutout(it.asImageBitmap()) }
+        return posterPhotoOf(bitmap, faces, cutout)
     }
 
     /** A saved contact ringing with [photo]: the ringing screen as Saif sees it on a locked phone. */

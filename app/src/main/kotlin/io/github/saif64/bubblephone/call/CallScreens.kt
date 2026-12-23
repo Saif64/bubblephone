@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -93,10 +94,13 @@ fun CallScreen(
         when {
             ringing != null -> {
                 val hidden = locked && settings.hideNames
+                val ringPhoto = (ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }
+                // Once the ringing stops, the person is cut out of the photo for the next call, never while it rings.
+                DisposableEffect(ringPhoto) { onDispose { ringPhoto?.let { CutoutWork.after(context, it) } } }
                 RingingScreen(
                     title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
                     call = if (hidden) ringing.copy(number = null) else ringing,
-                    photo = rememberPosterPhoto((ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }),
+                    photo = rememberPosterPhoto(ringPhoto),
                     words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
                     onAnswer = { calls.answer(ringing.id) },
                     onDecline = { calls.decline(ringing.id) },
