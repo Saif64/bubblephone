@@ -432,8 +432,11 @@ internal fun LargePhoto(
         val roomH = (bottom - top).coerceAtLeast(1f)
         // The part of the photo to show: the room's shape, kept between a tall portrait and a square.
         val aspect = (roomW / roomH).coerceIn(TALLEST, WIDEST)
-        val cropW = min(photo.width.toFloat(), photo.height * aspect)
-        val cropH = cropW / aspect
+        // One face: the room's shape around it. A group: the whole group with a margin, so nobody is cut in half.
+        val cropW =
+            if (f.round) min(photo.width.toFloat(), photo.height * aspect) else min(photo.width.toFloat(), f.width * GROUP_MARGIN)
+        val cropH =
+            if (f.round) cropW / aspect else min(photo.height.toFloat(), f.height * GROUP_MARGIN)
         val faceX = f.left + f.width / 2f
         val faceY = f.top + f.height / 2f
         val srcLeft = (faceX - cropW / 2f).coerceIn(0f, photo.width - cropW)
@@ -482,7 +485,8 @@ private const val TALLEST = 0.7f
 private const val WIDEST = 1f
 private const val FACE_HEIGHT = 0.42f
 private const val SINK = 0.3f
-private const val EDGE = 0.14f
+private const val EDGE = 0.18f
+private const val GROUP_MARGIN = 1.16f
 private const val FOOT = 0.7f
 
 /** Head and shoulders are about this many eye-distances across. */
