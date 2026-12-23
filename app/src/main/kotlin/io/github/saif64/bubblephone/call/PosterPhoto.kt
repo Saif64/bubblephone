@@ -193,31 +193,46 @@ internal fun backdropOf(bitmap: Bitmap): Bitmap {
     val small = Bitmap.createScaledBitmap(bitmap, w, h, true).copy(Bitmap.Config.ARGB_8888, true)
     val px = IntArray(w * h)
     small.getPixels(px, 0, w, 0, 0, w, h)
-    repeat(3) { boxBlur(px, w, h, BLUR_RADIUS) }
     for (i in px.indices) px[i] = noPink(px[i])
+    repeat(3) { boxBlur(px, w, h, BLUR_RADIUS) }
     small.setPixels(px, 0, w, 0, 0, w, h)
     return small
 }
 
 /**
- * The owner's rule is no pink, ever. A blur of a red or orange photo turns pink under the day veil, and a pale red is
- * pink whatever its strength, so reds, oranges and magentas turn amber and keep under a third of their colour: the
- * ground reads warm beige, never pink. Yellows, greens and blues stay as they are.
+ * The owner's rule is no pink, ever. A blur of a red or magenta photo turns pink under the day veil, so those hues move
+ * toward amber and lose some colour before the blur. The move fades in smoothly (from 280 to 300 degrees and from 30
+ * down to 10), so neighbouring pixels never jump and no outline appears; skin and brown hair, around 20 to 35 degrees,
+ * keep most of their warmth. Yellows, greens and blues stay as they are.
  */
 internal fun noPink(argb: Int): Int {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(argb, hsv)
-    val h = hsv[0]
-    if (h >= PINK_FROM || h < ORANGE_TO) {
-        hsv[0] = AMBER
-        hsv[1] *= PINK_KEEP
-    }
+    val w = pinkWeight(hsv[0])
+    if (w <= 0f) return argb
+    val toAmber = ((AMBER - hsv[0] + 540f) % 360f) - 180f
+    hsv[0] = (hsv[0] + w * toAmber + 360f) % 360f
+    hsv[1] *= 1f - PINK_DROP * w
     return android.graphics.Color.HSVToColor(argb ushr 24, hsv)
 }
 
+/** How much of the move toward amber a hue gets: 1 from magenta through red, 0 outside, smooth in between. */
+internal fun pinkWeight(hue: Float): Float = if (hue >= 180f) smooth(PINK_FROM, PINK_FULL, hue) else 1f - smooth(RED_FULL, ORANGE_TO, hue)
+
+private fun smooth(
+    from: Float,
+    to: Float,
+    x: Float,
+): Float {
+    val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 private const val PINK_FROM = 280f
-private const val ORANGE_TO = 40f
-private const val PINK_KEEP = 0.3f
+private const val PINK_FULL = 300f
+private const val RED_FULL = 10f
+private const val ORANGE_TO = 30f
+private const val PINK_DROP = 0.45f
 private const val AMBER = 38f
 
 /** One horizontal and one vertical running-sum blur, in place. */
@@ -324,6 +339,7 @@ internal fun Portrait(
     maxWidth: Dp,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
+    shadow: Boolean = true,
 ) {
     val f = poster.frame
     val painter =
@@ -340,7 +356,7 @@ internal fun Portrait(
         modifier
             .clearAndSetSemantics {}
             .size((f.width * k / density).dp, (f.height * k / density).dp)
-            .shadow(18.dp, shape, clip = false)
+            .then(if (shadow) Modifier.shadow(18.dp, shape, clip = false) else Modifier)
             .clip(shape),
         contentScale = ContentScale.Crop,
     )
@@ -373,7 +389,10 @@ internal object CutoutWork {
         scope.launch {
             runCatching {
                 val bitmap = decode(app, uri.toUri()) ?: return@launch
-                if (findFaces(bitmap).size > 1) return@launch
+                if (findFaces(bitmap).size > 1) {
+                    Cutouts.none(app, uri)
+                    return@launch
+                }
                 Cutouts.make(app, uri, bitmap)
                 Ready.remove(uri)
             }

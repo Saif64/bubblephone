@@ -573,7 +573,7 @@ class CallScreenshotTest {
         val px = IntArray(MODEL_SIDE * MODEL_SIDE)
         m.getPixels(px, 0, MODEL_SIDE, 0, 0, MODEL_SIDE, MODEL_SIDE)
         val mask = FloatArray(px.size) { ((px[it] shr 16) and 0xFF) / 255f }
-        val cutout = cutoutBitmap(bitmap, mask)?.let { Cutout(it.asImageBitmap()) }
+        val cutout = cutoutBitmap(bitmap, mask)?.let { cutoutOf(it) }
         return posterPhotoOf(bitmap, faces, cutout)
     }
 

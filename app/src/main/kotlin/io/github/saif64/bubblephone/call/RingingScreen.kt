@@ -1,6 +1,11 @@
 package io.github.saif64.bubblephone.call
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -277,7 +282,7 @@ fun RingingScreen(
                         Spacer(Modifier.width(SIDE_SLOT))
                     }
                 }
-                AnswerDock(onAnswer, g, Modifier.padding(horizontal = 10.dp).padding(bottom = 14.dp))
+                AnswerDock(onAnswer, g, Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp))
             }
         }
     }
@@ -302,7 +307,8 @@ private fun StandingPerson(
             image,
             contentDescription = null,
             Modifier
-                .offset { IntOffset(((constraints.maxWidth - w) / 2).roundToInt(), top.roundToInt()) }
+                // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
+                .offset { IntOffset((constraints.maxWidth / 2f - w * cutout.headX).roundToInt(), top.roundToInt()) }
                 .size(with(density) { w.toDp() }, with(density) { h.toDp() })
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
@@ -545,12 +551,46 @@ private fun AnswerDock(
                 .padding(horizontal = DOCK_PAD),
             Alignment.CenterStart,
         ) {
+            // iOS's light runs across the words every 2.6 s, and the words fade as the knob passes over them. Both are
+            // read only while drawing, so the slide and the light never recompose the screen.
+            val shine = rememberInfiniteTransition(label = "shine")
+            val sweep by shine.animateFloat(
+                -0.4f,
+                1.4f,
+                infiniteRepeatable(tween(SHINE_MS, easing = LinearEasing)),
+                label = "sweep",
+            )
+            val light = g.text
             Row(
                 Modifier.fillMaxWidth().padding(start = KNOB).clearAndSetSemantics {},
                 Arrangement.Center,
                 Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.ring_slide_to_answer), color = g.soft, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    stringResource(R.string.ring_slide_to_answer),
+                    Modifier
+                        .graphicsLayer {
+                            alpha = 1f - (slide.value / far * WORDS_FADE).coerceIn(0f, 1f)
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }.drawWithContent {
+                            drawContent()
+                            val band = size.width * 0.35f
+                            val at = sweep * size.width
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    0.5f to light.copy(alpha = 0.85f),
+                                    1f to Color.Transparent,
+                                    startX = at - band,
+                                    endX = at + band,
+                                ),
+                                blendMode = BlendMode.SrcAtop,
+                            )
+                        },
+                    color = g.soft,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Normal,
+                )
             }
             Box(
                 Modifier
@@ -633,10 +673,16 @@ private const val NAME_SIZE = 44f
 private const val STRANGER_SIZE = 36f
 private val DECLINE = 64.dp
 private val SIDE_BUTTON = 46.dp
+
+/** One sweep of light across "slide to answer", as on iOS. */
+private const val SHINE_MS = 2600
+
+/** The words are gone by the time the knob is half way across. */
+private const val WORDS_FADE = 2f
 private val SIDE_SLOT = 76.dp
-private val DOCK = 84.dp
-private val DOCK_PAD = 6.dp
-private val KNOB = 72.dp
+private val DOCK = 86.dp
+private val DOCK_PAD = 5.dp
+private val KNOB = 76.dp
 private val PORTRAIT_MAX = 300.dp
 
 /** How much of the name's last line the head rises into, as on iOS 27. */

@@ -31,6 +31,8 @@ object BubbleIcons {
     val Week = Lucide.drawable.lucide_ic_clock
     val Check = Lucide.drawable.lucide_ic_check
     val Show = Lucide.drawable.lucide_ic_eye
+    val More = Lucide.drawable.lucide_ic_ellipsis
+    val Info = Lucide.drawable.lucide_ic_info
     val Strangers = Lucide.drawable.lucide_ic_shield_question_mark
     val Minutes = Lucide.drawable.lucide_ic_gauge
     val Photo = Lucide.drawable.lucide_ic_image
