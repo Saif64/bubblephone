@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Filled call icon from Google's Material Icons (Apache License 2.0); the keypad's dots are drawn for bubblePhone. -->
+<!-- "bubble_left_fill" from Framework7 Icons (MIT License, Copyright (c) 2016 Vladimir Kharlampidi), cropped to its shape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,3C6.48,3 2,6.92 2,11.75c0,2.6 1.3,4.93 3.36,6.53L4.5,21.5l3.9,-1.95C9.53,19.84 10.74,20 12,20c5.52,0 10,-3.92 10,-8.25S17.52,3 12,3z" />
+    android:viewportWidth="51.656"
+    android:viewportHeight="51.656">
+    <group
+        android:translateX="-2.172"
+        android:translateY="-2.172">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M 16.0938 52.3164 C 17.0313 52.3164 17.6876 51.8476 18.7891 50.8164 L 27.2735 43.0820 L 43.0938 43.1055 C 50.0783 43.1289 53.8280 39.2383 53.8280 32.3711 L 53.8280 14.4180 C 53.8280 7.5508 50.0783 3.6836 43.0938 3.6836 L 12.9064 3.6836 C 5.9454 3.6836 2.1720 7.5273 2.1720 14.4180 L 2.1720 32.3711 C 2.1720 39.2617 5.9454 43.1055 12.9064 43.0820 L 14.0079 43.0820 L 14.0079 49.9024 C 14.0079 51.3555 14.7813 52.3164 16.0938 52.3164 Z" />
+    </group>
 </vector>
