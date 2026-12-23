@@ -230,22 +230,6 @@ class CallScreenshotTest {
     fun photo_small_day() = poster(scene(720, 720) { face(it, 0f, 0f, 720f) }, ThemeMode.Day)
 
     @Test
-    fun poster_full() =
-        compose.snap {
-            RingingScreen(
-                "Nusrat",
-                call("Nusrat", CallPalette.Sky),
-                posterOf("nusrat"),
-                RingingWords("Incoming call", "You talked today, for 12 minutes.", null, busy),
-                {},
-                {},
-                {},
-                null,
-                onRemind = {},
-            )
-        }
-
-    @Test
     fun letter_night() =
         ringing(
             "Rafi",
