@@ -347,24 +347,38 @@ internal fun CallName(
     size: TextUnit,
     modifier: Modifier = Modifier,
 ) {
-    BasicText(
-        text,
-        modifier.semantics { heading() },
-        style =
-            BubbleType.Default.copy(
-                color = color,
-                fontFamily = NameFont,
-                fontWeight = FontWeight.Black,
-                fontSize = size,
-                lineHeight = 1.15.em,
-                letterSpacing = (-0.02).em,
-                textAlign = TextAlign.Center,
-            ),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = size * 0.6f, maxFontSize = size, stepSize = 1.sp),
-    )
+    // Nunito has Latin letters only; a name in another script (Bangla) uses the phone's own bold font, a little
+    // smaller since those letters stand taller, and ends in "..." if it is too long.
+    val latin = text.all { !it.isLetter() || it.code < LATIN_END }
+    val style =
+        BubbleType.Default.copy(
+            color = color,
+            fontFamily = if (latin) NameFont else FontFamily.Default,
+            fontWeight = if (latin) FontWeight.Black else FontWeight.Bold,
+            fontSize = if (latin) size else size * OTHER_SCRIPT,
+            lineHeight = 1.15.em,
+            letterSpacing = if (latin) (-0.02).em else 0.em,
+            textAlign = TextAlign.Center,
+        )
+    if (latin) {
+        BasicText(
+            text,
+            modifier.semantics { heading() },
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = size * 0.6f, maxFontSize = size, stepSize = 1.sp),
+        )
+    } else {
+        BasicText(text, modifier.semantics { heading() }, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
 }
+
+/** Letters below this code point are Latin, which Nunito draws. */
+private const val LATIN_END = 0x250
+
+/** A name in another script is drawn at this share of the Latin size. */
+private const val OTHER_SCRIPT = 0.75f
 
 private const val ROW_SIZE = 19f
 
