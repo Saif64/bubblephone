@@ -64,8 +64,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // MAJOR*10000 + MINOR*100 + PATCH (RELEASING.md).
-        versionCode = 10301
-        versionName = "1.3.1"
+        versionCode = 10400
+        versionName = "1.4.0"
     }
 
     signingConfigs {
@@ -123,7 +123,6 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    implementation(libs.mlkit.subject)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)

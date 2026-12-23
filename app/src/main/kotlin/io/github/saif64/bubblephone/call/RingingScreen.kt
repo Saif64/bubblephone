@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,8 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -58,6 +59,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -121,19 +123,20 @@ data class RingingWords(
 )
 
 /**
- * The "Poster" ringing screen, picked on 2026-12-22 for a locked phone (call screens board, Poster with slide to answer).
- * An unlocked phone gets the Pocket sheet over the open app instead ([CallBanner]).
+ * The "Poster" ringing screen for a locked phone, in iOS 27's layout since 1.4.0 (picked 2026-12-23 from the owner's
+ * iOS 27 pictures). An unlocked phone gets the Pocket sheet over the open app instead ([CallBanner]).
  *
- * A saved contact's photo fills the screen and their name stands large over two lines; without a photo their colour
- * fills it, with their letter large in their shape. A stranger keeps the calm glass sky, a tag of their kind and the
- * number large. At the bottom: what you meant to say, Remind me, Decline and Message in a row, and the slide to
- * answer, so a pocket never picks up. A second call offers Decline, Hold and answer, and End and answer.
+ * Centred at the top: what kind of call, then the name, large. A saved contact's photo is a soft blur over the screen
+ * with the person sharp in the middle, never stretched ([PosterPhoto]); without a photo their colour fills it, with
+ * their letter large in their shape. A stranger keeps the calm glass sky, a tag of their kind and the number large.
+ * At the bottom: what you meant to say, Message, Decline and Remind me in a row, and Apple's wide slide to answer
+ * with a big knob, so a pocket never picks up. A second call offers Decline, Hold and answer, and End and answer.
  */
 @Composable
 fun RingingScreen(
     title: String,
     call: LiveCall,
-    photo: ImageBitmap?,
+    photo: PosterPhoto?,
     words: RingingWords,
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
@@ -150,16 +153,19 @@ fun RingingScreen(
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
         Column(Modifier.fillMaxSize().padding(callPadding()).padding(horizontal = SIDE)) {
-            Column(Modifier.padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 if (locked) LockedLine(g)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(top = 10.dp),
+                    Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    Alignment.CenterVertically,
+                ) {
                     Text(
-                        words.header.uppercase(),
-                        Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                        words.header,
+                        Modifier.weight(1f, fill = false),
                         color = g.soft,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.1.em,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -173,17 +179,27 @@ fun RingingScreen(
                     } else {
                         call.number?.let { numberLines(it).joinToString(" ") } ?: title
                     }
-                PosterName(
+                Text(
                     shown,
-                    g.text,
-                    if (known) NAME_SIZE else STRANGER_SIZE,
                     Modifier.semantics { heading() },
-                    split = known,
+                    color = g.text.copy(alpha = if (known) 0.92f else 1f),
+                    fontSize = (if (known) NAME_SIZE else STRANGER_SIZE).sp,
+                    fontWeight = if (known) FontWeight.SemiBold else FontWeight.Bold,
+                    lineHeight = 1.05.em,
+                    letterSpacing = (-0.02).em,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                words.line?.let { Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, maxLines = 2) }
+                words.line?.let {
+                    Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+            // The person, sharp, in the room between the name and the buttons.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), Alignment.Center) {
+                look.poster?.let { Portrait(it, minOf(maxWidth * 0.74f, PORTRAIT_MAX), maxHeight) }
+            }
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(22.dp)) {
                 if (words.note != null || words.clue != null) {
                     Column(
                         Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp),
@@ -201,20 +217,8 @@ fun RingingScreen(
                             for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.Bottom) {
-                        if (onRemind != null) {
-                            RoundAction(
-                                stringResource(R.string.ring_remind_me),
-                                BubbleIcons.Later,
-                                g,
-                                onRemind,
-                                size = SIDE_BUTTON,
-                                iconSize = 22.dp,
-                            )
-                        } else {
-                            Spacer(Modifier.width(SIDE_SLOT))
-                        }
-                        RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
+                    // As on iOS: Message on the left, Remind me on the right. Decline sits between them, above the slider.
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
                         if (words.replies.isNotEmpty()) {
                             RoundAction(
                                 stringResource(R.string.ring_message),
@@ -222,13 +226,26 @@ fun RingingScreen(
                                 g,
                                 { replying = !replying },
                                 size = SIDE_BUTTON,
-                                iconSize = 22.dp,
+                                iconSize = 20.dp,
+                            )
+                        } else {
+                            Spacer(Modifier.width(SIDE_SLOT))
+                        }
+                        RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
+                        if (onRemind != null) {
+                            RoundAction(
+                                stringResource(R.string.ring_remind_me),
+                                BubbleIcons.Later,
+                                g,
+                                onRemind,
+                                size = SIDE_BUTTON,
+                                iconSize = 20.dp,
                             )
                         } else {
                             Spacer(Modifier.width(SIDE_SLOT))
                         }
                     }
-                    AnswerDock(onAnswer, g)
+                    AnswerDock(onAnswer, g, Modifier.padding(horizontal = 10.dp, vertical = 0.dp).padding(bottom = 14.dp))
                 }
             }
         }
@@ -415,13 +432,14 @@ private fun ReplyButton(
 }
 
 /**
- * The glass dock: slide the green knob most of the way right to answer, so a touch in a pocket does nothing. It hops
+ * The glass dock, as on iOS 27: slide the big cream knob most of the way right to answer, so a touch in a pocket does nothing. It hops
  * right once when the call arrives to show the way. TalkBack answers it with a tap.
  */
 @Composable
 private fun AnswerDock(
     onAnswer: () -> Unit,
     g: GlassColors,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val slide = remember { Animatable(0f) }
@@ -433,7 +451,7 @@ private fun AnswerDock(
     // Right is always Answer, whichever way the language reads.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .height(DOCK)
                 .glass(g, CircleShape)
@@ -446,8 +464,7 @@ private fun AnswerDock(
                 Arrangement.Center,
                 Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.ring_slide_to_answer), color = g.soft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Icon(painterResource(BubbleIcons.Chevron), contentDescription = null, Modifier.size(16.dp), tint = g.soft)
+                Text(stringResource(R.string.ring_slide_to_answer), color = g.soft, fontSize = 17.sp, fontWeight = FontWeight.Medium)
             }
             Box(
                 Modifier
@@ -462,7 +479,8 @@ private fun AnswerDock(
                             scope.launch { slide.animateTo(0f, back) }
                         },
                     ).size(KNOB)
-                    .background(AnswerGreen, CircleShape)
+                    .shadow(6.dp, CircleShape)
+                    .background(KnobCream, CircleShape)
                     .semantics {
                         role = Role.Button
                         contentDescription = answer
@@ -473,7 +491,7 @@ private fun AnswerDock(
                     },
                 Alignment.Center,
             ) {
-                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(26.dp), tint = Color.White)
+                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(30.dp), tint = AnswerGreen)
             }
         }
     }
@@ -525,13 +543,17 @@ private fun RowScope.SecondCallButton(
 
 private val CARD = RoundedCornerShape(26.dp)
 private val SIDE = 14.dp
-private const val NAME_SIZE = 56f
-private const val STRANGER_SIZE = 38f
-private val DECLINE = 68.dp
-private val SIDE_BUTTON = 54.dp
+private const val NAME_SIZE = 44f
+private const val STRANGER_SIZE = 36f
+private val DECLINE = 64.dp
+private val SIDE_BUTTON = 46.dp
 private val SIDE_SLOT = 76.dp
-private val DOCK = 76.dp
-private val DOCK_PAD = 8.dp
-private val KNOB = 60.dp
+private val DOCK = 84.dp
+private val DOCK_PAD = 6.dp
+private val KNOB = 72.dp
+private val PORTRAIT_MAX = 300.dp
+
+/** Apple's warm white knob; the phone on it is green. */
+private val KnobCream = Color(0xFFFBF8EE)
 private const val NUDGE_DP = 12f
 private const val FAR_ENOUGH = 0.8f
