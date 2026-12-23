@@ -215,7 +215,7 @@ fun OnCallScreen(
                     chipBottom =
                         b
                 }) {
-                    Column(Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (chip != null) Chip(chip, g)
                         if (ring != null) RingLine(ring, g)
                     }
