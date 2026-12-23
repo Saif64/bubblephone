@@ -374,6 +374,19 @@ class ContactWriter(
             }
         }.getOrNull()
 
+    /** True when [contactId]'s saved large photo can fill the call screen. */
+    fun posterFills(contactId: Long): Boolean = Posters.fillsScreen(context, contactId)
+
+    /** True when this large copy, as [posterFrom] made it, can fill the call screen. */
+    fun posterFills(jpeg: ByteArray): Boolean {
+        val b =
+            android.graphics.BitmapFactory
+                .Options()
+                .apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, b)
+        return Posters.fillsScreen(b.outWidth, b.outHeight)
+    }
+
     /** The picture at [uri] uncut, at most [MAX_POSTER] px on its long side, for the full-screen Poster. */
     fun posterFrom(uri: Uri): ByteArray? =
         runCatching {
@@ -396,8 +409,8 @@ class ContactWriter(
     companion object {
         private const val MAX_PHOTO = 720
 
-        /** Tall enough to fill a phone screen with little stretching, small enough to decode quickly. */
-        const val MAX_POSTER = 1920
+        /** Tall enough to fill a 2576 px phone screen almost 1:1 (1.4.2), small enough to decode quickly. */
+        const val MAX_POSTER = 2560
         private const val JPEG_QUALITY = 90
     }
 }

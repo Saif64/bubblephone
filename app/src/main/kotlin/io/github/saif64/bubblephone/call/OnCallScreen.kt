@@ -145,6 +145,8 @@ fun OnCallScreen(
     var cardsTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = true)
+        // A photo large enough fills the screen edge to edge (1.4.2); otherwise it shows in the flower.
+        look.poster?.takeIf { it.fullInCall }?.let { FullPhoto(it) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Every place below is a share of the screen, measured from the owner's iOS 27 picture of a call (1.4.1).
             val w = constraints.maxWidth.toFloat()
@@ -191,7 +193,7 @@ fun OnCallScreen(
                     }
                 }
                 headTop = if ((chip != null || ring != null) && !chipBottom.isNaN()) chipBottom + 8.dp.px() else under + 8.dp.px()
-                if (photo != null) {
+                if (photo != null && !photo.fullInCall) {
                     // The lowest petal may sit just behind the frosted card, as in the owner's pick.
                     val floor = if (hasCards && !cardsTop.isNaN()) cardsTop + h * UNDER_CARD else row1 - round / 2f - 16.dp.px()
                     val side = minOf(w * FLOWER_W, floor - headTop).coerceAtLeast(0f)

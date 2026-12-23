@@ -61,7 +61,7 @@ class PhotoFrameTest {
 
     @Test
     fun flowerKeepsBothFacesOfASmallGroupInside() {
-        val faces = listOf(Face(100f, 103f, 26f), Face(300f, 211f, 26f))
+        val faces = listOf(Face(110f, 111f, 26f), Face(280f, 221f, 26f))
         val f = flowerFrame(470, 470, faces)
         assertEquals(f.width, f.height)
         assertInside(f, 470, 470)

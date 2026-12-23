@@ -10,6 +10,7 @@ import android.graphics.Shader
 import android.telecom.PhoneAccountHandle
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.data.ContactInfo
 import io.github.saif64.bubblephone.data.NextTime
@@ -28,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import android.graphics.Color as AColor
 
 /** The call screens with the mockups' own content, at the mockups' own size. */
 @RunWith(RobolectricTestRunner::class)
@@ -490,7 +492,7 @@ class CallScreenshotTest {
     /** A face cut from the first mockups, with their pink turned blue, and where the detector would find it. */
     private fun photoIn(name: String): PosterPhoto {
         val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/$name.png")
-        return posterPhotoOf(bitmap, listOf(faceAt(0f, 0f, bitmap.width.toFloat())))
+        return posterPhotoOf(bitmap, listOf(faceAt(0f, 0f, bitmap.width.toFloat())), SCREEN)
     }
 
     /** Where a test face drawn at ([x], [y]) and [size] px wide has its eyes, as Android's detector reports them. */
@@ -522,7 +524,7 @@ class CallScreenshotTest {
             }
         sc.canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), ground)
         draw(sc)
-        return posterPhotoOf(bitmap, sc.faces)
+        return posterPhotoOf(bitmap, sc.faces, SCREEN)
     }
 
     private fun face(
@@ -553,13 +555,13 @@ class CallScreenshotTest {
         c.drawCircle(1150f, 380f, 110f, Paint().apply { color = 0xFFFFE7A3.toInt() })
         c.drawOval(-300f, 700f, 1100f, 1700f, Paint().apply { color = 0xFF3F7D5B.toInt() })
         c.drawOval(600f, 760f, 2000f, 1800f, Paint().apply { color = 0xFF2C5E45.toInt() })
-        return posterPhotoOf(bitmap, emptyList())
+        return posterPhotoOf(bitmap, emptyList(), SCREEN)
     }
 
     /** The astronaut photo from scikit-image (NASA, public domain), 512 px, with where its face is. */
     private fun astronaut(): PosterPhoto {
         val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/astronaut.png")
-        return posterPhotoOf(bitmap, listOf(Face(223f, 122f, 45f)))
+        return posterPhotoOf(bitmap, listOf(Face(223f, 122f, 45f)), SCREEN)
     }
 
     /**
@@ -590,11 +592,99 @@ class CallScreenshotTest {
                 val k = size / 512f
                 Face(x + 223f * k, y + 122f * k, 45f * k)
             }
-        return posterPhotoOf(bitmap, faces)
+        return posterPhotoOf(bitmap, faces, SCREEN)
     }
 
+    /**
+     * A drawn portrait [w] x [h] px, sharp at any size: a person whose eyes are [eyes] px apart at ([fx], [fy]), on a
+     * sky, or on white with a white shirt when [white]. Drawn, not photographed, so the goldens show the app's own
+     * crop and sharpness, not a soft test picture.
+     */
+    private fun portrait(
+        w: Int,
+        h: Int,
+        fx: Float,
+        fy: Float,
+        eyes: Float,
+        white: Boolean = false,
+    ): PosterPhoto {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bitmap)
+        val sky =
+            if (white) {
+                Paint().apply { color = AColor.rgb(246, 246, 244) }
+            } else {
+                Paint().apply {
+                    shader =
+                        LinearGradient(0f, 0f, 0f, h.toFloat(), 0xFF7FB2E5.toInt(), 0xFFE9D8B4.toInt(), Shader.TileMode.CLAMP)
+                }
+            }
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), sky)
+        val e = eyes
+        val shirt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (white) AColor.rgb(250, 250, 250) else AColor.rgb(46, 84, 120) }
+        c.drawRoundRect(fx - e * 3.4f, fy + e * 2.6f, fx + e * 3.4f, h + e, e * 2.2f, e * 2.2f, shirt)
+        val skin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(196, 140, 104) }
+        c.drawRect(fx - e * 0.6f, fy + e * 1.4f, fx + e * 0.6f, fy + e * 2.9f, skin)
+        c.drawOval(fx - e * 1.15f, fy - e * 1.45f, fx + e * 1.15f, fy + e * 2.0f, skin)
+        val hair = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(48, 34, 28) }
+        c.drawArc(fx - e * 1.3f, fy - e * 1.75f, fx + e * 1.3f, fy + e * 0.9f, 180f, 180f, true, hair)
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(30, 24, 22) }
+        c.drawCircle(fx - e / 2f, fy, e * 0.11f, ink)
+        c.drawCircle(fx + e / 2f, fy, e * 0.11f, ink)
+        ink.strokeWidth = e * 0.08f
+        ink.style = Paint.Style.STROKE
+        c.drawArc(fx - e * 0.45f, fy + e * 0.6f, fx + e * 0.45f, fy + e * 1.2f, 20f, 140f, false, ink)
+        return posterPhotoOf(bitmap, listOf(Face(fx, fy, e)), SCREEN)
+    }
+
+    /** A tall portrait, as the contact editor keeps since 1.4.2: it fills the screen. */
+    private fun tall() = portrait(1440, 2560, 720f, 700f, 120f)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_incoming() = poster(tall(), ThemeMode.Night, "Ammu")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_calling() = talking(tall(), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
+
+    /** A white photo: the shade behind the words keeps them readable. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_white_incoming() = poster(portrait(1440, 2560, 720f, 720f, 120f, white = true), ThemeMode.Night, "Nusrat")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_white_calling() =
+        talking(portrait(1440, 2560, 720f, 720f, 120f, white = true), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+
+    /** A 1440 x 1920 copy saved by 1.3.1 to 1.4.1 still fills the screen. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_older_copy() = talking(portrait(1440, 1920, 700f, 520f, 110f), ThemeMode.Night, name = "Karim", facts = listOf(BIRTHDAY))
+
+    /** A close-up whose chin would sit under the card: full screen while it rings, the flower during the call. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_close_up_incoming() = poster(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, "Nusrat")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_close_up_calling() =
+        talking(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+
+    /** The face too high to sit under the name: the flower instead. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_face_high() = poster(portrait(1440, 2560, 720f, 260f, 110f), ThemeMode.Night, "Rafi")
+
+    /** A wide photo can't fill a tall screen sharply: the flower instead. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_full_wide() = talking(portrait(2560, 1440, 1280f, 560f, 120f), ThemeMode.Night, name = "Bhaiya", facts = listOf(LAST_CALL))
+
     /** Two people, faces off the middle, at 470 px, as the owner's mother's photo is. */
-    private fun twoAt470() = people(470, 470, Triple(-30f, 30f, 300f), Triple(170f, 140f, 300f))
+    private fun twoAt470() = people(470, 470, Triple(-20f, 40f, 300f), Triple(150f, 150f, 300f))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -795,6 +885,9 @@ class CallScreenshotTest {
     }
 
     private companion object {
+        /** The owner's phone, 1182 x 2576 px, which decides whether a photo fills the screen. */
+        val SCREEN = IntSize(1182, 2576)
+
         val LAST_CALL =
             FactCard(
                 CallIcons.Answer,

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +80,8 @@ fun ContactEditScreen(
     onRemovePhoto: () -> Unit,
     onBack: () -> Unit,
     onSave: () -> Unit,
+    /** False when the photo is too small to fill the call screen: a short line then suggests a taller one. */
+    fillsScreen: Boolean = true,
 ) {
     val isNew = draft.contactId == null
     Column(
@@ -142,6 +145,15 @@ fun ContactEditScreen(
                         height = 40.dp,
                     )
                 }
+            }
+            if (photo != null && !fillsScreen) {
+                Text(
+                    stringResource(R.string.edit_photo_fill_hint),
+                    Modifier.padding(top = 8.dp),
+                    color = BubbleColors.TextSecondary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
 

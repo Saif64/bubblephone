@@ -176,6 +176,8 @@ fun RingingScreen(
     var cardTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
+        // A photo large enough fills the screen edge to edge (1.4.2), as iOS shows a Contact Poster.
+        look.poster?.let { FullPhoto(it) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Every place below is a share of the screen, measured from the owner's iOS 27 incoming picture (1.4.1).
             val w = constraints.maxWidth.toFloat()
@@ -214,7 +216,7 @@ fun RingingScreen(
                 }
             }
             val poster = look.poster
-            if (poster != null && !stackBottom.isNaN()) {
+            if (poster != null && poster.full == null && !stackBottom.isNaN()) {
                 // 1.4.2: the photo in the flower, in the open space between the words and the buttons.
                 val top = stackBottom + 16.dp.px()
                 val floor = controlsTop - 16.dp.px()
