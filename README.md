@@ -50,7 +50,7 @@ On an unlocked phone a call drops in as a small sheet over the app you are in, a
   <tr>
     <td><img src="design/screens/07-ringing-name.png" width="200" alt="A saved contact without a photo is calling: their colour fills the screen, their letter stands large in their shape, with Message, Decline and Remind me above the slide to answer"></td>
     <td><img src="design/screens/12-ringing-photo.png" width="200" alt="A saved contact is calling: their name large in the middle, their photo sharp in a circle on a soft blur of itself, with Decline above the slide to answer"></td>
-    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo fills the screen, glass round buttons and a red End below"></td>
+    <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: a soft blur of her photo behind, glass round buttons and a red End below"></td>
     <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: notes saved with the call, and the list for next time"></td>
   </tr>
   <tr>
