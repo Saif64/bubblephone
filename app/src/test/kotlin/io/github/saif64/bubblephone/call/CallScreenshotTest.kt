@@ -225,6 +225,10 @@ class CallScreenshotTest {
     @Test
     fun photo_real_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day, ASTRONAUT)
 
+    /** A red and orange photo by day: the blur behind reads warm grey, never pink. */
+    @Test
+    fun photo_red_day() = poster(scene(720, 720, 0xFFE8452C.toInt(), 0xFFF08A24.toInt()) { face(it, 60f, 60f, 600f) }, ThemeMode.Day)
+
     /** The same small photo by day: dark words on a pale blur. */
     @Test
     fun photo_small_day() = poster(scene(720, 720) { face(it, 0f, 0f, 720f) }, ThemeMode.Day)
@@ -511,13 +515,15 @@ class CallScreenshotTest {
     private fun scene(
         w: Int,
         h: Int,
+        from: Int = 0xFF8FB3D9.toInt(),
+        to: Int = 0xFF3E5F7E.toInt(),
         draw: (Scene) -> Unit,
     ): PosterPhoto {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val sc = Scene(bitmap, Canvas(bitmap))
         val ground =
             Paint().apply {
-                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF8FB3D9.toInt(), 0xFF3E5F7E.toInt(), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), from, to, Shader.TileMode.CLAMP)
             }
         sc.canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), ground)
         draw(sc)

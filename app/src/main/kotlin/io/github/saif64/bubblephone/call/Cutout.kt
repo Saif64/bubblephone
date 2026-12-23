@@ -126,8 +126,9 @@ internal const val MODEL_SIDE = 256
  */
 internal fun cutoutBitmap(
     bitmap: Bitmap,
-    mask: FloatArray,
+    raw: FloatArray,
 ): Bitmap? {
+    val mask = tidy(raw)
     var unsure = 0
     var person = 0
     for (v in mask) {
@@ -183,6 +184,94 @@ internal fun cutoutBitmap(
     }
     return Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888)
 }
+
+/**
+ * Cleans the model's answer before cutting: keeps only the largest person (stray flecks of background go), then an
+ * opening of two cells takes off thin slivers along the shoulders, and one more cell pulls the edge in so no fringe of
+ * the old background shows.
+ */
+internal fun tidy(raw: FloatArray): FloatArray {
+    val n = MODEL_SIDE
+    val label = IntArray(n * n)
+    var best = 0
+    var bestSize = 0
+    var next = 0
+    val queue = IntArray(n * n)
+    for (start in 0 until n * n) {
+        if (raw[start] <= 0.5f || label[start] != 0) continue
+        next++
+        var head = 0
+        var tail = 0
+        queue[tail++] = start
+        label[start] = next
+        while (head < tail) {
+            val i = queue[head++]
+            val x = i % n
+            val y = i / n
+            for ((dx, dy) in NEIGHBOURS) {
+                val nx = x + dx
+                val ny = y + dy
+                if (nx !in 0 until n || ny !in 0 until n) continue
+                val j = ny * n + nx
+                if (raw[j] > 0.5f && label[j] == 0) {
+                    label[j] = next
+                    queue[tail++] = j
+                }
+            }
+        }
+        if (tail > bestSize) {
+            bestSize = tail
+            best = next
+        }
+    }
+    // Everything more than two cells from the largest person is background.
+    var keep = BooleanArray(n * n) { label[it] == best && best != 0 }
+    repeat(2) { keep = grow(keep, n) }
+    var m = FloatArray(n * n) { if (keep[it]) raw[it] else 0f }
+    m = spread(m, n, OPENING) { a, b -> min(a, b) }
+    m = spread(m, n, OPENING) { a, b -> max(a, b) }
+    return spread(m, n, 1) { a, b -> min(a, b) }
+}
+
+private val NEIGHBOURS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+
+private fun grow(
+    a: BooleanArray,
+    n: Int,
+): BooleanArray =
+    BooleanArray(n * n) { i ->
+        val x = i % n
+        val y = i / n
+        a[i] || (x > 0 && a[i - 1]) || (x < n - 1 && a[i + 1]) || (y > 0 && a[i - n]) || (y < n - 1 && a[i + n])
+    }
+
+/** A square minimum or maximum filter of radius [r], done as two passes. */
+private fun spread(
+    a: FloatArray,
+    n: Int,
+    r: Int,
+    pick: (Float, Float) -> Float,
+): FloatArray {
+    val rows = FloatArray(n * n)
+    for (y in 0 until n) {
+        for (x in 0 until n) {
+            var v = a[y * n + x]
+            for (d in -r..r) v = pick(v, a[y * n + (x + d).coerceIn(0, n - 1)])
+            rows[y * n + x] = v
+        }
+    }
+    val out = FloatArray(n * n)
+    for (y in 0 until n) {
+        for (x in 0 until n) {
+            var v = rows[y * n + x]
+            for (d in -r..r) v = pick(v, rows[(y + d).coerceIn(0, n - 1) * n + x])
+            out[y * n + x] = v
+        }
+    }
+    return out
+}
+
+private const val OPENING = 2
 
 /** Tightens the model's soft edge so no halo of the old background shows around the hair. */
 private fun edge(v: Float): Float {
