@@ -61,9 +61,10 @@ Message above an iOS-style slide to answer, and glass round buttons while you ta
 Incoming call in iOS 27's layout, from the owner's pictures (ADR-015): name centred and large, the person sharp on a
 blur of their photo, Message, Decline and Remind me in a row, a wide slide to answer with a big cream knob. Photos are
 never stretched to fill the screen again: the photo is the blurred ground, and the face, found with Android's own face
-detector, shows sharp at most 1.25x. ML Kit's cut-out was tried and dropped: it adds the internet permission. Screenshot
-tests cover a small contact photo, a tall portrait, a wide photo with the person off-centre, a close-up, a group and a
-landscape. The owner merges and pushes `v1.4.0`.
+detector, shows sharp at most 1.25x. The person also stands in front of the name, cut out on the phone by MediaPipe's
+selfie model through LiteRT once after a call (ML Kit's version was dropped: it adds the internet permission). Screenshot
+tests cover a small contact photo, a tall portrait, a wide photo with the person off-centre, a close-up, a group, a
+landscape and a real photo with its cut-out. The owner merges and pushes `v1.4.0`.
 
 ## v1.3.1 (22 Dec 2026)
 

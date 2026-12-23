@@ -215,15 +215,15 @@ class CallScreenshotTest {
 
     /** A real photo (NASA, public domain) with the cut-out the model made of it: iOS 27's head in front of the name. */
     @Test
-    fun photo_real_cutout() = poster(astronaut(cut = true))
+    fun photo_real_cutout() = poster(astronaut(cut = true), name = ASTRONAUT)
 
     /** The same photo before its cut-out is made, or with no clear person: the sharp circle. */
     @Test
-    fun photo_real_circle() = poster(astronaut(cut = false))
+    fun photo_real_circle() = poster(astronaut(cut = false), name = ASTRONAUT)
 
     /** The cut-out by day. */
     @Test
-    fun photo_real_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day)
+    fun photo_real_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day, ASTRONAUT)
 
     /** The same small photo by day: dark words on a pale blur. */
     @Test
@@ -575,10 +575,11 @@ class CallScreenshotTest {
     private fun poster(
         photo: PosterPhoto,
         mode: ThemeMode = ThemeMode.Night,
+        name: String = "Nusrat Jahan",
     ) = compose.snap(mode = mode) {
         RingingScreen(
-            "Nusrat Jahan",
-            call("Nusrat Jahan", CallPalette.Sky),
+            name,
+            call(name, CallPalette.Sky),
             photo,
             RingingWords("mobile", "You talked today, for 12 minutes.", null, busy),
             {},
@@ -594,6 +595,9 @@ class CallScreenshotTest {
         const val FACE_X = 0.48f
         const val FACE_Y = 0.49f
         const val FACE_EYES = 0.17f
+
+        // The real photo's own subject, so a real person is never shown under a made-up name.
+        const val ASTRONAUT = "Eileen Collins"
         val PHONE_SPEAKER = listOf(RouteOption(AudioRoute.Earpiece), RouteOption(AudioRoute.Speaker))
     }
 }

@@ -44,12 +44,12 @@ Swipe between Home, Calls and People, and swipe back from any screen to see wher
 
 ## Someone you know
 
-On an unlocked phone a call drops in as a small sheet over the app you are in, and answering folds it into the island around the camera; pull the island down for its buttons. On a locked phone, or when you open the call, you get the full screen: the photo or the caller's colour fills it, and you slide to answer.
+On an unlocked phone a call drops in as a small sheet over the app you are in, and answering folds it into the island around the camera; pull the island down for its buttons. On a locked phone, or when you open the call, you get the full screen in iOS 27's layout: the name large in the middle, the person sharp in front of a soft blur of their photo (or the caller's colour), Message, Decline and Remind me, and a wide slide to answer.
 
 <table>
   <tr>
-    <td><img src="design/screens/07-ringing-name.png" width="200" alt="A saved contact without a photo is calling: their colour fills the screen, their letter stands large in their shape, with Remind me, Decline and Message above the slide to answer"></td>
-    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="A saved contact is calling: their photo fills the screen and their name stands large, with Decline above the slide to answer"></td>
+    <td><img src="design/screens/07-ringing-name.png" width="200" alt="A saved contact without a photo is calling: their colour fills the screen, their letter stands large in their shape, with Message, Decline and Remind me above the slide to answer"></td>
+    <td><img src="design/screens/12-ringing-photo.png" width="200" alt="A saved contact is calling: their name large in the middle, their photo sharp in a circle on a soft blur of itself, with Decline above the slide to answer"></td>
     <td><img src="design/screens/13-on-call-photo.png" width="200" alt="On a call with Nusrat: her photo fills the screen, glass round buttons and a red End below"></td>
     <td><img src="design/screens/08-on-call.png" width="200" alt="On a call with Ammu: notes saved with the call, and the list for next time"></td>
   </tr>
