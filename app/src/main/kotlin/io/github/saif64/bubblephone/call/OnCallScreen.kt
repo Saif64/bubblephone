@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.saif64.bubblephone.R
-import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.EndRed
@@ -229,16 +228,16 @@ private fun CallerFace(
     if (photo != null) {
         Portrait(photo, size, size, shadow = false)
     } else {
-        val known = call.contact.name != null
-        Avatar(
-            title,
-            null,
-            size,
-            Modifier.clearAndSetSemantics {},
-            initialSize = (size.value * 0.42f).sp,
-            shape = CircleShape,
-            ground = if (known) call.colors.ground else Color.White.copy(alpha = 0.2f),
-        )
+        // No photo: their initial on a glass circle, so it reads on their colour, as iOS shows initials.
+        val g = posterLook(call, null, call.contact.name != null, glassColors).glass
+        Box(Modifier.size(size).glass(g, CircleShape).clearAndSetSemantics {}, Alignment.Center) {
+            Text(
+                title.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "",
+                color = g.text,
+                fontSize = (size.value * 0.42f).sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 
