@@ -3,8 +3,7 @@ package io.github.saif64.bubblephone.call
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -19,12 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -82,9 +79,11 @@ fun CallScreen(
         shown,
         Modifier.fillMaxSize(),
         transitionSpec = {
-            val grow = tween<Float>(STAGE_MS, easing = StageEasing)
-            (fadeIn(tween(STAGE_FADE_MS, delayMillis = STAGE_FADE_MS / 3)) + scaleIn(grow, STAGE_SCALE)) togetherWith
-                (fadeOut(tween(STAGE_FADE_MS)) + scaleOut(grow, 2f - STAGE_SCALE))
+            // Springs, as iOS moves from ringing to the call and back: a soft settle with no bounce you can see.
+            // Their stiffness is an estimate from Apple's published motion (about a 0.45 s response), not measured.
+            val grow = spring<Float>(dampingRatio = STAGE_DAMPING, stiffness = STAGE_STIFFNESS)
+            val fade = spring<Float>(dampingRatio = 1f, stiffness = STAGE_FADE_STIFFNESS)
+            (fadeIn(fade) + scaleIn(grow, STAGE_SCALE)) togetherWith (fadeOut(fade) + scaleOut(grow, 2f - STAGE_SCALE))
         },
         contentKey = { it.stage },
         label = "call stage",
@@ -147,9 +146,9 @@ private data class Showing(
     val current: LiveCall?,
 )
 
-private val StageEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private const val STAGE_MS = 420
-private const val STAGE_FADE_MS = 180
+private const val STAGE_DAMPING = 0.86f
+private const val STAGE_STIFFNESS = 320f
+private const val STAGE_FADE_STIFFNESS = 900f
 private const val STAGE_SCALE = 0.94f
 
 /** The header, the note, the one line and the replies around a ringing name. */

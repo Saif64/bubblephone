@@ -142,8 +142,11 @@ internal fun PosterGround(
             val veil = if (theme.light) Color.White else Color.Black
             val (top, bottom) =
                 when {
+                    // Stronger while you talk, so the six buttons and the cards read on any photo.
                     dim -> (if (theme.light) 0.5f else 0.55f) to (if (theme.light) 0.62f else 0.7f)
+
                     theme.light -> 0.34f to 0.46f
+
                     else -> 0.36f to 0.55f
                 }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to veil.copy(alpha = top), 1f to veil.copy(alpha = bottom))))

@@ -27,7 +27,33 @@ import kotlin.math.roundToInt
 class Cutout(
     /** The person on a clear ground, cropped to them, at the photo's own pixels. */
     val image: ImageBitmap,
+    /** Where the middle of the head is, from the left, as a share of [image]'s width: the screen centres on this. */
+    val headX: Float = 0.5f,
 )
+
+/** A [Cutout] of [bitmap], with the head found as the middle of the person's top rows. */
+internal fun cutoutOf(bitmap: Bitmap): Cutout = Cutout(bitmap.asImageBitmap(), headX(bitmap))
+
+/** The middle of what is opaque in the top [HEAD_SHARE] of [bitmap], as a share of its width; the head sits there. */
+internal fun headX(bitmap: Bitmap): Float {
+    val w = bitmap.width
+    val rows = (bitmap.height * HEAD_SHARE).toInt().coerceAtLeast(1)
+    val line = IntArray(w)
+    var sum = 0.0
+    var count = 0
+    for (y in 0 until rows step 4) {
+        bitmap.getPixels(line, 0, w, 0, y, w, 1)
+        for (x in 0 until w step 2) {
+            if ((line[x] ushr 24) > 128) {
+                sum += x
+                count++
+            }
+        }
+    }
+    return if (count == 0) 0.5f else (sum / count / w).toFloat()
+}
+
+private const val HEAD_SHARE = 0.3f
 
 /** Saved cut-outs, one PNG a photo, in the app's own storage. */
 internal object Cutouts {
@@ -37,7 +63,7 @@ internal object Cutouts {
         uri: String,
     ): Cutout? =
         fileFor(context, uri).takeIf { it.isFile && it.length() > 0 }?.let { f ->
-            BitmapFactory.decodeFile(f.path)?.let { Cutout(it.asImageBitmap()) }
+            BitmapFactory.decodeFile(f.path)?.let { cutoutOf(it) }
         }
 
     /** True once this photo was looked at, with or without a person in it, so it is never looked at twice. */
@@ -48,6 +74,7 @@ internal object Cutouts {
 
     /**
      * Looks for the person in [bitmap] and saves the result for [uri]: a PNG, or an empty file for "no clear person".
+     * When the model can't run, nothing is saved.
      * Call it off the main thread and never while a call rings: it takes about 60 ms on a recent phone.
      */
     fun make(
@@ -56,10 +83,39 @@ internal object Cutouts {
         bitmap: Bitmap,
     ) {
         val file = fileFor(context, uri)
-        if (file.exists()) return
+        if (file.exists() || noModel) return
+        val mask =
+            try {
+                segment(context, bitmap)
+            } catch (e: LinkageError) {
+                // LiteRT is packed for 64-bit Arm only; elsewhere its library is missing and the circle stays.
+                noModel = true
+                return
+            } catch (e: Exception) {
+                // Nothing is saved, so the photo is tried again after its next call.
+                return
+            }
+        save(file, cutoutBitmap(bitmap, mask))
+    }
+
+    /** Saves "no clear person" for [uri], for a photo that is never cut out, such as a group. */
+    fun none(
+        context: Context,
+        uri: String,
+    ) {
+        val file = fileFor(context, uri)
+        if (!file.exists()) save(file, null)
+    }
+
+    /** True once the model could not load on this phone, so it is not tried again until the app restarts. */
+    @Volatile
+    private var noModel = false
+
+    private fun save(
+        file: File,
+        cut: Bitmap?,
+    ) {
         file.parentFile?.mkdirs()
-        val mask = runCatching { segment(context, bitmap) }.getOrNull()
-        val cut = mask?.let { cutoutBitmap(bitmap, it) }
         val tmp = File(file.path + ".tmp")
         tmp.outputStream().use { out -> cut?.compress(Bitmap.CompressFormat.PNG, 100, out) }
         tmp.renameTo(file)

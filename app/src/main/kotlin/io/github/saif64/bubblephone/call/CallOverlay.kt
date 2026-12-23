@@ -7,6 +7,8 @@ import android.view.Display
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -35,7 +37,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.ComposeView
@@ -49,9 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -63,14 +64,11 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.saif64.bubblephone.R
 import io.github.saif64.bubblephone.design.AnswerGreen
 import io.github.saif64.bubblephone.design.Avatar
-import io.github.saif64.bubblephone.design.BubbleColors
 import io.github.saif64.bubblephone.design.BubbleIcons
 import io.github.saif64.bubblephone.design.BubbleTheme
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.EndRed
-import io.github.saif64.bubblephone.design.GlassColors
 import io.github.saif64.bubblephone.design.ThemeMode
-import io.github.saif64.bubblephone.design.glassColors
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.text.Clue
 import kotlin.math.abs
@@ -158,59 +156,61 @@ class CallOverlay(
             val fit = remember(turned) { place(kind, params) }
             LaunchedEffect(fit) { if (view.isAttachedToWindow) manager.updateViewLayout(view, params) }
             BubbleTheme(theme()) {
-                when (kind) {
-                    OverlayKind.Banner -> {
-                        state.ringing?.let { call ->
-                            CallBanner(
-                                call,
-                                info[call.id]?.clue,
-                                onOpen,
-                                // Pocket: answering keeps you where you were; the sheet folds into the island.
-                                onAnswer = { calls.answer(call.id) },
-                                onDecline = { calls.decline(call.id) },
-                                onTuck = {
-                                    tucked = call.id
-                                    refresh()
-                                },
-                            )
-                        }
-                    }
-
-                    OverlayKind.Pill -> {
-                        (state.current ?: state.ringing)?.let { call ->
-                            CallPill(call, fit, onOpen, onExpand = {
-                                if (state.current != null) {
-                                    held = true
-                                    refresh()
-                                }
-                            }, onFull = onOpen)
-                        }
-                    }
-
-                    OverlayKind.Island -> {
-                        state.current?.let { call ->
-                            CallIsland(
-                                call,
-                                muted = state.muted,
-                                speaker = state.route == AudioRoute.Speaker,
-                                onCollapse = {
-                                    held = false
-                                    refresh()
-                                },
-                                onOpen = onOpen,
-                                onMute = { calls.mute(!state.muted) },
-                                onSpeaker = { calls.speaker(state.route != AudioRoute.Speaker) },
-                                onEnd = { calls.end(call.id) },
-                                held = call.phase == Phase.Held,
-                                onHold =
-                                    if (call.canHold &&
-                                        call.activeSince != null
-                                    ) {
-                                        ({ calls.hold(call.id, call.phase != Phase.Held) })
-                                    } else {
-                                        null
+                GrowFromCamera {
+                    when (kind) {
+                        OverlayKind.Banner -> {
+                            state.ringing?.let { call ->
+                                CallBanner(
+                                    call,
+                                    info[call.id]?.clue,
+                                    onOpen,
+                                    // Pocket: answering keeps you where you were; the sheet folds into the island.
+                                    onAnswer = { calls.answer(call.id) },
+                                    onDecline = { calls.decline(call.id) },
+                                    onTuck = {
+                                        tucked = call.id
+                                        refresh()
                                     },
-                            )
+                                )
+                            }
+                        }
+
+                        OverlayKind.Pill -> {
+                            (state.current ?: state.ringing)?.let { call ->
+                                CallPill(call, fit, onOpen, onExpand = {
+                                    if (state.current != null) {
+                                        held = true
+                                        refresh()
+                                    }
+                                }, onFull = onOpen)
+                            }
+                        }
+
+                        OverlayKind.Island -> {
+                            state.current?.let { call ->
+                                CallIsland(
+                                    call,
+                                    muted = state.muted,
+                                    speaker = state.route == AudioRoute.Speaker,
+                                    onCollapse = {
+                                        held = false
+                                        refresh()
+                                    },
+                                    onOpen = onOpen,
+                                    onMute = { calls.mute(!state.muted) },
+                                    onSpeaker = { calls.speaker(state.route != AudioRoute.Speaker) },
+                                    onEnd = { calls.end(call.id) },
+                                    held = call.phase == Phase.Held,
+                                    onHold =
+                                        if (call.canHold &&
+                                            call.activeSince != null
+                                        ) {
+                                            ({ calls.hold(call.id, call.phase != Phase.Held) })
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
                         }
                     }
                 }
@@ -270,6 +270,30 @@ class CallOverlay(
     )
 }
 
+/**
+ * Each island window grows out of the camera on a spring, as the Dynamic Island does: wider before taller, settling
+ * without a visible bounce. The spring is an estimate of iOS's, not measured from it.
+ */
+@Composable
+private fun GrowFromCamera(content: @Composable () -> Unit) {
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = GROW_DAMPING, stiffness = GROW_STIFFNESS)) }
+    Box(
+        Modifier.graphicsLayer {
+            val k = grow.value
+            scaleX = GROW_FROM_X + (1f - GROW_FROM_X) * k
+            scaleY = GROW_FROM_Y + (1f - GROW_FROM_Y) * k
+            alpha = (k * 2f).coerceIn(0f, 1f)
+            transformOrigin = TransformOrigin(0.5f, 0f)
+        },
+    ) { content() }
+}
+
+private const val GROW_DAMPING = 0.8f
+private const val GROW_STIFFNESS = 420f
+private const val GROW_FROM_X = 0.4f
+private const val GROW_FROM_Y = 0.2f
+
 /** Where the camera drawn in the ringing card sits, from the top of its window. */
 private val BANNER_CAMERA_MIDDLE = 21.dp
 
@@ -307,7 +331,6 @@ fun CallBanner(
     onDecline: () -> Unit,
     onTuck: () -> Unit = {},
 ) {
-    val g = glassColors
     val name = call.title(LocalContext.current)
     val known = call.contact.name != null
     val header =
@@ -333,74 +356,92 @@ fun CallBanner(
                 stringResource(R.string.call_not_in_contacts)
             }
         }
+    // iOS 27: the ringing call is the island grown wide, black by day and by night, with red and green on the right.
     IslandCard(
-        ground = sheetGround(g),
+        ground = Color.Black,
         camera = 24.dp,
         cameraTop = 5.dp,
-        cameraColor = Color(0xFF111113),
+        cameraColor = CameraInk,
         modifier =
             Modifier
                 .pocketDrag(onUp = onTuck, onDown = onOpen)
                 .clickable(onClick = onOpen),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(
                 name,
                 call.contact.photoUri ?: call.contact.thumbnailUri,
-                60.dp,
-                initialSize = 26.sp,
-                shape = if (known) call.shape.shape else CircleShape,
-                ground = if (known) call.colors.ground else g.track,
+                56.dp,
+                initialSize = 22.sp,
+                shape = CircleShape,
+                ground = if (known) call.colors.ground else IslandKey,
             )
             Column(Modifier.weight(1f)) {
                 Text(
-                    header.uppercase(),
-                    color = if (known) g.soft else StrangerInk,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.08.em,
+                    header,
+                    color = if (known) IslandSoft else StrangerInk,
+                    fontSize = 14.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     name,
-                    Modifier.padding(top = 2.dp),
-                    color = g.text,
-                    style = BubbleType.headline(24f, 1f),
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            IslandRound(stringResource(R.string.call_decline), BubbleIcons.EndCall, EndRed, Color.White, onDecline)
+            IslandRound(stringResource(R.string.call_answer), BubbleIcons.Call, AnswerGreen, Color.White, onAnswer)
         }
-        Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-            IslandButton(
-                stringResource(R.string.call_decline),
-                EndRed.copy(alpha = if (g.light) 0.12f else 0.2f),
-                if (g.light) Color(0xFFB42318) else Color(0xFFFF6B62),
-                Modifier.weight(1f),
-                onDecline,
-                height = 56.dp,
-            )
-            IslandButton(stringResource(R.string.call_answer), AnswerGreen, Color.White, Modifier.weight(1f), onAnswer, height = 56.dp)
-        }
-        Grabber(g, stringResource(R.string.pocket_pull_down))
+        Grabber(stringResource(R.string.pocket_pull_down))
     }
 }
 
-/** A light sheet by day, a deep one by night: opaque, so it reads over any app. */
-private fun sheetGround(g: GlassColors): Color = if (g.light) Color.White else Color(0xFF171B23)
+/** A round island button with no name under it, as on iOS; its name is still read out. */
+@Composable
+private fun IslandRound(
+    label: String,
+    icon: Int,
+    ground: Color,
+    ink: Color,
+    onClick: () -> Unit,
+    on: Boolean? = null,
+    enabled: Boolean = true,
+) {
+    Box(
+        Modifier
+            .alpha(if (enabled) 1f else 0.4f)
+            .then(if (on == null) Modifier else Modifier.semantics { selected = on })
+            .squashClickable(
+                Modifier.size(ISLAND_ROUND).clip(CircleShape).background(ground),
+                onClickLabel = label,
+                onClick = { if (enabled) onClick() },
+            ).semantics { contentDescription = label },
+        Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = ink)
+    }
+}
+
+private val ISLAND_ROUND = 56.dp
+
+/** iOS's island colours: grey words, dark grey keys, its green for the time. */
+private val IslandSoft = Color(0xFF98989F)
+private val IslandKey = Color(0xFF2C2C2E)
+private val IslandGreen = Color(0xFF30D158)
+private val CameraInk = Color(0xFF111113)
 
 private val StrangerInk = Color(0xFFB45309)
 
 /** The line under a sheet, and what pulling does. */
 @Composable
-private fun Grabber(
-    g: GlassColors,
-    hint: String,
-) {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        Box(Modifier.width(40.dp).height(4.dp).background(g.track, CircleShape))
-        Text(hint, color = g.soft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+private fun Grabber(hint: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        Box(Modifier.width(40.dp).height(4.dp).background(Color.White.copy(alpha = 0.28f), CircleShape))
+        Text(hint, color = IslandSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -456,28 +497,6 @@ private fun IslandCard(
     }
 }
 
-@Composable
-private fun IslandButton(
-    text: String,
-    ground: Color,
-    ink: Color,
-    modifier: Modifier,
-    onClick: () -> Unit,
-    shape: Shape = RoundedCornerShape(24.dp),
-    size: TextUnit = 15.sp,
-    on: Boolean? = null,
-    height: Dp = 48.dp,
-) {
-    Box(
-        modifier
-            .then(if (on == null) Modifier else Modifier.semantics { selected = on })
-            .squashClickable(Modifier.height(height).clip(shape).background(ground), onClick = onClick),
-        Alignment.Center,
-    ) {
-        Text(text, color = ink, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
 /** How wide the camera in the island's middle is, and how tall the island is. */
 data class IslandFit(
     val gap: Dp = 0.dp,
@@ -521,7 +540,7 @@ fun CallPill(
             Avatar(name, call.contact.photoUri ?: call.contact.thumbnailUri, avatar, initialSize = 11.sp)
             Text(
                 time,
-                color = BubbleColors.Lime,
+                color = IslandGreen,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -572,15 +591,15 @@ fun CallIsland(
     held: Boolean = false,
     onHold: (() -> Unit)? = null,
 ) {
-    val g = glassColors
     val name = call.title(LocalContext.current)
     val elapsed by elapsedSince(call.activeSince)
     val known = call.contact.name != null
+    // iOS 27: black, the face, name and time, one row of round keys, and a row for what needs you.
     IslandCard(
-        ground = sheetGround(g),
+        ground = Color.Black,
         camera = 16.dp,
         cameraTop = 9.dp,
-        cameraColor = Color(0xFF111113),
+        cameraColor = CameraInk,
         modifier = Modifier.pocketDrag(onUp = onCollapse, onDown = onOpen),
     ) {
         Row(
@@ -591,76 +610,106 @@ fun CallIsland(
             Avatar(
                 name,
                 call.contact.photoUri ?: call.contact.thumbnailUri,
-                46.dp,
+                52.dp,
                 initialSize = 20.sp,
-                shape = if (known) call.shape.shape else CircleShape,
-                ground = if (known) call.colors.ground else g.track,
+                shape = CircleShape,
+                ground = if (known) call.colors.ground else IslandKey,
             )
             Column(Modifier.weight(1f)) {
-                Text(name, color = g.text, style = BubbleType.headline(20f, 1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(Modifier.padding(top = 3.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).background(AnswerGreen, CircleShape))
-                    Text(
-                        if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
-                        color = if (g.light) Color(0xFF15874F) else Color(0xFF43D38A),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
-                    )
-                }
+                Text(
+                    name,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
+                    color = IslandSoft,
+                    fontSize = 17.sp,
+                    maxLines = 1,
+                    style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+                )
             }
             Box(
                 Modifier.squashClickable(
-                    Modifier.size(52.dp).clip(CircleShape).background(EndRed),
-                    onClickLabel = stringResource(R.string.call_end),
-                    onClick = onEnd,
+                    Modifier.size(44.dp).clip(CircleShape),
+                    onClickLabel = stringResource(R.string.pocket_full_screen),
+                    onClick = onOpen,
                 ),
                 Alignment.Center,
             ) {
-                Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(22.dp), tint = Color.White)
+                Icon(painterResource(BubbleIcons.Info), contentDescription = null, Modifier.size(28.dp), tint = IslandSoft)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
-            SheetButton(stringResource(R.string.call_mute), BubbleIcons.Mute, g, muted, onMute)
-            SheetButton(stringResource(R.string.call_speaker), BubbleIcons.Speaker, g, speaker, onSpeaker)
-            SheetButton(stringResource(R.string.call_hold), BubbleIcons.Hold, g, held, onHold ?: {}, enabled = onHold != null)
-            SheetButton(stringResource(R.string.pocket_full_screen), BubbleIcons.Show, g, null, onOpen)
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.SpaceBetween) {
+            val speakerLabel = stringResource(R.string.call_speaker)
+            IslandRound(
+                speakerLabel,
+                BubbleIcons.Speaker,
+                if (speaker) Color.White else IslandKey,
+                if (speaker) Color.Black else Color.White,
+                onSpeaker,
+                on = speaker,
+            )
+            IslandRound(
+                stringResource(R.string.call_hold),
+                BubbleIcons.Hold,
+                if (held) Color.White else IslandKey,
+                if (held) Color.Black else Color.White,
+                onHold ?: {},
+                on = held,
+                enabled = onHold != null,
+            )
+            IslandRound(
+                stringResource(R.string.call_mute),
+                BubbleIcons.Mute,
+                IslandKey,
+                if (muted) EndRed else Color.White,
+                onMute,
+                on = muted,
+            )
+            IslandRound(stringResource(R.string.call_more), BubbleIcons.More, IslandKey, Color.White, onOpen)
+            IslandRound(stringResource(R.string.call_end), BubbleIcons.EndCall, EndRed, Color.White, onEnd)
         }
-        Grabber(g, stringResource(R.string.pocket_tuck))
+        if (held && onHold != null) {
+            // The info row: only when something needs you, as iOS shows a birthday or a booking there.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(IslandRow)
+                    .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                Arrangement.spacedBy(12.dp),
+                Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(BubbleIcons.Hold), contentDescription = null, Modifier.size(22.dp), tint = Color.White)
+                Text(
+                    stringResource(R.string.call_on_hold),
+                    Modifier.weight(1f),
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Box(
+                    Modifier.squashClickable(Modifier.height(44.dp).clip(CircleShape).background(Color.White), onClick = onHold),
+                    Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.call_resume),
+                        Modifier.padding(horizontal = 20.dp),
+                        color = Color.Black,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+        Grabber(stringResource(R.string.pocket_tuck))
     }
 }
 
-/** A rounded square on the sheet with its name under it; solid when it is on. */
-@Composable
-private fun SheetButton(
-    label: String,
-    icon: Int,
-    g: GlassColors,
-    on: Boolean?,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val shape = RoundedCornerShape(20.dp)
-    val lit = on == true
-    Column(
-        Modifier
-            .width(72.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .then(if (on == null) Modifier else Modifier.semantics { selected = on }),
-        Arrangement.spacedBy(6.dp),
-        Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.squashClickable(
-                Modifier.size(56.dp).clip(shape).background(if (lit) g.accent else g.track, shape),
-                onClickLabel = label,
-                onClick = { if (enabled) onClick() },
-            ),
-            Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp), tint = if (lit) g.onAccent else g.text)
-        }
-        Text(label, color = g.soft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
+private val IslandRow = Color(0xFF2C2C2E)

@@ -87,7 +87,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
@@ -99,6 +99,18 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // LiteRT, which makes the person cut-out, ships its native library for four chip types. Only 64-bit Arm phones keep
+    // it (almost every phone that runs Android 13); elsewhere it is left out, the model can't load and the sharp circle
+    // shows instead. Every other native library is packed as before.
+    packaging {
+        jniLibs {
+            for (abi in listOf("armeabi-v7a", "x86", "x86_64")) {
+                excludes += "lib/$abi/libtensorflowlite*.so"
+                excludes += "lib/$abi/libLiteRt*.so"
+            }
+        }
     }
 
     testOptions {
