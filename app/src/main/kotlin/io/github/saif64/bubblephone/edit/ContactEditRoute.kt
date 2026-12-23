@@ -38,6 +38,8 @@ data class EditState(
     val draft: ContactDraft = ContactDraft(),
     val photo: PhotoChange = PhotoChange.None,
     val shownPhoto: String? = null,
+    /** The shown photo is large enough to fill the call screen, so the editor needn't suggest a taller one. */
+    val fillsScreen: Boolean = true,
     val saving: Boolean = false,
     val message: Int? = null,
     /** Set once saved: the contact's lookup URI. */
@@ -57,7 +59,8 @@ class ContactEditModel(
             val before = ask.contactId?.let(writer::load)
             val base = before ?: ContactDraft(account = writer.defaultAccount())
             val draft = filled(base, ask)
-            mutable.value = EditState(loaded = true, before = before, draft = draft, shownPhoto = draft.photoUri)
+            val fills = draft.photoUri == null || draft.contactId?.let(writer::posterFills) == true
+            mutable.value = EditState(loaded = true, before = before, draft = draft, shownPhoto = draft.photoUri, fillsScreen = fills)
         }
     }
 
@@ -72,7 +75,7 @@ class ContactEditModel(
                 if (jpeg == null) {
                     it.copy(shownPhoto = it.draft.photoUri, photo = PhotoChange.None, message = R.string.edit_photo_unreadable)
                 } else {
-                    it.copy(photo = PhotoChange.Set(jpeg, poster))
+                    it.copy(photo = PhotoChange.Set(jpeg, poster), fillsScreen = poster?.let(writer::posterFills) == true)
                 }
             }
         }
@@ -82,6 +85,7 @@ class ContactEditModel(
         mutable.update {
             it.copy(
                 shownPhoto = null,
+                fillsScreen = true,
                 photo =
                     if (it.draft.photoUri !=
                         null
@@ -167,6 +171,7 @@ fun ContactEditRoute(
     ContactEditScreen(
         draft = state.draft,
         photo = state.shownPhoto,
+        fillsScreen = state.fillsScreen,
         saving = state.saving || !state.loaded,
         message = state.message?.let { stringResource(it) },
         top = top,

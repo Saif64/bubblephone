@@ -514,6 +514,7 @@
     <string name="fact_birthday_caption">Birthday · from their contact card</string>
     <string name="fact_today">Today</string>
     <string name="fact_yesterday">Yesterday</string>
+    <string name="edit_photo_fill_hint">Pick a tall photo to fill the call screen</string>
     <string name="fact_now">Now</string>
     <string name="fact_tomorrow">Tomorrow</string>
     <string name="fact_turns">Turns %d</string>

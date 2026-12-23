@@ -74,6 +74,10 @@ class PosterPhoto(
     val frame: PhotoFrame,
     /** The square of the photo that fills the flower on the call screens, every face kept inside its outline. */
     val flower: PhotoFrame = frame,
+    /** Where the one face is, when the photo is large enough to fill the whole screen sharply; null shows the flower. */
+    val full: Face? = null,
+    /** The full-screen photo also suits the call itself: the face ends above the card, so nothing covers it. */
+    val fullInCall: Boolean = false,
 )
 
 /** The part of a photo to show sharp, in the photo's pixels. [round] for one face, a soft square for the rest. */
@@ -209,7 +213,9 @@ internal fun flowerFrame(
         val reach = points.maxOf { hypot(it.first - cx, it.second - cy) }
         val least = if (kept.size == 1) biggest * HEAD_AND_SHOULDERS else 0f
         // From the smallest square the faces could fit, a little larger each time, up to the whole photo's width.
-        var side = max(reach * 2f / FLOWER_OUTER * FLOWER_ROOM, max(least, shortest * 0.35f)).coerceAtMost(shortest.toFloat())
+        var side =
+            maxOf(reach * 2f / FLOWER_OUTER * FLOWER_ROOM, least, min(shortest, FLOWER_SOURCE).toFloat())
+                .coerceAtMost(shortest.toFloat())
         while (true) {
             val f = square(width, height, side.roundToInt(), cx, cy, round = true)
             if (points.all { inFlower(it.first, it.second, f) }) return f
@@ -257,7 +263,13 @@ private fun inFlower(
 }
 
 /** Faces keep this share of the way to the outline, so none touches it. */
-private const val FLOWER_MARGIN = 0.94f
+private const val FLOWER_MARGIN = 0.96f
+
+/**
+ * The flower shows at least this many photo pixels across when the photo has them, so at its 1.6x limit it can fill
+ * 62% of a 1182 px wide screen, as in the owner's pick; a face never fills it on its own.
+ */
+private const val FLOWER_SOURCE = 460
 
 /** The flower's average reach, as a share of its radius, for a first guess at the square's size. */
 private const val FLOWER_OUTER = 0.9f
@@ -380,16 +392,85 @@ private fun boxBlur(
 internal fun posterPhotoOf(
     bitmap: Bitmap,
     faces: List<Face> = findFaces(bitmap),
+    screen: IntSize = screenSize(),
 ): PosterPhoto =
     PosterPhoto(
         bitmap.asImageBitmap(),
         backdropOf(bitmap).asImageBitmap(),
         frameFor(bitmap.width, bitmap.height, faces),
         flowerFrame(bitmap.width, bitmap.height, faces),
+        fullFace(bitmap.width, bitmap.height, faces, screen, FULL_CHIN_RINGING),
+        fullFace(bitmap.width, bitmap.height, faces, screen, FULL_CHIN_IN_CALL) != null,
     )
 
-/** Ready photos by URI, so a second call from the same person shows at once. About 3 MB each at most. */
-internal object Ready : LruCache<String, PosterPhoto>(12 * 1024 * 1024) {
+/** The phone's whole screen in pixels, upright. */
+internal fun screenSize(): IntSize {
+    val m =
+        android.content.res.Resources
+            .getSystem()
+            .displayMetrics
+    return IntSize(min(m.widthPixels, m.heightPixels), max(m.widthPixels, m.heightPixels))
+}
+
+/**
+ * The face, when a [width] x [height] photo can fill a [screen] edge to edge (1.4.2, the owner's pick, as iOS's
+ * Contact Posters): one face, no photo pixel covering more than [FLOWER_ENLARGE] screen pixels, and the face whole,
+ * below the name and above [chinLowest] of the screen's height. Decided once, as the photo is made ready, so a screen
+ * never changes look while it shows.
+ */
+internal fun fullFace(
+    width: Int,
+    height: Int,
+    faces: List<Face>,
+    screen: IntSize,
+    chinLowest: Float,
+): Face? {
+    val face = faces.singleOrNull() ?: return null
+    if (screen.width <= 0 || screen.height <= 0) return null
+    val crop = fullCrop(width, height, face, screen.width.toFloat(), screen.height.toFloat())
+    if (crop.k > FLOWER_ENLARGE) return null
+    val points = facePoints(face)
+    val inside = points.all { (x, y) -> x >= crop.left && x <= crop.left + crop.w && y >= crop.top && y <= crop.top + crop.h }
+    val hair = (face.y - face.eyes * 1.7f - crop.top) * crop.k / screen.height
+    val chin = (face.y + face.eyes * 2.1f - crop.top) * crop.k / screen.height
+    return face.takeIf { inside && hair >= FULL_HAIR_LOWEST && chin <= chinLowest }
+}
+
+/** The part of the photo that fills a [w] x [h] screen: [k] screen pixels per photo pixel, never stretched. */
+internal class FullCrop(
+    val left: Float,
+    val top: Float,
+    val w: Float,
+    val h: Float,
+    val k: Float,
+)
+
+/** Fills the screen, centred on [face] across, with the face a little above the screen's middle third. */
+internal fun fullCrop(
+    width: Int,
+    height: Int,
+    face: Face,
+    w: Float,
+    h: Float,
+): FullCrop {
+    val k = max(w / width, h / height)
+    val cw = w / k
+    val ch = h / k
+    val left = (face.x - cw / 2f).coerceIn(0f, max(0f, width - cw))
+    val top = (face.y - ch * FULL_FACE_AT).coerceIn(0f, max(0f, height - ch))
+    return FullCrop(left, top, cw, ch, k)
+}
+
+/** The face's eyes sit at this share of the screen's height, under the name and clear of the card. */
+private const val FULL_FACE_AT = 0.27f
+
+/** The top of the hair stays below the name; the chin above the buttons when it rings, above the card in a call. */
+private const val FULL_HAIR_LOWEST = 0.13f
+private const val FULL_CHIN_RINGING = 0.64f
+private const val FULL_CHIN_IN_CALL = 0.415f
+
+/** Ready photos by URI, so a second call from the same person shows at once: a full-screen photo is about 12 MB. */
+internal object Ready : LruCache<String, PosterPhoto>(28 * 1024 * 1024) {
     override fun sizeOf(
         key: String,
         value: PosterPhoto,
@@ -410,7 +491,10 @@ internal fun rememberPosterPhoto(uri: String?): PosterPhoto? {
     return ready
 }
 
-/** Decodes [uri] no smaller than [PHOTO_PX] on its short side: enough for the sharp part, not the 12 MB of a camera shot. */
+/**
+ * Decodes [uri] just large enough for the call screen: [PHOTO_PX] on its short side for the flower, and large enough to
+ * cover the whole screen 1:1 when it can, never the full 48 MB of a camera shot.
+ */
 internal fun decode(
     context: Context,
     uri: Uri,
@@ -418,9 +502,25 @@ internal fun decode(
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    val w = bounds.outWidth
+    val h = bounds.outHeight
+    if (w <= 0 || h <= 0) return null
+    val screen = screenSize()
+    val need = max(PHOTO_PX / min(w, h).toFloat(), max(screen.width / w.toFloat(), screen.height / h.toFloat()))
+    val scale = need.coerceAtMost(1f)
     var sample = 1
-    while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= PHOTO_PX) sample *= 2
-    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    while (sample * 2 * scale <= 1f) sample *= 2
+    val options =
+        BitmapFactory.Options().apply {
+            inSampleSize = sample
+            // The rest of the way down in the same decode, so the large picture never sits in memory whole.
+            val rest = scale * sample
+            if (rest < 0.99f) {
+                inScaled = true
+                inDensity = 1000
+                inTargetDensity = (1000 * rest).roundToInt()
+            }
+        }
     return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
 }
 
@@ -481,6 +581,41 @@ internal fun FlowerPhoto(
         modifier.clearAndSetSemantics {}.size(side.dp).clip(PhotoShape.Flower.shape),
         contentScale = ContentScale.Crop,
     )
+}
+
+/**
+ * The photo edge to edge behind everything (1.4.2): sharp, never stretched, the face under the name. Only a soft dark
+ * shade behind the words at the top and the buttons at the bottom, so white words read even on a white photo; the
+ * face stays clear.
+ */
+@Composable
+internal fun FullPhoto(
+    poster: PosterPhoto,
+    modifier: Modifier = Modifier,
+) {
+    val face = poster.full ?: return
+    val photo = poster.photo
+    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
+        val c = fullCrop(photo.width, photo.height, face, size.width, size.height)
+        drawImage(
+            photo,
+            srcOffset = IntOffset(c.left.roundToInt(), c.top.roundToInt()),
+            srcSize = IntSize(c.w.roundToInt().coerceIn(1, photo.width), c.h.roundToInt().coerceIn(1, photo.height)),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+            filterQuality = FilterQuality.High,
+        )
+        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent, endY = size.height * 0.2f))
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Transparent,
+                0.45f to Color.Black.copy(alpha = 0.35f),
+                1f to Color.Black.copy(alpha = 0.72f),
+                startY = size.height * 0.46f,
+                endY = size.height,
+            ),
+        )
+    }
 }
 
 /** Screen pixels one photo pixel may cover in the flower: a usual 720 px contact photo fills it, never soft. */
