@@ -709,7 +709,7 @@ private const val KNOB_GAP = 0.014f
 private const val TEXT_WIDTH = 0.88f
 private const val HEADER_SIZE = 20f
 private const val KEY_LABEL_SIZE = 15f
-private const val KEY_GLYPH = 0.46f
+private const val KEY_GLYPH = 0.5f
 
 /** One sweep of light across "slide to answer", as on iOS. */
 private const val SHINE_MS = 2600
