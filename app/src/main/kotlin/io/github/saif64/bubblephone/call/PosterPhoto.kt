@@ -605,7 +605,14 @@ internal fun FullPhoto(
             dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
             filterQuality = FilterQuality.High,
         )
-        drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent, endY = size.height * 0.2f))
+        drawRect(
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.62f),
+                0.6f to Color.Black.copy(alpha = 0.38f),
+                1f to Color.Transparent,
+                endY = size.height * 0.27f,
+            ),
+        )
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
