@@ -64,7 +64,10 @@ never stretched to fill the screen again: the photo is the blurred ground, and t
 detector, shows sharp at most 1.25x. The person also stands in front of the name, cut out on the phone by MediaPipe's
 selfie model through LiteRT once after a call (ML Kit's version was dropped: it adds the internet permission). Screenshot
 tests cover a small contact photo, a tall portrait, a wide photo with the person off-centre, a close-up, a group, a
-landscape and a real photo with its cut-out. The owner merges and pushes `v1.4.0`.
+landscape and a real photo with its cut-out. During a call, also as on iOS 27: the face and time over the name at the
+top left, six round glass buttons (Sound, Hold, Mute, More, End, Keypad), with Add, Text and Later under More; the
+island and its sheets are black with round keys. LiteRT's native library is packed for 64-bit Arm only, and CI now
+builds the minified release. The owner merges and pushes `v1.4.0`.
 
 ## v1.3.1 (22 Dec 2026)
 
