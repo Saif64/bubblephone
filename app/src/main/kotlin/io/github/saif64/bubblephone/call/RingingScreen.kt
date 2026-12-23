@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -166,125 +167,201 @@ fun RingingScreen(
     val look = posterLook(call, photo, known, theme)
     val g = look.glass
     var replying by rememberSaveable(call.id) { mutableStateOf(false) }
-    // Where the name ends and the buttons start, measured, so the person can stand between them.
+    val density = LocalDensity.current
+    val bars = WindowInsets.safeDrawing.asPaddingValues()
+    // Measured as it is laid out, so the person can stand between the name and the buttons.
     var nameBottom by remember { mutableFloatStateOf(Float.NaN) }
     var nameLine by remember { mutableIntStateOf(0) }
-    var controlsTop by remember { mutableFloatStateOf(Float.NaN) }
+    var stackHeight by remember { mutableFloatStateOf(0f) }
+    var cardTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
-        Column(Modifier.fillMaxWidth().padding(top = callPadding().calculateTopPadding()).padding(horizontal = SIDE)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-                if (locked) LockedLine(g)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Every place below is a share of the screen, measured from the owner's iOS 27 incoming picture (1.4.1).
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+
+            fun Dp.px() = with(density) { toPx() }
+            val inner = w * TEXT_WIDTH
+            // A long stack of lines above the name, or a tall status bar, moves the name down; nothing else does.
+            val headerY = h * HEADER_Y
+            val down = maxOf(0f, bars.calculateTopPadding().px() + 6.dp.px() - (headerY - 14.dp.px() - stackHeight))
+            val lift = maxOf(0f, bars.calculateBottomPadding().px() + 8.dp.px() - h * (1f - DOCK_LOWEST))
+            val keysY = h * KEYS_Y - lift
+            val labelsY = h * LABELS_Y - lift
+            val dockY = h * DOCK_Y - lift
+            val side = w * SIDE_KEY_W
+            val decline = w * DECLINE_W
+            val hasCard = words.note != null || words.clue != null || (replying && words.replies.isNotEmpty())
+            val controlsTop = if (!hasCard || cardTop.isNaN()) keysY - decline / 2f else cardTop
+            val poster = look.poster
+            if (poster != null && !nameBottom.isNaN()) {
+                val cutout = poster.cutout
+                if (cutout != null) {
+                    // iOS 27: the head rises into the name, and the shoulders fade behind the buttons.
+                    StandingPerson(cutout, top = nameBottom - nameLine * HEAD_INTO_NAME, bottom = controlsTop + FADE_UNDER_BUTTONS_PX)
+                } else {
+                    LargePhoto(poster, top = nameBottom, bottom = controlsTop - 12.dp.px())
+                }
+            }
+            Spot(w / 2f, headerY + down - 14.dp.px(), ay = 1f, maxWidth = inner, onPlaced = { t, b -> stackHeight = b - t }) {
+                Column(Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                    if (locked) LockedLine(g)
+                    words.onLine?.let { OnLinePill(it, g) }
+                    if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
+                    words.line?.let {
+                        Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                }
+            }
+            Spot(w / 2f, headerY + down, maxWidth = inner) {
                 Row(
-                    Modifier.padding(top = 10.dp),
-                    Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         words.header,
                         Modifier.weight(1f, fill = false),
                         color = g.soft,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = HEADER_SIZE.sp,
+                        lineHeight = (HEADER_SIZE * 1.2f).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     call.sim?.let { SimLabel(it, g.soft) }
                 }
-                words.onLine?.let { OnLinePill(it, g) }
-                if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
-                // Above the name, as iOS puts its label, so the name is the last line and the head can rise into it.
-                words.line?.let {
-                    Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
+            }
+            val shown =
+                if (known || words.kind == CallerKind.Locked) {
+                    title
+                } else {
+                    call.number?.let { numberLines(it).joinToString(" ") } ?: title
                 }
-                val shown =
-                    if (known || words.kind == CallerKind.Locked) {
-                        title
-                    } else {
-                        call.number?.let { numberLines(it).joinToString(" ") } ?: title
-                    }
+            Spot(w / 2f, h * NAME_Y + down, maxWidth = inner, onPlaced = { _, b -> nameBottom = b }) {
                 Text(
                     shown,
-                    Modifier.semantics { heading() }.onGloballyPositioned { nameBottom = it.positionInRoot().y + it.size.height },
+                    Modifier.semantics { heading() },
                     color = g.text.copy(alpha = if (known) 0.92f else 1f),
-                    fontSize = (if (known) NAME_SIZE else STRANGER_SIZE).sp,
-                    fontWeight = if (known) FontWeight.SemiBold else FontWeight.Bold,
-                    lineHeight = 1.05.em,
-                    letterSpacing = (-0.02).em,
+                    fontSize = NAME_SIZE.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = (NAME_SIZE * 1.15f).sp,
+                    letterSpacing = (-0.01).em,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { r -> nameLine = (r.getLineBottom(r.lineCount - 1) - r.getLineTop(r.lineCount - 1)).roundToInt() },
                 )
             }
-        }
-        val poster = look.poster
-        if (poster != null && !nameBottom.isNaN() && !controlsTop.isNaN()) {
-            val cutout = poster.cutout
-            if (cutout != null) {
-                // iOS 27: the head rises into the name, and the shoulders fade behind the buttons.
-                StandingPerson(cutout, top = nameBottom - nameLine * HEAD_INTO_NAME, bottom = controlsTop + FADE_UNDER_BUTTONS_PX)
-            } else {
-                LargePhoto(poster, top = nameBottom, bottom = controlsTop)
-            }
-        }
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = callPadding().calculateBottomPadding())
-                .padding(horizontal = SIDE)
-                .onGloballyPositioned { controlsTop = it.positionInRoot().y },
-            Arrangement.spacedBy(22.dp),
-        ) {
-            if (words.note != null || words.clue != null) {
-                Column(
-                    Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp),
-                    Arrangement.spacedBy(10.dp),
-                ) {
-                    words.note?.let { NoteChip(it, g) }
-                    words.clue?.let { ClueLine(it, words.clueTime, g) }
+            val above = keysY - decline / 2f - 18.dp.px()
+            if (hasCard) {
+                Spot(w / 2f, above, ay = 1f, maxWidth = w * (1f - 2 * TRACK_LEFT), onPlaced = { t, _ -> cardTop = t }) {
+                    Column(Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+                        if (replying && words.replies.isNotEmpty()) {
+                            for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
+                        }
+                        if (words.note != null || words.clue != null) {
+                            Column(Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+                                words.note?.let { NoteChip(it, g) }
+                                words.clue?.let { ClueLine(it, words.clueTime, g) }
+                            }
+                        }
+                    }
                 }
             }
             if (words.onLine != null) {
-                SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g)
+                Spot(w / 2f, dockY, maxWidth = w * (1f - 2 * TRACK_LEFT)) { SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g) }
             } else {
-                if (replying && words.replies.isNotEmpty()) {
-                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                        for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
+                // As on iOS: Message on the left, Remind me on the right; Decline, which iOS has not, between them.
+                if (words.replies.isNotEmpty()) {
+                    RingKey(w * 0.2f, keysY, labelsY, side, BubbleIcons.Text, stringResource(R.string.ring_message), g) {
+                        replying =
+                            !replying
                     }
                 }
-                // As on iOS: Message on the left, Remind me on the right. Decline sits between them, above the slider.
-                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-                    if (words.replies.isNotEmpty()) {
-                        RoundAction(
-                            stringResource(R.string.ring_message),
-                            BubbleIcons.Text,
+                RingKey(w * 0.5f, keysY, labelsY, decline, BubbleIcons.EndCall, stringResource(R.string.call_decline), g, EndRed, onDecline)
+                if (onRemind != null) {
+                    RingKey(
+                        w * 0.8f,
+                        keysY,
+                        labelsY,
+                        side,
+                        BubbleIcons.Later,
+                        stringResource(R.string.ring_remind_me),
+                        g,
+                        onClick = onRemind,
+                    )
+                }
+                Spot(w / 2f, dockY) {
+                    with(density) {
+                        AnswerDock(
+                            onAnswer,
                             g,
-                            { replying = !replying },
-                            size = SIDE_BUTTON,
-                            iconSize = 20.dp,
+                            Modifier.width((w * (1f - 2 * TRACK_LEFT)).toDp()),
+                            height = (w * TRACK_H).toDp(),
+                            knob = (w * KNOB_W).toDp(),
+                            pad = (w * KNOB_GAP).toDp(),
                         )
-                    } else {
-                        Spacer(Modifier.width(SIDE_SLOT))
-                    }
-                    RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
-                    if (onRemind != null) {
-                        RoundAction(
-                            stringResource(R.string.ring_remind_me),
-                            BubbleIcons.Later,
-                            g,
-                            onRemind,
-                            size = SIDE_BUTTON,
-                            iconSize = 20.dp,
-                        )
-                    } else {
-                        Spacer(Modifier.width(SIDE_SLOT))
                     }
                 }
-                AnswerDock(onAnswer, g, Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp))
             }
         }
+    }
+}
+
+/** A round key with its name under it: the circle's middle at [cy] and the name's at [ly], in pixels. */
+@Composable
+private fun RingKey(
+    x: Float,
+    cy: Float,
+    ly: Float,
+    diameter: Float,
+    icon: Int,
+    label: String,
+    g: GlassColors,
+    fill: Color? = null,
+    onClick: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val d = with(density) { diameter.toDp() }
+    Spot(x, cy) {
+        val circle =
+            if (fill !=
+                null
+            ) {
+                Modifier.clip(CircleShape).background(fill, CircleShape)
+            } else {
+                Modifier.clip(CircleShape).glass(g, CircleShape)
+            }
+        Box(
+            Modifier.squashClickable(circle.size(d), onClickLabel = label, onClick = onClick).semantics { role = Role.Button },
+            Alignment.Center,
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                Modifier.size(d * KEY_GLYPH),
+                tint =
+                    if (fill !=
+                        null
+                    ) {
+                        Color.White
+                    } else {
+                        g.text
+                    },
+            )
+        }
+    }
+    Spot(x, ly, maxWidth = with(density) { 120.dp.toPx() }) {
+        Text(
+            label,
+            Modifier.clearAndSetSemantics {},
+            color = g.text,
+            fontSize = KEY_LABEL_SIZE.sp,
+            lineHeight = (KEY_LABEL_SIZE * 1.2f).sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -476,6 +553,9 @@ private fun AnswerDock(
     onAnswer: () -> Unit,
     g: GlassColors,
     modifier: Modifier = Modifier,
+    height: Dp = DOCK,
+    knob: Dp = KNOB,
+    pad: Dp = DOCK_PAD,
 ) {
     val scope = rememberCoroutineScope()
     val slide = remember { Animatable(0f) }
@@ -488,11 +568,10 @@ private fun AnswerDock(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier
-                .fillMaxWidth()
-                .height(DOCK)
+                .height(height)
                 .glass(g, CircleShape)
-                .onSizeChanged { far = (it.width - with(density) { (KNOB + DOCK_PAD * 2).toPx() }).coerceAtLeast(1f) }
-                .padding(horizontal = DOCK_PAD),
+                .onSizeChanged { far = (it.width - with(density) { (knob + pad * 2).toPx() }).coerceAtLeast(1f) }
+                .padding(horizontal = pad),
             Alignment.CenterStart,
         ) {
             // iOS's light runs across the words every 2.6 s, and the words fade as the knob passes over them. Both are
@@ -506,7 +585,7 @@ private fun AnswerDock(
             )
             val light = g.text
             Row(
-                Modifier.fillMaxWidth().padding(start = KNOB).clearAndSetSemantics {},
+                Modifier.fillMaxWidth().padding(start = knob).clearAndSetSemantics {},
                 Arrangement.Center,
                 Alignment.CenterVertically,
             ) {
@@ -532,7 +611,7 @@ private fun AnswerDock(
                             )
                         },
                     color = g.soft,
-                    fontSize = 19.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Normal,
                 )
             }
@@ -548,7 +627,7 @@ private fun AnswerDock(
                             if (slide.value > far * FAR_ENOUGH) onAnswer()
                             scope.launch { slide.animateTo(0f, back) }
                         },
-                    ).size(KNOB)
+                    ).size(knob)
                     .shadow(6.dp, CircleShape)
                     .background(KnobCream, CircleShape)
                     .semantics {
@@ -561,7 +640,7 @@ private fun AnswerDock(
                     },
                 Alignment.Center,
             ) {
-                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(30.dp), tint = AnswerGreen)
+                Icon(painterResource(BubbleIcons.Call), contentDescription = null, Modifier.size(knob * 0.4f), tint = AnswerGreen)
             }
         }
     }
@@ -612,18 +691,31 @@ private fun RowScope.SecondCallButton(
 }
 
 private val CARD = RoundedCornerShape(26.dp)
-private val SIDE = 14.dp
-private const val NAME_SIZE = 44f
-private const val STRANGER_SIZE = 36f
-private val DECLINE = 64.dp
-private val SIDE_BUTTON = 46.dp
+private const val NAME_SIZE = 34f
+
+// Measured from the owner's iOS 27 incoming picture, as shares of the screen's width (_W) or height (_Y).
+private const val HEADER_Y = 0.147f
+private const val NAME_Y = 0.188f
+private const val KEYS_Y = 0.715f
+private const val LABELS_Y = 0.758f
+private const val DOCK_Y = 0.866f
+private const val DOCK_LOWEST = 0.918f
+private const val SIDE_KEY_W = 0.109f
+private const val DECLINE_W = 0.15f
+private const val TRACK_LEFT = 0.088f
+private const val TRACK_H = 0.227f
+private const val KNOB_W = 0.198f
+private const val KNOB_GAP = 0.014f
+private const val TEXT_WIDTH = 0.88f
+private const val HEADER_SIZE = 20f
+private const val KEY_LABEL_SIZE = 15f
+private const val KEY_GLYPH = 0.46f
 
 /** One sweep of light across "slide to answer", as on iOS. */
 private const val SHINE_MS = 2600
 
 /** The words are gone by the time the knob is half way across. */
 private const val WORDS_FADE = 2f
-private val SIDE_SLOT = 76.dp
 private val DOCK = 86.dp
 private val DOCK_PAD = 5.dp
 private val KNOB = 76.dp

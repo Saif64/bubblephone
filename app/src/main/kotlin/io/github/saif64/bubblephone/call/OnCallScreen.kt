@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,6 +33,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -126,133 +128,178 @@ fun OnCallScreen(
     val known = call.contact.name != null
     val look = posterLook(call, photo, known, theme)
     val g = look.glass
-    val bars = WindowInsets.safeDrawing.asPaddingValues()
-    val top = bars.calculateTopPadding()
-    val bottom = maxOf(24.dp, bars.calculateBottomPadding() + 16.dp)
     val density = LocalDensity.current
-    var origin by remember { mutableFloatStateOf(0f) }
-    var headerBottom by remember { mutableFloatStateOf(Float.NaN) }
+    val bars = WindowInsets.safeDrawing.asPaddingValues()
+    var chipBottom by remember { mutableFloatStateOf(Float.NaN) }
     var cardsTop by remember { mutableFloatStateOf(Float.NaN) }
-    val room = cardsTop - headerBottom
-    // The person is the main thing on the screen, large and sharp between the name and the cards, unless the keys are
-    // open or the notes leave too little room; then the small face at the top left stands in for it.
-    val large = photo != null && onKey == null && (room.isNaN() || room >= with(density) { MIN_PERSON.toPx() })
-    val shown by animateFloatAsState(if (large) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "person")
-    // The notes growing or the keyboard rising moves the person's foot up smoothly instead of covering the face.
-    val foot by animateFloatAsState(
-        if (cardsTop.isNaN()) 0f else cardsTop - origin,
-        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "foot",
-    )
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot().y }) {
+    Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = true)
-        if (photo != null && shown > 0f && !headerBottom.isNaN() && !cardsTop.isNaN()) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
-                val head = headerBottom - origin + with(density) { 10.dp.toPx() }
-                val cutout = photo.cutout
-                if (cutout != null) StandingPerson(cutout, top = head, bottom = foot) else LargePhoto(photo, top = head, bottom = foot)
-            }
-        }
-        Column(Modifier.fillMaxSize().padding(top = top + 18.dp, bottom = bottom)) {
-            // iOS 27: the time over the name at the top left, beside the face when the large photo isn't showing.
-            Column(Modifier.onGloballyPositioned { headerBottom = it.positionInRoot().y + it.size.height }) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    Arrangement.spacedBy(14.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    if (!large) CallerFace(call, title, photo, if (onKey != null) FACE_SMALL else FACE)
-                    Column(Modifier.weight(1f)) {
-                        val sim = call.sim
-                        Text(
-                            if (sim != null) "$timer · ${sim.label}" else timer,
-                            color = g.soft,
-                            fontSize = 17.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
-                        )
-                        Text(
-                            title,
-                            Modifier.semantics { heading() },
-                            color = g.text,
-                            fontSize = if (onKey != null) KEYPAD_NAME_SIZE.sp else NAME_SIZE.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Every place below is a share of the screen, measured from the owner's iOS 27 picture of a call (1.4.1).
+            val w = constraints.maxWidth.toFloat()
+            val h = constraints.maxHeight.toFloat()
+
+            fun Dp.px() = with(density) { toPx() }
+            val round = w * KEY_D
+            val labelLine = with(density) { KEY_LABEL_LINE.toPx() }
+            // Only a tall navigation bar or a short screen moves the buttons up from iOS's places.
+            val lift = maxOf(0f, bars.calculateBottomPadding().px() + 4.dp.px() - h * (1f - LOWEST))
+            val row1 = h * ROW1_Y - lift
+            val row2 = h * ROW2_Y - lift
+            val gap = (h * LABEL_BELOW - round / 2f - labelLine / 2f).coerceAtLeast(2.dp.px())
+            val keySize =
+                with(density) {
+                    KeySize(round.toDp(), gap.toDp(), (w * SLOT_W).toDp(), KEY_LABEL, (round * KEY_ICON).toDp())
+                }
+            val headTop = if (chipBottom.isNaN() || (chip == null && ring == null)) h * PERSON_TOP else chipBottom + 10.dp.px()
+            val cardsBottom = h * CARD_BOTTOM - lift
+            val hasCards = held != null || keys.isNotEmpty() || notes != null
+            // The cards cover the person's body, never the face: the foot goes as far below the cards' top as iOS's card
+            // is tall, and the person gives way to the small face when there is too little room above the cards.
+            val footTarget =
+                when {
+                    !hasCards || cardsTop.isNaN() -> row1 - round / 2f - 12.dp.px()
+                    else -> minOf(cardsBottom, cardsTop + h * (CARD_BOTTOM - CARD_TOP))
+                }
+            val room = if (hasCards && !cardsTop.isNaN()) cardsTop - headTop else footTarget - headTop
+            val large = photo != null && onKey == null && room >= MIN_PERSON.px()
+            val shown by animateFloatAsState(if (large) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "person")
+            val foot by animateFloatAsState(
+                footTarget,
+                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                label = "foot",
+            )
+            if (photo != null && shown > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
+                    val cutout = photo.cutout
+                    if (cutout !=
+                        null
+                    ) {
+                        StandingPerson(cutout, top = headTop, bottom = foot)
+                    } else {
+                        LargePhoto(photo, top = headTop, bottom = foot)
                     }
                 }
-                if (chip != null || ring != null) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
-                        Arrangement.spacedBy(8.dp),
-                    ) {
+            }
+            // The face, the time and the name at the top left, as on iOS.
+            val faceSize = with(density) { (w * FACE_W).toDp() }
+            Spot(w * FACE_X, h * FACE_Y, ax = 0f) { CallerFace(call, title, photo, faceSize) }
+            val textX = w * TEXT_X
+            val textW = w * (1f - TEXT_X) - 20.dp.px()
+            val sim = call.sim
+            Spot(textX, h * TIMER_Y, ax = 0f, maxWidth = textW) {
+                Text(
+                    if (sim != null) "$timer · ${sim.label}" else timer,
+                    color = g.soft,
+                    fontSize = TIMER_SIZE.sp,
+                    lineHeight = (TIMER_SIZE * 1.2f).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            Spot(textX, h * NAME_Y, ax = 0f, maxWidth = textW) {
+                Text(
+                    title,
+                    Modifier.semantics { heading() },
+                    color = g.text,
+                    fontSize = NAME_SIZE.sp,
+                    lineHeight = (NAME_SIZE * 1.2f).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (chip != null || ring != null) {
+                Spot(w * CARD_LEFT, h * PERSON_TOP, ax = 0f, ay = 0f, maxWidth = w * (1f - 2 * CARD_LEFT), onPlaced = { _, b ->
+                    chipBottom =
+                        b
+                }) {
+                    Column(Arrangement.spacedBy(8.dp)) {
                         if (chip != null) Chip(chip, g)
                         if (ring != null) RingLine(ring, g)
                     }
                 }
             }
-            // The glass cards sit just above the buttons, as iOS's info card does.
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 14.dp, bottom = 22.dp),
-                Arrangement.Bottom,
-                Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().onGloballyPositioned { cardsTop = it.positionInRoot().y },
-                    Arrangement.spacedBy(12.dp),
-                    Alignment.CenterHorizontally,
-                ) {
-                    if (held != null) HeldBar(held, g, onSwap, onMerge)
-                    if (onKey != null) {
-                        Keys(g.button, g.edge, g.text, g.soft, onKey)
-                    } else {
-                        if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
-                        notes?.invoke()
-                    }
-                }
-            }
-            val end: @Composable () -> Unit = {
-                RoundAction(
-                    stringResource(R.string.call_end_short),
-                    BubbleIcons.EndCall,
-                    g,
-                    onEnd,
-                    size = ROUND,
-                    fill = EndRed,
-                    iconSize = ICON,
-                )
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), Arrangement.spacedBy(20.dp)) {
+            CompositionLocalProvider(LocalKeySize provides keySize) {
                 if (onKey != null) {
                     // As on iOS the keys take the buttons' place; End stays in the middle and Hide closes the keys.
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Box(Modifier.width(ROUND_SLOT))
-                        end()
-                        HideKeys(g) { onControl(CallControl.Keypad) }
+                    var keysTop by remember { mutableFloatStateOf(Float.NaN) }
+                    Spot(w / 2f, row2 - round / 2f - 20.dp.px(), ay = 1f, maxWidth = w * KEYPAD_W, onPlaced = { t, _ -> keysTop = t }) {
+                        Keys(g.button, g.edge, g.text, g.soft, onKey)
                     }
+                    if (held != null && !keysTop.isNaN()) {
+                        Spot(
+                            w / 2f,
+                            keysTop - 12.dp.px(),
+                            ay = 1f,
+                            maxWidth = w * (1f - 2 * CARD_LEFT),
+                        ) { HeldBar(held, g, onSwap, onMerge) }
+                    }
+                    Spot(w * 0.5f, row2 - round / 2f, ay = 0f) { EndKey(g, onEnd) }
+                    Spot(w * 0.8f, row2 - round / 2f, ay = 0f) { HideKeys(g) { onControl(CallControl.Keypad) } }
                 } else {
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        SoundRound(routes, route, g, onRoute)
+                    if (hasCards) {
+                        Spot(
+                            w / 2f,
+                            cardsBottom,
+                            ay = 1f,
+                            maxWidth = w * (CARD_RIGHT - CARD_LEFT),
+                            maxHeight = cardsBottom - headTop,
+                            onPlaced = { t, _ -> cardsTop = t },
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                                Arrangement.spacedBy(12.dp),
+                                Alignment.CenterHorizontally,
+                            ) {
+                                if (held != null) HeldBar(held, g, onSwap, onMerge)
+                                if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
+                                notes?.invoke()
+                            }
+                        }
+                    }
+                    val top1 = row1 - round / 2f
+                    val top2 = row2 - round / 2f
+                    Spot(w * 0.2f, top1, ay = 0f) { SoundRound(routes, route, g, onRoute) }
+                    Spot(w * 0.5f, top1, ay = 0f) {
                         SmallRound(CallControl.Hold, g, CallControl.Hold in on, CallControl.Hold !in off) { onControl(CallControl.Hold) }
+                    }
+                    Spot(w * 0.8f, top1, ay = 0f) {
                         SmallRound(CallControl.Mute, g, CallControl.Mute in on, CallControl.Mute !in off) { onControl(CallControl.Mute) }
                     }
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                        MoreRound(g, on, off, onControl, onLater)
-                        end()
-                        SmallRound(CallControl.Keypad, g, CallControl.Keypad in on, CallControl.Keypad !in off) {
-                            onControl(CallControl.Keypad)
-                        }
+                    Spot(w * 0.2f, top2, ay = 0f) { MoreRound(g, on, off, onControl, onLater) }
+                    Spot(w * 0.5f, top2, ay = 0f) { EndKey(g, onEnd) }
+                    Spot(w * 0.8f, top2, ay = 0f) {
+                        SmallRound(
+                            CallControl.Keypad,
+                            g,
+                            CallControl.Keypad in on,
+                            CallControl.Keypad !in off,
+                        ) { onControl(CallControl.Keypad) }
                     }
                 }
             }
         }
+    }
+}
+
+/** The red End, the same size as the other keys, with its name under it. */
+@Composable
+private fun EndKey(
+    g: GlassColors,
+    onEnd: () -> Unit,
+) {
+    val k = LocalKeySize.current
+    val label = stringResource(R.string.call_end_short)
+    Column(Modifier.width(k.slot), Arrangement.spacedBy(k.gap), Alignment.CenterHorizontally) {
+        Box(
+            Modifier.squashClickable(Modifier.size(k.round).clip(CircleShape).background(EndRed), onClickLabel = label, onClick = onEnd),
+            Alignment.Center,
+        ) {
+            Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(k.icon), tint = Color.White)
+        }
+        KeyName(label, g.text)
     }
 }
 
@@ -288,13 +335,13 @@ private fun HideKeys(
 ) {
     Box(
         Modifier
-            .width(ROUND_SLOT)
-            .height(ROUND)
+            .width(LocalKeySize.current.slot)
+            .height(LocalKeySize.current.round)
             .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Button, onClick = onClick),
         Alignment.Center,
     ) {
-        Text(stringResource(R.string.call_keypad_hide), color = g.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.call_keypad_hide), color = g.text, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -315,14 +362,14 @@ private fun MoreRound(
     Box {
         Column(
             Modifier
-                .width(ROUND_SLOT)
+                .width(LocalKeySize.current.slot)
                 .clip(RoundedCornerShape(20.dp))
                 .clickable(role = Role.DropdownList, onClickLabel = more) { open = true },
-            Arrangement.spacedBy(7.dp),
+            Arrangement.spacedBy(LocalKeySize.current.gap),
             Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(ROUND).glass(g, CircleShape), Alignment.Center) {
-                Icon(painterResource(BubbleIcons.More), contentDescription = null, Modifier.size(ICON), tint = g.text)
+            Box(Modifier.size(LocalKeySize.current.round).glass(g, CircleShape), Alignment.Center) {
+                Icon(painterResource(BubbleIcons.More), contentDescription = null, Modifier.size(LocalKeySize.current.icon), tint = g.text)
             }
             ButtonName(more, g)
         }
@@ -385,11 +432,18 @@ private fun MoreRound(
 private fun ButtonName(
     text: String,
     g: GlassColors,
+) = KeyName(text, g.text)
+
+@Composable
+private fun KeyName(
+    text: String,
+    ink: Color,
 ) {
     Text(
         text,
-        color = g.text,
-        fontSize = 14.sp,
+        color = ink,
+        fontSize = LocalKeySize.current.label,
+        lineHeight = KEY_LABEL_LINE,
         fontWeight = FontWeight.Medium,
         textAlign = TextAlign.Center,
         maxLines = 1,
@@ -494,7 +548,7 @@ private fun PressedLast(
         val spoken = keys.joinToString(" ") { it.digit.toString() }
         Row(
             Modifier.padding(top = 6.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
-            Arrangement.spacedBy(7.dp),
+            Arrangement.spacedBy(6.dp),
         ) {
             for (key in keys) {
                 Box(Modifier.size(40.dp).background(g.track, RoundedCornerShape(12.dp)).clearAndSetSemantics {}, Alignment.Center) {
@@ -541,7 +595,7 @@ private fun SoundRound(
     Box(Modifier.semantics { contentDescription = label }) {
         Column(
             Modifier
-                .width(ROUND_SLOT)
+                .width(LocalKeySize.current.slot)
                 .alpha(if (many || canSpeak) 1f else 0.45f)
                 .clip(RoundedCornerShape(20.dp))
                 .then(
@@ -561,19 +615,19 @@ private fun SoundRound(
                         }
                     },
                 ),
-            Arrangement.spacedBy(7.dp),
+            Arrangement.spacedBy(LocalKeySize.current.gap),
             Alignment.CenterHorizontally,
         ) {
             Box(
                 Modifier
-                    .size(ROUND)
+                    .size(LocalKeySize.current.round)
                     .then(if (on) Modifier.background(g.text, CircleShape) else Modifier.glass(g, CircleShape)),
                 Alignment.Center,
             ) {
                 Icon(
                     painterResource(if (route == AudioRoute.Bluetooth) BubbleIcons.Buzz else BubbleIcons.Speaker),
                     contentDescription = null,
-                    Modifier.size(ICON),
+                    Modifier.size(LocalKeySize.current.icon),
                     tint = if (on) onText(g) else g.text,
                 )
             }
@@ -629,11 +683,11 @@ private fun SmallRound(
 ) {
     Column(
         Modifier
-            .width(ROUND_SLOT)
+            .width(LocalKeySize.current.slot)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(20.dp))
             .toggleable(on, enabled, Role.Switch) { onClick() },
-        Arrangement.spacedBy(7.dp),
+        Arrangement.spacedBy(LocalKeySize.current.gap),
         Alignment.CenterHorizontally,
     ) {
         RoundFace(control, g, on)
@@ -656,11 +710,16 @@ private fun RoundFace(
     // Glass when off; white (dark ink by day) when on, as iOS shows it.
     Box(
         Modifier
-            .size(ROUND)
+            .size(LocalKeySize.current.round)
             .then(if (on) Modifier.background(g.text, CircleShape) else Modifier.glass(g, CircleShape)),
         Alignment.Center,
     ) {
-        Icon(painterResource(control.icon), contentDescription = null, Modifier.size(ICON), tint = if (on) onText(g) else g.text)
+        Icon(
+            painterResource(control.icon),
+            contentDescription = null,
+            Modifier.size(LocalKeySize.current.icon),
+            tint = if (on) onText(g) else g.text,
+        )
     }
     ButtonName(stringResource(control.short), g)
 }
@@ -698,13 +757,29 @@ internal fun EndCall(
 
 internal val PaperInk = Color(0xFF111113)
 
-private const val NAME_SIZE = 30f
-private const val KEYPAD_NAME_SIZE = 24f
-private val ROUND = 72.dp
-private val ROUND_SLOT = 84.dp
-private val ICON = 28.dp
-private val FACE = 60.dp
-private val FACE_SMALL = 44.dp
+// Measured from the owner's iOS 27 picture of a call, as shares of the screen's width (_W, _X) or height (_Y).
+private const val KEY_D = 0.198f
+private const val SLOT_W = 0.3f
+private const val KEY_ICON = 0.33f
+private const val ROW1_Y = 0.719f
+private const val ROW2_Y = 0.865f
+private const val LABEL_BELOW = 0.063f
+private const val LOWEST = 0.94f
+private const val FACE_X = 0.108f
+private const val FACE_W = 0.148f
+private const val FACE_Y = 0.143f
+private const val TEXT_X = 0.288f
+private const val TIMER_Y = 0.125f
+private const val NAME_Y = 0.159f
+private const val CARD_LEFT = 0.102f
+private const val CARD_RIGHT = 0.899f
+private const val CARD_TOP = 0.423f
+private const val CARD_BOTTOM = 0.622f
+private const val PERSON_TOP = 0.195f
+private const val KEYPAD_W = 0.8f
+private val KEY_LABEL = 15.sp
+private const val NAME_SIZE = 33f
+private const val TIMER_SIZE = 22f
 
 /** Less room than this between the name and the cards, and the small face shows instead of the large person. */
 private val MIN_PERSON = 150.dp
