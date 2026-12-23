@@ -62,6 +62,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.saif64.bubblephone.R
+import io.github.saif64.bubblephone.app.Phrases
 import io.github.saif64.bubblephone.design.AnswerGreen
 import io.github.saif64.bubblephone.design.Avatar
 import io.github.saif64.bubblephone.design.BubbleIcons
@@ -71,6 +72,7 @@ import io.github.saif64.bubblephone.design.EndRed
 import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.design.squashClickable
 import io.github.saif64.bubblephone.text.Clue
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -151,6 +153,7 @@ class CallOverlay(
         view.setContent {
             val state by calls.state.collectAsStateWithLifecycle()
             val info by side.info.collectAsStateWithLifecycle()
+            val phrases = remember { Phrases(this@CallOverlay.window, ZoneId.systemDefault()) }
             // Turning the phone moves the camera, so the island follows it.
             val turned = LocalConfiguration.current.orientation
             val fit = remember(turned) { place(kind, params) }
@@ -201,6 +204,15 @@ class CallOverlay(
                                     onSpeaker = { calls.speaker(state.route != AudioRoute.Speaker) },
                                     onEnd = { calls.end(call.id) },
                                     held = call.phase == Phase.Held,
+                                    fact =
+                                        info[call.id]?.let { side ->
+                                            val now = System.currentTimeMillis()
+                                            factCards(
+                                                callFacts(side, call.contact.birthday, false, false, phrases.dateOf(now)),
+                                                phrases,
+                                                now,
+                                            ).firstOrNull()
+                                        },
                                     onHold =
                                         if (call.canHold &&
                                             call.activeSince != null
@@ -393,8 +405,8 @@ fun CallBanner(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IslandRound(stringResource(R.string.call_decline), BubbleIcons.EndCall, EndRed, Color.White, onDecline)
-            IslandRound(stringResource(R.string.call_answer), BubbleIcons.Call, AnswerGreen, Color.White, onAnswer)
+            IslandRound(stringResource(R.string.call_decline), CallIcons.End, EndRed, Color.White, onDecline)
+            IslandRound(stringResource(R.string.call_answer), CallIcons.Answer, AnswerGreen, Color.White, onAnswer)
         }
     }
 }
@@ -581,6 +593,8 @@ fun CallIsland(
     onEnd: () -> Unit,
     held: Boolean = false,
     onHold: (() -> Unit)? = null,
+    /** The first thing the information card would show, for the black row under the keys. */
+    fact: FactCard? = null,
 ) {
     val name = call.title(LocalContext.current)
     val elapsed by elapsedSince(call.activeSince)
@@ -631,14 +645,14 @@ fun CallIsland(
                 ),
                 Alignment.Center,
             ) {
-                Icon(painterResource(BubbleIcons.Info), contentDescription = null, Modifier.size(28.dp), tint = IslandSoft)
+                Icon(painterResource(CallIcons.Info), contentDescription = null, Modifier.size(28.dp), tint = IslandSoft)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.SpaceBetween) {
             val speakerLabel = stringResource(R.string.call_speaker)
             IslandRound(
                 speakerLabel,
-                BubbleIcons.Speaker,
+                CallIcons.Speaker,
                 if (speaker) Color.White else IslandKey,
                 if (speaker) Color.Black else Color.White,
                 onSpeaker,
@@ -646,7 +660,7 @@ fun CallIsland(
             )
             IslandRound(
                 stringResource(R.string.call_hold),
-                BubbleIcons.Hold,
+                CallIcons.Hold,
                 if (held) Color.White else IslandKey,
                 if (held) Color.Black else Color.White,
                 onHold ?: {},
@@ -655,16 +669,34 @@ fun CallIsland(
             )
             IslandRound(
                 stringResource(R.string.call_mute),
-                BubbleIcons.Mute,
+                CallIcons.Mute,
                 IslandKey,
                 if (muted) EndRed else Color.White,
                 onMute,
                 on = muted,
             )
-            IslandRound(stringResource(R.string.call_more), BubbleIcons.More, IslandKey, Color.White, onOpen)
-            IslandRound(stringResource(R.string.call_end), BubbleIcons.EndCall, EndRed, Color.White, onEnd)
+            IslandRound(stringResource(R.string.call_more), CallIcons.More, IslandKey, Color.White, onOpen)
+            IslandRound(stringResource(R.string.call_end), CallIcons.End, EndRed, Color.White, onEnd)
         }
-        if (held && onHold != null) {
+        val row: Triple<Int, String, Pair<String, () -> Unit>>? =
+            when {
+                held && onHold != null -> {
+                    Triple(
+                        CallIcons.Hold,
+                        stringResource(R.string.call_on_hold),
+                        stringResource(R.string.call_resume) to onHold,
+                    )
+                }
+
+                fact != null -> {
+                    Triple(fact.icon, fact.short, stringResource(R.string.fact_view) to onOpen)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        if (row != null) {
             // The info row: only when something needs you, as iOS shows a birthday or a booking there.
             Row(
                 Modifier
@@ -677,24 +709,25 @@ fun CallIsland(
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
-                Icon(painterResource(BubbleIcons.Hold), contentDescription = null, Modifier.size(22.dp), tint = Color.White)
+                Icon(painterResource(row.first), contentDescription = null, Modifier.size(24.dp), tint = Color.White)
                 Text(
-                    stringResource(R.string.call_on_hold),
+                    row.second,
                     Modifier.weight(1f),
                     color = Color.White,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Box(
-                    Modifier.squashClickable(Modifier.height(44.dp).clip(CircleShape).background(Color.White), onClick = onHold),
+                    Modifier.squashClickable(Modifier.height(44.dp).clip(CircleShape).background(Color.White), onClick = row.third.second),
                     Alignment.Center,
                 ) {
                     Text(
-                        stringResource(R.string.call_resume),
+                        row.third.first,
                         Modifier.padding(horizontal = 20.dp),
                         color = Color.Black,
-                        fontSize = 17.sp,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }

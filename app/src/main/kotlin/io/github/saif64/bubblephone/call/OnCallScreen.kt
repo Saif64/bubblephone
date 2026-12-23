@@ -77,12 +77,12 @@ enum class CallControl(
     @param:DrawableRes val icon: Int,
     @param:StringRes val label: Int,
 ) {
-    Mute(BubbleIcons.Mute, R.string.call_mute),
-    Keypad(BubbleIcons.Keypad, R.string.call_keypad),
-    Hold(BubbleIcons.Hold, R.string.call_hold),
-    Add(BubbleIcons.AddPerson, R.string.call_add),
-    Later(BubbleIcons.Later, R.string.call_later),
-    Text(BubbleIcons.Text, R.string.call_text),
+    Mute(CallIcons.Mute, R.string.call_mute),
+    Keypad(CallIcons.Keypad, R.string.call_keypad),
+    Hold(CallIcons.Hold, R.string.call_hold),
+    Add(CallIcons.Add, R.string.call_add),
+    Later(CallIcons.Later, R.string.call_later),
+    Text(CallIcons.Message, R.string.call_text),
 }
 
 /** The other call, waiting on hold. */
@@ -123,6 +123,8 @@ fun OnCallScreen(
     photo: PosterPhoto? = null,
     ring: Float? = null,
     notes: (@Composable () -> Unit)? = null,
+    /** What the phone knows about this call, for the information card; the first shows, the rest a swipe away. */
+    facts: List<FactCard> = emptyList(),
 ) {
     val theme = glassColors
     val known = call.contact.name != null
@@ -153,7 +155,8 @@ fun OnCallScreen(
                 }
             val headTop = if (chipBottom.isNaN() || (chip == null && ring == null)) h * PERSON_TOP else chipBottom + 10.dp.px()
             val cardsBottom = h * CARD_BOTTOM - lift
-            val hasCards = held != null || keys.isNotEmpty() || notes != null
+            var writing by rememberSaveable(call.id) { mutableStateOf(false) }
+            val hasCards = held != null || keys.isNotEmpty() || notes != null || facts.isNotEmpty()
             // The cards cover the person's body, never the face: the foot goes as far below the cards' top as iOS's card
             // is tall, and the person gives way to the small face when there is too little room above the cards.
             val footTarget =
@@ -255,7 +258,18 @@ fun OnCallScreen(
                             ) {
                                 if (held != null) HeldBar(held, g, onSwap, onMerge)
                                 if (keys.isNotEmpty()) PressedLast(keys, onPressAgain)
-                                notes?.invoke()
+                                if (facts.isNotEmpty() && (!writing || notes == null)) {
+                                    // As on iOS: the card with what matters, its round button opening the notes.
+                                    InfoCard(
+                                        facts,
+                                        g,
+                                        onWrite = if (notes != null) ({ writing = true }) else null,
+                                        Modifier.fillMaxWidth().height(with(density) { (h * (CARD_BOTTOM - CARD_TOP)).toDp() }),
+                                    )
+                                } else if (notes != null) {
+                                    if (facts.isNotEmpty()) BackToCard(g) { writing = false }
+                                    notes()
+                                }
                             }
                         }
                     }
@@ -284,6 +298,27 @@ fun OnCallScreen(
     }
 }
 
+/** Closes the notes and brings the information card back. */
+@Composable
+private fun BackToCard(
+    g: GlassColors,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(R.string.call_back_to_card)
+    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
+        Box(
+            Modifier.squashClickable(
+                Modifier.size(40.dp).clip(CircleShape).frosted(g, CircleShape),
+                onClickLabel = label,
+                onClick = onClick,
+            ),
+            Alignment.Center,
+        ) {
+            Icon(painterResource(CallIcons.Info), contentDescription = label, Modifier.size(22.dp), tint = g.text)
+        }
+    }
+}
+
 /** The red End, the same size as the other keys, with its name under it. */
 @Composable
 private fun EndKey(
@@ -297,7 +332,7 @@ private fun EndKey(
             Modifier.squashClickable(Modifier.size(k.round).clip(CircleShape).background(EndRed), onClickLabel = label, onClick = onEnd),
             Alignment.Center,
         ) {
-            Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(k.icon), tint = Color.White)
+            Icon(painterResource(CallIcons.End), contentDescription = null, Modifier.size(k.icon), tint = Color.White)
         }
         KeyName(label, g.text)
     }
@@ -369,7 +404,7 @@ private fun MoreRound(
             Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(LocalKeySize.current.round).glass(g, CircleShape), Alignment.Center) {
-                Icon(painterResource(BubbleIcons.More), contentDescription = null, Modifier.size(LocalKeySize.current.icon), tint = g.text)
+                Icon(painterResource(CallIcons.More), contentDescription = null, Modifier.size(LocalKeySize.current.icon), tint = g.text)
             }
             ButtonName(more, g)
         }
@@ -411,7 +446,7 @@ private fun MoreRound(
                         text = { Text(stringResource(label), color = ink, fontWeight = FontWeight.SemiBold) },
                         leadingIcon = {
                             Icon(
-                                painterResource(BubbleIcons.Later),
+                                painterResource(CallIcons.Later),
                                 contentDescription = null,
                                 Modifier.size(20.dp),
                                 tint = ink,
@@ -625,7 +660,7 @@ private fun SoundRound(
                 Alignment.Center,
             ) {
                 Icon(
-                    painterResource(if (route == AudioRoute.Bluetooth) BubbleIcons.Buzz else BubbleIcons.Speaker),
+                    painterResource(if (route == AudioRoute.Bluetooth) CallIcons.Bluetooth else CallIcons.Speaker),
                     contentDescription = null,
                     Modifier.size(LocalKeySize.current.icon),
                     tint = if (on) onText(g) else g.text,
@@ -750,7 +785,7 @@ internal fun EndCall(
         Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
-        Icon(painterResource(BubbleIcons.EndCall), contentDescription = null, Modifier.size(24.dp), tint = Color.White)
+        Icon(painterResource(CallIcons.End), contentDescription = null, Modifier.size(24.dp), tint = Color.White)
         Text(stringResource(R.string.call_end), color = Color.White, style = BubbleType.headline(20f, 1.2f))
     }
 }

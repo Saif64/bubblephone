@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filled call icon from Google's Material Icons (Apache License 2.0); the keypad's dots are drawn for bubblePhone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3C6.48,3 2,6.92 2,11.75c0,2.6 1.3,4.93 3.36,6.53L4.5,21.5l3.9,-1.95C9.53,19.84 10.74,20 12,20c5.52,0 10,-3.92 10,-8.25S17.52,3 12,3z" />
+</vector>

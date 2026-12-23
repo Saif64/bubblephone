@@ -387,6 +387,14 @@ private fun OnTheLine(
         },
         onEnd = { calls.end(call.id) },
         onKey = if (keypad) ({ calls.tone(call.id, it) }) else null,
+        // What the phone already knows about them, on the iOS 27 card; nothing on a conference.
+        facts =
+            if (call.conference) {
+                emptyList()
+            } else {
+                val now = System.currentTimeMillis()
+                factCards(callFacts(info, call.contact.birthday, locked, locked && settings.hideNames, phrases.dateOf(now)), phrases, now)
+            },
         // There is no one to note a conference or a private number under. On a locked phone the card stays,
         // but asks to be unlocked before it shows or takes any words.
         notes =

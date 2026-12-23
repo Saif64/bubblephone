@@ -188,5 +188,6 @@ fun TickBox(
 @Composable
 internal fun Modifier.notesPaper(): Modifier {
     val shape = RoundedCornerShape(22.dp)
-    return clip(shape).glass(glassColors, shape)
+    // Frosted, so its small caption reads over the person behind it (1.4.1).
+    return frosted(glassColors, shape)
 }
