@@ -87,8 +87,6 @@ class CallOverlay(
     context: Context,
     private val calls: CallHub,
     private val side: CallSide,
-    /** The app's light, dark or follow-the-phone choice, so the sheet and the island match it. */
-    private val theme: () -> ThemeMode = { ThemeMode.Auto },
     private val onOpen: () -> Unit,
 ) {
     private val window =
@@ -158,7 +156,8 @@ class CallOverlay(
             val turned = LocalConfiguration.current.orientation
             val fit = remember(turned) { place(kind, params) }
             LaunchedEffect(fit) { if (view.isAttachedToWindow) manager.updateViewLayout(view, params) }
-            BubbleTheme(theme()) {
+            // Call surfaces are always dark (the owner, 1.4.1); the rest of the app follows the theme.
+            BubbleTheme(ThemeMode.Night) {
                 GrowFromCamera {
                     when (kind) {
                         OverlayKind.Banner -> {
@@ -433,7 +432,7 @@ private fun IslandRound(
             ).semantics { contentDescription = label },
         Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = ink)
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(ISLAND_ROUND * CallIcons.share(icon)), tint = ink)
     }
 }
 
@@ -645,7 +644,7 @@ fun CallIsland(
                 ),
                 Alignment.Center,
             ) {
-                Icon(painterResource(CallIcons.Info), contentDescription = null, Modifier.size(28.dp), tint = IslandSoft)
+                Icon(painterResource(CallIcons.Info), contentDescription = null, Modifier.size(26.dp), tint = IslandSoft)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), Arrangement.SpaceBetween) {
