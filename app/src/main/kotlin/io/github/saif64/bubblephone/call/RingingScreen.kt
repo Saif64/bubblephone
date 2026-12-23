@@ -205,7 +205,7 @@ fun RingingScreen(
                 }
             }
             Spot(w / 2f, headerY + down - 14.dp.px(), ay = 1f, maxWidth = inner, onPlaced = { t, b -> stackHeight = b - t }) {
-                Column(Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (locked) LockedLine(g)
                     words.onLine?.let { OnLinePill(it, g) }
                     if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
@@ -255,7 +255,7 @@ fun RingingScreen(
             val above = keysY - decline / 2f - 18.dp.px()
             if (hasCard) {
                 Spot(w / 2f, above, ay = 1f, maxWidth = w * (1f - 2 * TRACK_LEFT), onPlaced = { t, _ -> cardTop = t }) {
-                    Column(Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (replying && words.replies.isNotEmpty()) {
                             for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
                         }
