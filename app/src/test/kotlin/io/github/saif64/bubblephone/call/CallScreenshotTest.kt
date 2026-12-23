@@ -580,8 +580,8 @@ class CallScreenshotTest {
         val faces = listOf(Face(223f, 122f, 45f))
         if (!cut) return posterPhotoOf(bitmap, faces)
         val m = BitmapFactory.decodeFile("src/test/resources/faces/astronaut-mask.png")
-        val px = IntArray(SIDE * SIDE)
-        m.getPixels(px, 0, SIDE, 0, 0, SIDE, SIDE)
+        val px = IntArray(MODEL_SIDE * MODEL_SIDE)
+        m.getPixels(px, 0, MODEL_SIDE, 0, 0, MODEL_SIDE, MODEL_SIDE)
         val mask = FloatArray(px.size) { ((px[it] shr 16) and 0xFF) / 255f }
         val cutout = cutoutBitmap(bitmap, mask)?.let { Cutout(it.asImageBitmap()) }
         return posterPhotoOf(bitmap, faces, cutout)

@@ -96,21 +96,21 @@ internal object Cutouts {
                 .order(ByteOrder.nativeOrder())
                 .put(model)
                 .also { it.rewind() }
-        val small = Bitmap.createScaledBitmap(bitmap, SIDE, SIDE, true)
-        val px = IntArray(SIDE * SIDE)
-        small.getPixels(px, 0, SIDE, 0, 0, SIDE, SIDE)
+        val small = Bitmap.createScaledBitmap(bitmap, MODEL_SIDE, MODEL_SIDE, true)
+        val px = IntArray(MODEL_SIDE * MODEL_SIDE)
+        small.getPixels(px, 0, MODEL_SIDE, 0, 0, MODEL_SIDE, MODEL_SIDE)
         if (small !== bitmap) small.recycle()
-        val input = ByteBuffer.allocateDirect(SIDE * SIDE * 3 * 4).order(ByteOrder.nativeOrder())
+        val input = ByteBuffer.allocateDirect(MODEL_SIDE * MODEL_SIDE * 3 * 4).order(ByteOrder.nativeOrder())
         for (c in px) {
             input.putFloat(((c shr 16) and 0xFF) / 255f)
             input.putFloat(((c shr 8) and 0xFF) / 255f)
             input.putFloat((c and 0xFF) / 255f)
         }
         input.rewind()
-        val output = ByteBuffer.allocateDirect(SIDE * SIDE * 4).order(ByteOrder.nativeOrder())
+        val output = ByteBuffer.allocateDirect(MODEL_SIDE * MODEL_SIDE * 4).order(ByteOrder.nativeOrder())
         Interpreter(modelBuffer, Interpreter.Options().setNumThreads(2)).use { it.run(input, output) }
         output.rewind()
-        return FloatArray(SIDE * SIDE) { output.float }
+        return FloatArray(MODEL_SIDE * MODEL_SIDE) { output.float }
     }
 
     private const val DIR = "cutouts"
@@ -118,7 +118,7 @@ internal object Cutouts {
 }
 
 /** The side of the model's square input and output. */
-internal const val SIDE = 256
+internal const val MODEL_SIDE = 256
 
 /**
  * The person from [bitmap], cut along [mask] (the model's 256 x 256 answer) and cropped to them, or null when the photo
@@ -128,12 +128,11 @@ internal fun cutoutBitmap(
     bitmap: Bitmap,
     mask: FloatArray,
 ): Bitmap? {
-    var sure = 0
     var unsure = 0
     var person = 0
     for (v in mask) {
         if (v > 0.5f) person++
-        if (v in 0.15f..0.85f) unsure++ else sure++
+        if (v in 0.15f..0.85f) unsure++
     }
     val share = person / mask.size.toFloat()
     if (share < MIN_PERSON || share > MAX_PERSON) return null
@@ -148,17 +147,17 @@ internal fun cutoutBitmap(
     var maxX = -1
     var maxY = -1
     for (y in 0 until h) {
-        val my = (y + 0.5f) * SIDE / h - 0.5f
-        val y0 = my.toInt().coerceIn(0, SIDE - 1)
-        val y1 = min(y0 + 1, SIDE - 1)
+        val my = (y + 0.5f) * MODEL_SIDE / h - 0.5f
+        val y0 = my.toInt().coerceIn(0, MODEL_SIDE - 1)
+        val y1 = min(y0 + 1, MODEL_SIDE - 1)
         val fy = (my - y0).coerceIn(0f, 1f)
         for (x in 0 until w) {
-            val mx = (x + 0.5f) * SIDE / w - 0.5f
-            val x0 = mx.toInt().coerceIn(0, SIDE - 1)
-            val x1 = min(x0 + 1, SIDE - 1)
+            val mx = (x + 0.5f) * MODEL_SIDE / w - 0.5f
+            val x0 = mx.toInt().coerceIn(0, MODEL_SIDE - 1)
+            val x1 = min(x0 + 1, MODEL_SIDE - 1)
             val fx = (mx - x0).coerceIn(0f, 1f)
-            val top = mask[y0 * SIDE + x0] * (1 - fx) + mask[y0 * SIDE + x1] * fx
-            val bottom = mask[y1 * SIDE + x0] * (1 - fx) + mask[y1 * SIDE + x1] * fx
+            val top = mask[y0 * MODEL_SIDE + x0] * (1 - fx) + mask[y0 * MODEL_SIDE + x1] * fx
+            val bottom = mask[y1 * MODEL_SIDE + x0] * (1 - fx) + mask[y1 * MODEL_SIDE + x1] * fx
             val v = edge(top * (1 - fy) + bottom * fy)
             val a = (v * 255).roundToInt()
             alpha[y * w + x] = a.toByte()

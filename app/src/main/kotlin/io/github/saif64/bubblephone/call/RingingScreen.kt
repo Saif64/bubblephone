@@ -325,14 +325,15 @@ private fun MiddlePortrait(
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gap = with(density) { (bottom - top).coerceAtLeast(0f).toDp() }
+        val width = maxWidth
         Box(
             Modifier
                 .offset { IntOffset(0, top.roundToInt()) }
-                .size(maxWidth, gap)
+                .size(width, gap)
                 .padding(vertical = 16.dp),
             Alignment.Center,
         ) {
-            Portrait(poster, minOf(maxWidth * 0.74f, PORTRAIT_MAX), gap - 32.dp)
+            Portrait(poster, minOf(width * 0.74f, PORTRAIT_MAX), gap - 32.dp)
         }
     }
 }
