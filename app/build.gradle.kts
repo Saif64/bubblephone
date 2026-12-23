@@ -64,8 +64,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // MAJOR*10000 + MINOR*100 + PATCH (RELEASING.md).
-        versionCode = 10401
-        versionName = "1.4.1"
+        versionCode = 10402
+        versionName = "1.4.2"
     }
 
     signingConfigs {
@@ -101,18 +101,6 @@ android {
         compose = true
     }
 
-    // LiteRT, which makes the person cut-out, ships its native library for four chip types. Only 64-bit Arm phones keep
-    // it (almost every phone that runs Android 13); elsewhere it is left out, the model can't load and the sharp circle
-    // shows instead. Every other native library is packed as before.
-    packaging {
-        jniLibs {
-            for (abi in listOf("armeabi-v7a", "x86", "x86_64")) {
-                excludes += "lib/$abi/libtensorflowlite*.so"
-                excludes += "lib/$abi/libLiteRt*.so"
-            }
-        }
-    }
-
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -135,7 +123,6 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    implementation(libs.litert)
     debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.junit)

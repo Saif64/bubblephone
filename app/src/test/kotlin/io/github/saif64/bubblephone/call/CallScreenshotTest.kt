@@ -214,13 +214,9 @@ class CallScreenshotTest {
     @Test
     fun photo_no_person() = poster(landscape())
 
-    /** A real photo (NASA, public domain) with the cut-out the model made of it: iOS 27's head in front of the name. */
-    @Test
-    fun photo_real_cutout() = poster(astronaut(cut = true), name = ASTRONAUT)
-
     /** The same photo before its cut-out is made, or with no clear person: the sharp circle. */
     @Test
-    fun photo_real_circle() = poster(astronaut(cut = false), name = ASTRONAUT)
+    fun photo_real_circle() = poster(astronaut(), name = ASTRONAUT)
 
     /** A red and orange photo by day: the blur behind reads warm grey, never pink. */
     @Test
@@ -560,60 +556,113 @@ class CallScreenshotTest {
         return posterPhotoOf(bitmap, emptyList())
     }
 
-    /**
-     * The astronaut photo from scikit-image (NASA, public domain), 512 px, with the mask MediaPipe's selfie model
-     * gave for it on a computer, cut by the app's own code.
-     */
-    private fun astronaut(cut: Boolean): PosterPhoto {
+    /** The astronaut photo from scikit-image (NASA, public domain), 512 px, with where its face is. */
+    private fun astronaut(): PosterPhoto {
         val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/astronaut.png")
-        val faces = listOf(Face(223f, 122f, 45f))
-        if (!cut) return posterPhotoOf(bitmap, faces)
-        val m = BitmapFactory.decodeFile("src/test/resources/faces/astronaut-mask.png")
-        val px = IntArray(MODEL_SIDE * MODEL_SIDE)
-        m.getPixels(px, 0, MODEL_SIDE, 0, 0, MODEL_SIDE, MODEL_SIDE)
-        val mask = FloatArray(px.size) { ((px[it] shr 16) and 0xFF) / 255f }
-        val cutout = cutoutBitmap(bitmap, mask)?.let { cutoutOf(it) }
-        return posterPhotoOf(bitmap, faces, cutout)
+        return posterPhotoOf(bitmap, listOf(Face(223f, 122f, 45f)))
     }
 
-    /** Calling someone with a photo and a cut-out: the person stands large between the name and the buttons. */
-    @Test
-    fun talking_cutout_night() = talking(astronaut(cut = true), ThemeMode.Night)
+    /**
+     * A [w] x [h] photo like the owner's contact photos: the astronaut drawn at each of [at] (left, top, size), on a
+     * warm ground, with the faces where the detector would find them.
+     */
+    private fun people(
+        w: Int,
+        h: Int,
+        vararg at: Triple<Float, Float, Float>,
+    ): PosterPhoto {
+        val img = BitmapFactory.decodeFile("src/test/resources/faces/astronaut.png")
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bitmap)
+        c.drawRect(
+            0f,
+            0f,
+            w.toFloat(),
+            h.toFloat(),
+            Paint().apply {
+                shader =
+                    LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF8A5A3C.toInt(), 0xFF2E3A4A.toInt(), Shader.TileMode.CLAMP)
+            },
+        )
+        val faces =
+            at.map { (x, y, size) ->
+                c.drawBitmap(img, null, Rect(x.toInt(), y.toInt(), (x + size).toInt(), (y + size).toInt()), Paint(Paint.FILTER_BITMAP_FLAG))
+                val k = size / 512f
+                Face(x + 223f * k, y + 122f * k, 45f * k)
+            }
+        return posterPhotoOf(bitmap, faces)
+    }
 
-    /** No cut-out yet: the sharp photo itself, large, its edges fading into the blur; never a small circle. */
+    /** Two people, faces off the middle, at 470 px, as the owner's mother's photo is. */
+    private fun twoAt470() = people(470, 470, Triple(-30f, 30f, 300f), Triple(170f, 140f, 300f))
+
     @Test
-    fun talking_photo_night() = talking(astronaut(cut = false), ThemeMode.Night)
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_group_calling() = talking(twoAt470(), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_group_incoming() = poster(twoAt470(), ThemeMode.Night, "Ammu")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_single() =
+        talking(people(470, 470, Triple(-21f, -21f, 512f)), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_wide() = talking(people(1280, 720, Triple(640f, 80f, 640f)), ThemeMode.Night, name = "Bhaiya", facts = listOf(BIRTHDAY))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_tall() = poster(people(720, 1280, Triple(40f, 60f, 640f)), ThemeMode.Night, "Karim")
+
+    /** A tiny photo makes a smaller flower, never a soft one. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_tiny() = talking(people(160, 160, Triple(0f, 0f, 160f)), ThemeMode.Night, name = "Rafi", facts = listOf(LAST_CALL))
+
+    /** Two faces too far apart for the flower: the one nearer the middle stays whole. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_flower_far_apart() =
+        talking(people(1600, 600, Triple(0f, 40f, 520f), Triple(1080f, 40f, 520f)), ThemeMode.Night, name = "Team")
+
+    /** A long name shrinks to fit, then ends in "..."; a Bangla name falls back to the phone's bold font. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_long_name() = talking(twoAt470(), ThemeMode.Night, name = "Muhammad Abdullah Al Mamun Chowdhury", facts = listOf(LAST_CALL))
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_bangla_name() = talking(twoAt470(), ThemeMode.Night, name = "আম্মু", facts = listOf(LAST_CALL))
+
+    /** The photo in the flower, sharp to its edge. */
+    @Test
+    fun talking_photo_night() = talking(astronaut(), ThemeMode.Night)
 
     /** A small stored photo stays as large as it stays sharp. */
     @Test
     fun talking_small_photo_night() = talking(photoIn("nusrat"), ThemeMode.Night, name = "Nusrat")
 
     @Test
-    fun talking_notes_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true)
+    fun talking_notes_night() = talking(astronaut(), ThemeMode.Night, notes = true)
 
     /** The keys open: the person steps aside for the small face at the top left. */
     @Test
-    fun talking_keypad_night() = talking(astronaut(cut = true), ThemeMode.Night, keypad = true)
+    fun talking_keypad_night() = talking(astronaut(), ThemeMode.Night, keypad = true)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_cutout_night() = talking(astronaut(cut = true), ThemeMode.Night)
+    fun saif_talking_photo_night() = talking(astronaut(), ThemeMode.Night)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_photo_night() = talking(astronaut(cut = false), ThemeMode.Night)
+    fun saif_talking_notes_night() = talking(astronaut(), ThemeMode.Night, notes = true)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_notes_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true)
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_incoming_cutout_night() = poster(astronaut(cut = true), ThemeMode.Night, ASTRONAUT)
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_incoming_photo_night() = poster(astronaut(cut = false), ThemeMode.Night, ASTRONAUT)
+    fun saif_incoming_photo_night() = poster(astronaut(), ThemeMode.Night, ASTRONAUT)
 
     /** The open island with a call on hold, so its info row shows, as in the owner's picture. */
     @Test
@@ -637,27 +686,27 @@ class CallScreenshotTest {
     /** The card's round button pressed: the notes for this call, with a button back to the card. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_pressed_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL), noting = true)
+    fun saif_card_pressed_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL), noting = true)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_last_call_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL))
+    fun saif_card_last_call_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_delivery_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true, facts = listOf(DELIVERY))
+    fun saif_card_delivery_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(DELIVERY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_wanted_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(WANTED))
+    fun saif_card_wanted_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(WANTED))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_birthday_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(BIRTHDAY))
+    fun saif_card_birthday_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(BIRTHDAY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_note_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_NOTE))
+    fun saif_card_note_night() = talking(astronaut(), ThemeMode.Night, notes = true, facts = listOf(LAST_NOTE))
 
     /** The island's black row with the card's first fact, as the owner's Birthday and View picture. */
     @Test

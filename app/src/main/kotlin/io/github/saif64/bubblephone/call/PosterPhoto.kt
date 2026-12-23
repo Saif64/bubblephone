@@ -51,6 +51,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -69,8 +72,8 @@ class PosterPhoto(
     /** About 96 px wide and already blurred: drawn stretched over the screen, it costs nothing to show. */
     val backdrop: ImageBitmap,
     val frame: PhotoFrame,
-    /** The person cut out, once it was made after an earlier call; null until then, for groups, or with no clear person. */
-    val cutout: Cutout? = null,
+    /** The square of the photo that fills the flower on the call screens, every face kept inside its outline. */
+    val flower: PhotoFrame = frame,
 )
 
 /** The part of a photo to show sharp, in the photo's pixels. [round] for one face, a soft square for the rest. */
@@ -177,6 +180,90 @@ private fun box(
     val top = t.roundToInt().coerceIn(0, height - h)
     return PhotoFrame(left, top, w, h, round = false)
 }
+
+/**
+ * The square of a [width] x [height] photo that fills the flower (1.4.2), chosen so every face stays whole inside the
+ * flower's outline, never in a lobe or cut by it. One face shows with head and shoulders; a group shows everyone with
+ * room around them. When the faces can't all fit in the largest square the photo has, the ones nearest its middle stay
+ * whole and the outer ones go. With no face it is the middle of a square or wide photo, or the upper part of a tall one.
+ */
+internal fun flowerFrame(
+    width: Int,
+    height: Int,
+    faces: List<Face>,
+): PhotoFrame {
+    val shortest = min(width, height)
+    val cx0 = width / 2f
+    val cy0 = height / 2f
+    var kept = faces.sortedBy { (it.x - cx0) * (it.x - cx0) + (it.y - cy0) * (it.y - cy0) }
+    while (kept.isNotEmpty()) {
+        val points = kept.flatMap { facePoints(it) }
+        val l = points.minOf { it.first }
+        val r = points.maxOf { it.first }
+        val t = points.minOf { it.second }
+        val b = points.maxOf { it.second }
+        val biggest = kept.maxOf { it.eyes }
+        // A little below the faces' middle, so shoulders show under the chins.
+        val cx = (l + r) / 2f
+        val cy = (t + b) / 2f + biggest * 0.35f
+        val reach = points.maxOf { hypot(it.first - cx, it.second - cy) }
+        val least = if (kept.size == 1) biggest * HEAD_AND_SHOULDERS else 0f
+        // From the smallest square the faces could fit, a little larger each time, up to the whole photo's width.
+        var side = max(reach * 2f / FLOWER_OUTER * FLOWER_ROOM, max(least, shortest * 0.35f)).coerceAtMost(shortest.toFloat())
+        while (true) {
+            val f = square(width, height, side.roundToInt(), cx, cy, round = true)
+            if (points.all { inFlower(it.first, it.second, f) }) return f
+            if (side >= shortest) break
+            side = (side * 1.08f).coerceAtMost(shortest.toFloat())
+        }
+        kept = kept.dropLast(1)
+    }
+    return if (width / height.toFloat() < SQUARE_ISH.start) {
+        square(width, height, shortest, width / 2f, height * 0.08f + shortest / 2f, round = true)
+    } else {
+        square(width, height, shortest, width / 2f, height / 2f, round = true)
+    }
+}
+
+/** The edges of a face from where its eyes are: the sides of the head, the top of the hair and the chin. */
+private fun facePoints(f: Face): List<Pair<Float, Float>> {
+    val e = f.eyes
+    return listOf(
+        f.x - e * 1.25f to f.y,
+        f.x + e * 1.25f to f.y,
+        f.x to f.y - e * 1.7f,
+        f.x to f.y + e * 2.1f,
+        f.x - e * 0.95f to f.y - e * 1.25f,
+        f.x + e * 0.95f to f.y - e * 1.25f,
+        f.x - e * 0.9f to f.y + e * 1.5f,
+        f.x + e * 0.9f to f.y + e * 1.5f,
+    )
+}
+
+/** True when ([x], [y]) is inside the flower drawn over [f], a little in from its outline, lobes included. */
+private fun inFlower(
+    x: Float,
+    y: Float,
+    f: PhotoFrame,
+): Boolean {
+    val r = f.width / 2f
+    val dx = x - (f.left + r)
+    val dy = y - (f.top + r)
+    val shape = PhotoShape.Flower.shape
+    // The same outline LobedShape draws: the first lobe at the top, going round clockwise.
+    val angle = atan2(dx, -dy)
+    val edge = r * ((1 + shape.valley) / 2 + (1 - shape.valley) / 2 * cos(shape.lobes * angle))
+    return hypot(dx, dy) <= edge * FLOWER_MARGIN
+}
+
+/** Faces keep this share of the way to the outline, so none touches it. */
+private const val FLOWER_MARGIN = 0.94f
+
+/** The flower's average reach, as a share of its radius, for a first guess at the square's size. */
+private const val FLOWER_OUTER = 0.9f
+
+/** A little air around the faces, so nobody touches the outline. */
+private const val FLOWER_ROOM = 1.12f
 
 /** Faces in [bitmap], with Android's own detector: no library, nothing downloaded. Empty when it finds none or fails. */
 internal fun findFaces(bitmap: Bitmap): List<Face> =
@@ -293,14 +380,12 @@ private fun boxBlur(
 internal fun posterPhotoOf(
     bitmap: Bitmap,
     faces: List<Face> = findFaces(bitmap),
-    cutout: Cutout? = null,
 ): PosterPhoto =
     PosterPhoto(
         bitmap.asImageBitmap(),
         backdropOf(bitmap).asImageBitmap(),
         frameFor(bitmap.width, bitmap.height, faces),
-        // A group stays together in its soft square; the cut-out is for one person.
-        cutout.takeIf { faces.size <= 1 },
+        flowerFrame(bitmap.width, bitmap.height, faces),
     )
 
 /** Ready photos by URI, so a second call from the same person shows at once. About 3 MB each at most. */
@@ -315,22 +400,13 @@ internal object Ready : LruCache<String, PosterPhoto>(12 * 1024 * 1024) {
 @Composable
 internal fun rememberPosterPhoto(uri: String?): PosterPhoto? {
     val context = LocalContext.current
-    val made by CutoutWork.made.collectAsState()
-    // When a cut-out is made while the photo shows, the photo already showing stays until the new one is ready.
-    var last by remember(uri) { mutableStateOf<PosterPhoto?>(null) }
-    val ready by key(uri, made) {
-        produceState(uri?.let(Ready::get) ?: last) {
-            if (uri == null || Ready.get(uri) != null) return@produceState
-            if (uri == null || value != null) return@produceState
-            value =
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        decode(context, uri.toUri())?.let { posterPhotoOf(it, cutout = Cutouts.saved(context, uri)) }
-                    }.getOrNull()
-                }?.also { Ready.put(uri, it) } ?: value
-        }
+    val ready by produceState(uri?.let(Ready::get), uri) {
+        if (uri == null || value != null) return@produceState
+        value =
+            withContext(Dispatchers.Default) {
+                runCatching { decode(context, uri.toUri())?.let { posterPhotoOf(it) } }.getOrNull()
+            }?.also { Ready.put(uri, it) }
     }
-    last = ready
     return ready
 }
 
@@ -382,104 +458,33 @@ internal fun Portrait(
 }
 
 /**
- * The cut-out person as the main thing on the screen (1.4.1): as wide as [PERSON_WIDTH] of the screen allows without
- * passing [PERSON_ENLARGE], the head at [top], and the body running down behind the cards, fading out at [bottom] (all in
- * screen pixels), never past the buttons.
+ * The caller's photo in the flower (1.4.2, the owner's pick after 1.4.1's large photo): the [PosterPhoto.flower]
+ * square, sharp to the edge, no fading, as wide as [maxSide] allows without one photo pixel covering more than
+ * [FLOWER_ENLARGE] screen pixels, so a small photo makes a smaller flower rather than a soft one.
  */
 @Composable
-internal fun StandingPerson(
-    cutout: Cutout,
-    top: Float,
-    bottom: Float,
-) {
-    val image = cutout.image
-    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
-        val k = min(PERSON_ENLARGE, size.width * PERSON_WIDTH / image.width)
-        val w = image.width * k
-        val h = image.height * k
-        // The head, not the whole cut-out, stands in the middle, as iOS centres the face under the name.
-        val left = size.width / 2f - w * cutout.headX
-        val shown = min(h, bottom - top).coerceAtLeast(1f)
-        drawImage(
-            image,
-            srcOffset = IntOffset.Zero,
-            srcSize = IntSize(image.width, (shown / k).roundToInt().coerceIn(1, image.height)),
-            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-            dstSize = IntSize(w.roundToInt(), shown.roundToInt()),
-            filterQuality = FilterQuality.High,
-        )
-        drawRect(
-            Brush.verticalGradient(1f - FOOT_FADE to Color.Black, 1f to Color.Transparent, startY = top, endY = top + shown),
-            blendMode = BlendMode.DstIn,
-        )
-    }
-}
-
-/**
- * The photo itself while there is no cut-out yet: the screen's whole width at most (never past [PERSON_ENLARGE]), from
- * [top] down to [bottom] in screen pixels, its sides and foot melting into the blurred ground so no edge shows. A tall
- * photo keeps the part around the face; a small one stays as large as it stays sharp.
- */
-@Composable
-internal fun LargePhoto(
+internal fun FlowerPhoto(
     poster: PosterPhoto,
-    top: Float,
-    bottom: Float,
+    maxSide: Dp,
+    modifier: Modifier = Modifier,
 ) {
-    val photo = poster.photo
-    val f = poster.frame
-    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
-        val k = min(PERSON_ENLARGE, size.width / photo.width)
-        val w = photo.width * k
-        val room = (bottom - top).coerceAtLeast(1f)
-        val h = min(photo.height * k, room)
-        val cropH = (h / k).coerceAtMost(photo.height.toFloat())
-        val faceY = f.top + f.height / 2f
-        val srcTop = (faceY - cropH * FACE_HEIGHT).coerceIn(0f, photo.height - cropH)
-        val left = (size.width - w) / 2f
-        drawImage(
-            photo,
-            srcOffset = IntOffset(0, srcTop.roundToInt()),
-            srcSize = IntSize(photo.width, cropH.roundToInt()),
-            dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
-            dstSize = IntSize(w.roundToInt(), h.roundToInt()),
-            filterQuality = FilterQuality.High,
-        )
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color.Transparent,
-                TOP_FADE to Color.Black,
-                1f - FOOT_FADE to Color.Black,
-                1f to Color.Transparent,
-                startY = top,
-                endY = top + h,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-        drawRect(
-            Brush.horizontalGradient(
-                0f to Color.Transparent,
-                SIDE_FADE to Color.Black,
-                1f - SIDE_FADE to Color.Black,
-                1f to Color.Transparent,
-                startX = left,
-                endX = left + w,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
-    }
+    val f = poster.flower
+    val painter =
+        remember(poster) {
+            BitmapPainter(poster.photo, IntOffset(f.left, f.top), IntSize(f.width, f.height), FilterQuality.High)
+        }
+    val density = LocalDensity.current.density
+    val side = min(maxSide.value, f.width * FLOWER_ENLARGE / density)
+    Image(
+        painter,
+        contentDescription = null,
+        modifier.clearAndSetSemantics {}.size(side.dp).clip(PhotoShape.Flower.shape),
+        contentScale = ContentScale.Crop,
+    )
 }
 
-/**
- * The large person and photo may cover this many screen pixels per photo pixel: enough for a usual 720 px contact
- * photo to fill most of the width. Past it, the photo is drawn smaller rather than soft.
- */
-internal const val PERSON_ENLARGE = 1.6f
-private const val PERSON_WIDTH = 0.9f
-private const val FACE_HEIGHT = 0.3f
-private const val FOOT_FADE = 0.35f
-private const val TOP_FADE = 0.2f
-private const val SIDE_FADE = 0.22f
+/** Screen pixels one photo pixel may cover in the flower: a usual 720 px contact photo fills it, never soft. */
+internal const val FLOWER_ENLARGE = 1.6f
 
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f
@@ -493,32 +498,3 @@ private const val PHOTO_PX = 900
 
 /** One photo pixel may cover at most this many screen pixels. */
 internal const val MAX_ENLARGE = 1.25f
-
-/** Cut-outs are made one at a time, in the background, after a call has stopped ringing. */
-internal object CutoutWork {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
-
-    /** Makes the cut-out for the photo at [uri] if it was never looked at, then lets the next call use it. */
-    fun after(
-        context: Context,
-        uri: String,
-    ) {
-        val app = context.applicationContext
-        if (Cutouts.looked(app, uri)) return
-        scope.launch {
-            runCatching {
-                val bitmap = decode(app, uri.toUri()) ?: return@launch
-                if (findFaces(bitmap).size > 1) {
-                    Cutouts.none(app, uri)
-                    return@launch
-                }
-                Cutouts.make(app, uri, bitmap)
-                Ready.remove(uri)
-                made.value = made.value + 1
-            }
-        }
-    }
-
-    /** Counts cut-outs made, so a screen showing that photo now picks its cut-out up without waiting for the next call. */
-    val made = MutableStateFlow(0)
-}

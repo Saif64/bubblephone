@@ -59,6 +59,34 @@ class PhotoFrameTest {
         assertEquals(PhotoFrame(0, 0, 720, 720, true), frameFor(720, 720, emptyList()))
     }
 
+    @Test
+    fun flowerKeepsBothFacesOfASmallGroupInside() {
+        val faces = listOf(Face(100f, 103f, 26f), Face(300f, 211f, 26f))
+        val f = flowerFrame(470, 470, faces)
+        assertEquals(f.width, f.height)
+        assertInside(f, 470, 470)
+        for (face in faces) assertTrue("$face inside $f", face.x in f.left.toFloat()..(f.left + f.width).toFloat())
+    }
+
+    @Test
+    fun flowerIsSquareAndInsideForAWideOrTallPhoto() {
+        val wide = flowerFrame(1280, 720, listOf(Face(919f, 232f, 56f)))
+        assertEquals(wide.width, wide.height)
+        assertInside(wide, 1280, 720)
+        assertTrue(919f in wide.left.toFloat()..(wide.left + wide.width).toFloat())
+        val tall = flowerFrame(720, 2400, emptyList())
+        assertEquals(720, tall.width)
+        assertTrue("a tall photo shows its upper part", tall.top < 2400 / 3)
+    }
+
+    @Test
+    fun flowerKeepsTheMiddleFaceWhenTheyCantAllFit() {
+        val middle = Face(800f, 300f, 40f)
+        val f = flowerFrame(1600, 600, listOf(Face(60f, 300f, 40f), middle, Face(1540f, 300f, 40f)))
+        assertTrue(middle.x in f.left.toFloat()..(f.left + f.width).toFloat())
+        assertInside(f, 1600, 600)
+    }
+
     private fun assertInside(
         f: PhotoFrame,
         w: Int,

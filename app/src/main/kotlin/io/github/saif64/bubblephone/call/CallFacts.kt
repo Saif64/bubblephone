@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -214,20 +215,29 @@ fun factCards(
 
             is CallFact.LastCall -> {
                 val call = fact.call
+                val then = phrases.dateOf(call.at)
+                val today = phrases.dateOf(now)
+                // An earlier call today reads Today to Now, and one yesterday Yesterday; older ones keep their weekday.
+                val recent = then == today || then == today.minusDays(1)
                 FactCard(
                     CallIcons.Answer,
                     stringResource(R.string.fact_last_call_caption),
                     pluralStringResource(R.plurals.minutes_long, call.minutes, call.minutes),
-                    from = WEEKDAY.format(phrases.dateOf(call.at)),
-                    to = stringResource(R.string.fact_today),
+                    from =
+                        when (then) {
+                            today -> stringResource(R.string.fact_today)
+                            today.minusDays(1) -> stringResource(R.string.fact_yesterday)
+                            else -> WEEKDAY.format(then)
+                        },
+                    to = stringResource(if (then == today) R.string.fact_now else R.string.fact_today),
                     fromDetail =
                         listOf(
-                            DAY_MONTH.format(phrases.dateOf(call.at)) + " · " + phrases.time(call.at),
+                            if (recent) phrases.time(call.at) else DAY_MONTH.format(then) + " · " + phrases.time(call.at),
                             stringResource(if (call.kind == CallKind.Outgoing) R.string.fact_you_called else R.string.fact_they_called),
                         ),
                     toDetail =
                         listOf(
-                            DAY_MONTH.format(phrases.dateOf(now)) + " · " + phrases.time(now),
+                            if (recent) phrases.time(now) else DAY_MONTH.format(today) + " · " + phrases.time(now),
                             stringResource(R.string.fact_this_call),
                         ),
                     short = phrases.lastTalk(call, now),
@@ -259,9 +269,10 @@ internal fun InfoCard(
             }
             if (onWrite != null) {
                 val label = stringResource(R.string.call_write_note)
+                // Its right edge on the card's inner edge, its middle level with the caption and value together.
                 Spot(
-                    with(LocalDensity.current) { (cardW * (1f - PAD_X) - cardW * BUTTON / 2f).toPx() },
-                    with(LocalDensity.current) { (cardH * BUTTON_Y).toPx() },
+                    with(LocalDensity.current) { (cardW * (1f - PAD) - cardW * BUTTON / 2f).toPx() },
+                    with(LocalDensity.current) { buttonY(cardW).toPx() },
                 ) {
                     Box(
                         Modifier.squashClickable(
@@ -317,70 +328,107 @@ private fun FactFace(
     val density = LocalDensity.current
     // Text sizes from the owner's picture, for a card 342 dp wide; they grow and shrink with the card.
     val k = w.value / CARD_REF
-    val left = with(density) { (w * PAD_X).toPx() }
-    val right = with(density) { (w * (1f - PAD_X)).toPx() }
-    val inner = right - left
-
-    fun y(share: Float) = with(density) { (h * share).toPx() }
-    Box(Modifier.fillMaxSize().semantics(mergeDescendants = true) {}) {
-        Spot(left, y(CAPTION_Y), ax = 0f, maxWidth = inner - with(density) { (w * BUTTON).toPx() }) {
-            Text(
-                card.caption,
-                color = g.soft,
-                fontSize = (13 * k).sp,
-                lineHeight = (16 * k).sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val long = card.from == null && card.value.length > LONG_VALUE
-        Spot(left, y(if (long) VALUE_LONG_Y else VALUE_Y), ax = 0f, maxWidth = inner - with(density) { (w * BUTTON).toPx() }) {
-            Text(
-                card.value,
-                color = g.text,
-                fontSize = ((if (long) 24 else 40) * k).sp,
-                lineHeight = ((if (long) 29 else 46) * k).sp,
-                fontWeight = if (long) FontWeight.SemiBold else FontWeight.Bold,
-                maxLines = if (long) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (card.from != null && card.to != null) {
-            Spot(left, y(ENDS_Y), ax = 0f, maxWidth = inner) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(card.from, color = g.text, fontSize = (24 * k).sp, lineHeight = (28 * k).sp, maxLines = 1)
-                    Icon(
-                        painterResource(card.icon),
-                        contentDescription = null,
-                        Modifier.padding(start = 8.dp).size((20 * k).dp),
-                        tint = g.text,
-                    )
-                    DottedLine(g.text, Modifier.weight(1f).height(ARC_HEIGHT.dp).padding(horizontal = 8.dp))
-                    Text(card.to, color = g.text, fontSize = (24 * k).sp, lineHeight = (28 * k).sp, maxLines = 1)
-                }
-            }
-        }
-        val details = if (long) DETAIL_LONG else DETAIL
-        card.fromDetail.take(2).forEachIndexed { i, line ->
-            Spot(left, y(details[i]), ax = 0f, maxWidth = inner * (if (card.to != null) 0.55f else 1f)) {
-                Text(line, color = g.soft, fontSize = (13 * k).sp, lineHeight = (16 * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        card.toDetail.take(2).forEachIndexed { i, line ->
-            Spot(right, y(details[i]), ax = 1f, maxWidth = inner * 0.5f) {
+    val pad = with(density) { (w * PAD).toPx() }
+    val right = with(density) { w.toPx() } - pad
+    val bottom = with(density) { h.toPx() } - pad
+    val inner = right - pad
+    val button = with(density) { (w * BUTTON).toPx() }
+    val long = card.from == null && card.value.length > LONG_VALUE
+    val caption = Line(13 * k, 16 * k)
+    val value = if (long) Line(24 * k, 29 * k) else Line(40 * k, 46 * k)
+    val ends = Line(24 * k, 28 * k)
+    val detail = Line(13 * k, 16 * k)
+    with(density) {
+        // The caption's letters start [pad] below the top; the last detail line sits on [pad] above the bottom.
+        val captionTop = pad - caption.capTop(this)
+        val valueTop = captionTop + caption.box(this) + (if (long) 6 else 2).dp.toPx()
+        val detail2 = bottom - detail.base(this)
+        val detail1 = detail2 - detail.box(this) * 1.05f
+        val endsTop = detail1 - ends.box(this) - 4.dp.toPx()
+        Box(Modifier.fillMaxSize().semantics(mergeDescendants = true) {}) {
+            Spot(pad, captionTop, ax = 0f, ay = 0f, maxWidth = inner - button - 12.dp.toPx()) {
                 Text(
-                    line,
+                    card.caption,
                     color = g.soft,
-                    fontSize = (13 * k).sp,
-                    lineHeight = (16 * k).sp,
-                    textAlign = TextAlign.End,
+                    fontSize = caption.size.sp,
+                    lineHeight = caption.line.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spot(pad, valueTop, ax = 0f, ay = 0f, maxWidth = inner - button - 12.dp.toPx()) {
+                Text(
+                    card.value,
+                    color = g.text,
+                    fontSize = value.size.sp,
+                    lineHeight = value.line.sp,
+                    fontWeight = if (long) FontWeight.SemiBold else FontWeight.Bold,
+                    maxLines = if (long) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (card.from != null && card.to != null) {
+                Spot(pad, endsTop, ax = 0f, ay = 0f, maxWidth = inner) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(card.from, color = g.text, fontSize = ends.size.sp, lineHeight = ends.line.sp, maxLines = 1)
+                        // The same gap to the words on both sides, as in the owner's pick.
+                        DottedLine(g.text, Modifier.weight(1f).height(ARC_HEIGHT.dp).padding(horizontal = (w * DOTS_GAP)))
+                        Text(card.to, color = g.text, fontSize = ends.size.sp, lineHeight = ends.line.sp, maxLines = 1)
+                    }
+                }
+            }
+            val tops = listOf(detail1, detail2)
+            card.fromDetail.take(2).let { lines -> lines.mapIndexed { i, l -> l to tops[i + 2 - lines.size] } }.forEach { (line, top) ->
+                Spot(pad, top, ax = 0f, ay = 0f, maxWidth = inner * (if (card.to != null) 0.55f else 1f)) {
+                    Text(
+                        line,
+                        color = g.soft,
+                        fontSize = detail.size.sp,
+                        lineHeight = detail.line.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            card.toDetail.take(2).let { lines -> lines.mapIndexed { i, l -> l to tops[i + 2 - lines.size] } }.forEach { (line, top) ->
+                Spot(right, top, ax = 1f, ay = 0f, maxWidth = inner * 0.5f) {
+                    Text(
+                        line,
+                        color = g.soft,
+                        fontSize = detail.size.sp,
+                        lineHeight = detail.line.sp,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
+
+/**
+ * One line of Inter text at [size] sp in a box [line] sp tall, and where its letters sit in that box, so the card can
+ * line up what the eye sees rather than the boxes (Inter's ascent 0.969, descent 0.242 and capital height 0.727 em).
+ */
+private class Line(
+    val size: Float,
+    val line: Float,
+) {
+    fun box(d: Density) = with(d) { line.sp.toPx() }
+
+    private fun spare(d: Density) = with(d) { (line.sp.toPx() - size.sp.toPx() * (ASCENT + DESCENT)) / 2f }
+
+    /** From the box's top to the top of its capitals. */
+    fun capTop(d: Density) = spare(d) + with(d) { size.sp.toPx() } * (ASCENT - CAP)
+
+    /** From the box's top to its baseline. */
+    fun base(d: Density) = spare(d) + with(d) { size.sp.toPx() } * ASCENT
+}
+
+private const val ASCENT = 0.969f
+private const val DESCENT = 0.242f
+private const val CAP = 0.727f
 
 /** The dotted line between the two ends: a shallow arc of round dots, as iOS draws a flight. */
 @Composable
@@ -413,21 +461,26 @@ internal fun Modifier.frosted(
         .background(if (g.light) Color.White.copy(alpha = 0.7f) else Color(0xFF1E1B1A).copy(alpha = 0.62f), shape)
         .border(1.dp, Color.White.copy(alpha = if (g.light) 0.7f else 0.2f), shape)
 
+/** Where the round button's middle sits: halfway from the caption's capitals to the value's baseline. */
+private fun buttonY(w: Dp): Dp {
+    val k = w.value / CARD_REF
+    val captionCap = (w.value * PAD)
+    val valueBase =
+        captionCap + 16 * k - 13 * k * 0.0f + 2 + (46 * k - 40 * k * (ASCENT + DESCENT)) / 2f + 40 * k * ASCENT -
+            (16 * k - 13 * k * (ASCENT + DESCENT)) / 2f -
+            13 * k * (ASCENT - CAP)
+    return ((captionCap + valueBase) / 2f).dp
+}
+
 // Measured from the owner's picture, as shares of the card's width (CORNER, PAD_X, BUTTON) or height (_Y).
 private const val CARD_REF = 342f
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 private val NOTE_DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 private const val CORNER = 0.085f
-private const val PAD_X = 0.062f
+private const val PAD = 0.066f
+private const val DOTS_GAP = 0.036f
 private const val BUTTON = 0.14f
-private const val BUTTON_Y = 0.3f
-private const val CAPTION_Y = 0.17f
-private const val VALUE_Y = 0.335f
-private const val VALUE_LONG_Y = 0.42f
-private const val ENDS_Y = 0.63f
-private val DETAIL = listOf(0.78f, 0.875f)
-private val DETAIL_LONG = listOf(0.74f, 0.84f)
 private const val LONG_VALUE = 12
 private const val ARC_DOTS = 17
 private const val ARC_RISE = 6f
