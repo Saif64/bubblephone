@@ -42,7 +42,6 @@ import io.github.saif64.bubblephone.data.Reminder
 import io.github.saif64.bubblephone.data.WeekNumber
 import io.github.saif64.bubblephone.design.BubbleType
 import io.github.saif64.bubblephone.design.PrimaryButton
-import io.github.saif64.bubblephone.design.rememberPhoto
 import io.github.saif64.bubblephone.notify.textIntent
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.ring.spamTries
@@ -97,7 +96,7 @@ fun CallScreen(
                 RingingScreen(
                     title = if (hidden) stringResource(ringing.hiddenTitle) else ringing.title(context),
                     call = if (hidden) ringing.copy(number = null) else ringing,
-                    photo = rememberPhoto((ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }),
+                    photo = rememberPosterPhoto((ringing.contact.posterUri ?: ringing.contact.photoUri).takeIf { !hidden }),
                     words = wordsFor(ringing, side[ringing.id] ?: SideInfo(), current, settings, locked, hidden, phrases),
                     onAnswer = { calls.answer(ringing.id) },
                     onDecline = { calls.decline(ringing.id) },
@@ -340,7 +339,7 @@ private fun OnTheLine(
             ),
         held = other?.let { HeldCall(it.title(context), clock(heldFor / 1000).removePrefix("0"), call.canMerge || it.canMerge) },
         keys = if (replayed || locked) emptyList() else info.keys,
-        photo = rememberPhoto((call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }, PHOTO_SIZE),
+        photo = rememberPosterPhoto((call.contact.posterUri ?: call.contact.photoUri).takeIf { !(locked && settings.hideNames) }),
         ring = info.lastTalk?.takeIf { call.activeSince != null && it.seconds > 0 }?.let { elapsed / (it.seconds * 1000f) },
         routes = state.routes,
         route = if (state.route == AudioRoute.Wired) AudioRoute.Wired else state.route,
@@ -522,6 +521,3 @@ internal fun withKind(
         line == null -> kind
         else -> kind + " \u00B7 " + line.removeSuffix(".").replaceFirstChar { it.lowercaseChar() }
     }
-
-/** The on-call Poster fills the screen with the photo; decoded once at about this size, it stays sharp and small. */
-private val PHOTO_SIZE = 420.dp

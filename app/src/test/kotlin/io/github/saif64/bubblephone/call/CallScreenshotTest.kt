@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Shader
 import android.telecom.PhoneAccountHandle
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.saif64.bubblephone.data.ContactInfo
@@ -180,7 +179,43 @@ class CallScreenshotTest {
             mode = ThemeMode.Night,
         )
 
-    /** A poster-sized photo, like one set in bubblePhone's editor, fills the screen sharp. */
+    // The photo checks for 1.4.0: real-world shapes of photo, each with the faces Android's detector would report.
+
+    /** Android's 720 px contact photo: sharp in a circle, never blown up. */
+    @Test
+    fun photo_small() = poster(scene(720, 720) { face(it, 0f, 0f, 720f) })
+
+    /** A tall phone portrait: head and shoulders from the upper part. */
+    @Test
+    fun photo_tall() = poster(scene(1080, 1920) { face(it, 140f, 260f, 800f) })
+
+    /** A wide photo with the person off to the right: the circle follows the face. */
+    @Test
+    fun photo_wide_off_centre() = poster(scene(1920, 1080) { face(it, 1180f, 140f, 640f) })
+
+    /** A face close-up: the whole photo in the circle, not a crop of a nose. */
+    @Test
+    fun photo_close_up() = poster(scene(1080, 1080) { face(it, -410f, -380f, 1900f) })
+
+    /** A group: everyone kept, in a soft square. */
+    @Test
+    fun photo_group() =
+        poster(
+            scene(1920, 1080) {
+                face(it, 60f, 260f, 560f)
+                face(it, 680f, 230f, 560f)
+                face(it, 1300f, 260f, 560f)
+            },
+        )
+
+    /** No person, a landscape: a 4:3 picture from the middle. */
+    @Test
+    fun photo_no_person() = poster(landscape())
+
+    /** The same small photo by day: dark words on a pale blur. */
+    @Test
+    fun photo_small_day() = poster(scene(720, 720) { face(it, 0f, 0f, 720f) }, ThemeMode.Day)
+
     @Test
     fun poster_full() =
         compose.snap {
@@ -456,24 +491,96 @@ class CallScreenshotTest {
         palette: CallPalette,
     ) = LiveCall(1, "01000482019", ContactInfo(name), personal, Phase.Ringing, null, palette, PhotoShape.Cookie)
 
-    /** A face cut from the first mockups, with their pink turned blue. */
-    private fun photoIn(name: String) = BitmapFactory.decodeFile("src/test/resources/faces/$name.png").asImageBitmap()
+    /** A face cut from the first mockups, with their pink turned blue, and where the detector would find it. */
+    private fun photoIn(name: String): PosterPhoto {
+        val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/$name.png")
+        return posterPhotoOf(bitmap, listOf(faceAt(0f, 0f, bitmap.width.toFloat())))
+    }
 
-    /** A 1200 x 2600 picture, bigger than the screen, built from a test face on a blue ground. */
-    private fun posterOf(name: String): androidx.compose.ui.graphics.ImageBitmap {
-        val face = BitmapFactory.decodeFile("src/test/resources/faces/$name.png")
-        val poster = Bitmap.createBitmap(1200, 2600, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(poster)
+    /** Where a test face drawn at ([x], [y]) and [size] px wide has its eyes, as Android's detector reports them. */
+    private fun faceAt(
+        x: Float,
+        y: Float,
+        size: Float,
+    ) = Face(x + size * FACE_X, y + size * FACE_Y, size * FACE_EYES)
+
+    private class Scene(
+        val bitmap: Bitmap,
+        val canvas: Canvas,
+        val faces: MutableList<Face> = mutableListOf(),
+    )
+
+    /** A [w] x [h] photo on a soft room-coloured ground, with faces drawn by [draw]. */
+    private fun scene(
+        w: Int,
+        h: Int,
+        draw: (Scene) -> Unit,
+    ): PosterPhoto {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val sc = Scene(bitmap, Canvas(bitmap))
         val ground =
             Paint().apply {
-                shader = LinearGradient(0f, 0f, 0f, 2600f, 0xFF27406B.toInt(), 0xFF0E1B33.toInt(), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF8FB3D9.toInt(), 0xFF3E5F7E.toInt(), Shader.TileMode.CLAMP)
             }
-        canvas.drawRect(0f, 0f, 1200f, 2600f, ground)
-        canvas.drawBitmap(face, null, Rect(0, 300, 1200, 1500), Paint(Paint.FILTER_BITMAP_FLAG))
-        return poster.asImageBitmap()
+        sc.canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), ground)
+        draw(sc)
+        return posterPhotoOf(bitmap, sc.faces)
+    }
+
+    private fun face(
+        sc: Scene,
+        x: Float,
+        y: Float,
+        size: Float,
+    ) {
+        val img = BitmapFactory.decodeFile("src/test/resources/faces/nusrat.png")
+        sc.canvas.drawBitmap(img, null, Rect(x.toInt(), y.toInt(), (x + size).toInt(), (y + size).toInt()), Paint(Paint.FILTER_BITMAP_FLAG))
+        sc.faces += faceAt(x, y, size)
+    }
+
+    /** A 1600 x 1200 landscape with no one in it: sky, sun and two hills. */
+    private fun landscape(): PosterPhoto {
+        val bitmap = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bitmap)
+        c.drawRect(
+            0f,
+            0f,
+            1600f,
+            1200f,
+            Paint().apply {
+                shader =
+                    LinearGradient(0f, 0f, 0f, 800f, 0xFF6FA8DC.toInt(), 0xFFE8D9A8.toInt(), Shader.TileMode.CLAMP)
+            },
+        )
+        c.drawCircle(1150f, 380f, 110f, Paint().apply { color = 0xFFFFE7A3.toInt() })
+        c.drawOval(-300f, 700f, 1100f, 1700f, Paint().apply { color = 0xFF3F7D5B.toInt() })
+        c.drawOval(600f, 760f, 2000f, 1800f, Paint().apply { color = 0xFF2C5E45.toInt() })
+        return posterPhotoOf(bitmap, emptyList())
+    }
+
+    /** A saved contact ringing with [photo]: the ringing screen as Saif sees it on a locked phone. */
+    private fun poster(
+        photo: PosterPhoto,
+        mode: ThemeMode = ThemeMode.Night,
+    ) = compose.snap(mode = mode) {
+        RingingScreen(
+            "Nusrat Jahan",
+            call("Nusrat Jahan", CallPalette.Sky),
+            photo,
+            RingingWords("mobile", "You talked today, for 12 minutes.", null, busy),
+            {},
+            {},
+            {},
+            null,
+            onRemind = {},
+        )
     }
 
     private companion object {
+        // Where the eyes sit in the test faces: middle of the eyes at 48% across and 49% down, 17% apart.
+        const val FACE_X = 0.48f
+        const val FACE_Y = 0.49f
+        const val FACE_EYES = 0.17f
         val PHONE_SPEAKER = listOf(RouteOption(AudioRoute.Earpiece), RouteOption(AudioRoute.Speaker))
     }
 }
