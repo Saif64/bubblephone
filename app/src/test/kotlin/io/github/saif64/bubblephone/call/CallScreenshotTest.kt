@@ -662,43 +662,43 @@ class CallScreenshotTest {
     /** The information card, as in the owner's iOS 27 picture, for each kind it shows, by day and by night. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_last_call_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(LAST_CALL, BIRTHDAY))
+    fun saif_card_last_call_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_CALL, BIRTHDAY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_last_call_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(LAST_CALL))
+    fun saif_card_last_call_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_delivery_day() = talking(astronaut(cut = false), ThemeMode.Day, facts = listOf(DELIVERY))
+    fun saif_card_delivery_day() = talking(astronaut(cut = false), ThemeMode.Day, notes = true, facts = listOf(DELIVERY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_delivery_night() = talking(astronaut(cut = false), ThemeMode.Night, facts = listOf(DELIVERY))
+    fun saif_card_delivery_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true, facts = listOf(DELIVERY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_wanted_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(WANTED))
+    fun saif_card_wanted_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(WANTED))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_wanted_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(WANTED))
+    fun saif_card_wanted_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(WANTED))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_birthday_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(BIRTHDAY))
+    fun saif_card_birthday_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(BIRTHDAY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_birthday_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(BIRTHDAY))
+    fun saif_card_birthday_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(BIRTHDAY))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_note_day() = talking(astronaut(cut = true), ThemeMode.Day, facts = listOf(LAST_NOTE))
+    fun saif_card_note_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_NOTE))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_note_night() = talking(astronaut(cut = true), ThemeMode.Night, facts = listOf(LAST_NOTE))
+    fun saif_card_note_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_NOTE))
 
     /** The island's black row with the card's first fact, as the owner's Birthday and View picture. */
     @Test

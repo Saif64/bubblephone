@@ -795,7 +795,7 @@ internal val PaperInk = Color(0xFF111113)
 // Measured from the owner's iOS 27 picture of a call, as shares of the screen's width (_W, _X) or height (_Y).
 private const val KEY_D = 0.198f
 private const val SLOT_W = 0.3f
-private const val KEY_ICON = 0.33f
+private const val KEY_ICON = 0.42f
 private const val ROW1_Y = 0.719f
 private const val ROW2_Y = 0.865f
 private const val LABEL_BELOW = 0.063f
