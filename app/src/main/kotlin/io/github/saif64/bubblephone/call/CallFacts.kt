@@ -240,21 +240,23 @@ internal fun InfoCard(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
-        val shape = RoundedCornerShape(maxWidth * CORNER)
+        val cardW = maxWidth
+        val cardH = maxHeight
+        val shape = RoundedCornerShape(cardW * CORNER)
         Box(Modifier.fillMaxSize().frosted(g, shape)) {
             val pager = rememberPagerState { cards.size }
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-                FactFace(cards[page], g, maxWidth, maxHeight)
+                FactFace(cards[page], g, cardW, cardH)
             }
             if (onWrite != null) {
                 val label = stringResource(R.string.call_write_note)
                 Spot(
-                    with(LocalDensity.current) { (maxWidth * (1f - PAD_X) - maxWidth * BUTTON / 2f).toPx() },
-                    with(LocalDensity.current) { (maxHeight * BUTTON_Y).toPx() },
+                    with(LocalDensity.current) { (cardW * (1f - PAD_X) - cardW * BUTTON / 2f).toPx() },
+                    with(LocalDensity.current) { (cardH * BUTTON_Y).toPx() },
                 ) {
                     Box(
                         Modifier.squashClickable(
-                            Modifier.size(maxWidth * BUTTON).clip(CircleShape).background(g.text.copy(alpha = 0.14f)),
+                            Modifier.size(cardW * BUTTON).clip(CircleShape).background(g.text.copy(alpha = 0.14f)),
                             onClickLabel = label,
                             onClick = onWrite,
                         ),
@@ -263,7 +265,7 @@ internal fun InfoCard(
                         Icon(
                             painterResource(CallIcons.Edit),
                             contentDescription = label,
-                            Modifier.size(maxWidth * BUTTON * 0.46f),
+                            Modifier.size(cardW * BUTTON * 0.46f),
                             tint = g.text,
                         )
                     }
