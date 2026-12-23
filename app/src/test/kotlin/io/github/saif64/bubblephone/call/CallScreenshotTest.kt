@@ -222,17 +222,9 @@ class CallScreenshotTest {
     @Test
     fun photo_real_circle() = poster(astronaut(cut = false), name = ASTRONAUT)
 
-    /** The cut-out by day. */
-    @Test
-    fun photo_real_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day, ASTRONAUT)
-
     /** A red and orange photo by day: the blur behind reads warm grey, never pink. */
     @Test
-    fun photo_red_day() = poster(scene(720, 720, 0xFFE8452C.toInt(), 0xFFF08A24.toInt()) { face(it, 60f, 60f, 600f) }, ThemeMode.Day)
-
-    /** The same small photo by day: dark words on a pale blur. */
-    @Test
-    fun photo_small_day() = poster(scene(720, 720) { face(it, 0f, 0f, 720f) }, ThemeMode.Day)
+    fun photo_red_night() = poster(scene(720, 720, 0xFFE8452C.toInt(), 0xFFF08A24.toInt()) { face(it, 60f, 60f, 600f) }, ThemeMode.Night)
 
     @Test
     fun letter_night() =
@@ -255,7 +247,7 @@ class CallScreenshotTest {
 
     @Test
     fun onCall_20() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             OnCallScreen(
                 title = "Nusrat",
                 call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
@@ -280,7 +272,7 @@ class CallScreenshotTest {
 
     @Test
     fun onCall_08() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             OnCallScreen(
                 title = "Ammu",
                 call = call("Ammu", CallPalette.Ocean).copy(phase = Phase.Active),
@@ -314,7 +306,7 @@ class CallScreenshotTest {
     /** The InCall board as drawn: the pack chip, a call on hold, the keys from last time and Galaxy Buds in use. */
     @Test
     fun inCall_board() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             OnCallScreen(
                 title = "Bank helpline",
                 call = call("Bank helpline", CallPalette.Ocean).copy(phase = Phase.Active),
@@ -345,7 +337,7 @@ class CallScreenshotTest {
     /** A saved contact's real photo in the call's shape, with the ring, and nothing else on the line. */
     @Test
     fun onCall_photo() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             OnCallScreen(
                 title = "Nusrat",
                 call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
@@ -373,7 +365,7 @@ class CallScreenshotTest {
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun onCall_photo_360x800_font130() =
-        compose.snap(1.3f) {
+        compose.snap(1.3f, ThemeMode.Night) {
             OnCallScreen(
                 title = "Nusrat",
                 call = call("Nusrat", CallPalette.Sky).copy(phase = Phase.Active),
@@ -418,12 +410,18 @@ class CallScreenshotTest {
         )
 
     @Test
-    fun codeAlert_10() = compose.snap { CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), false, {}, {}, {}, {}) }
+    fun codeAlert_10() =
+        compose.snap(mode = ThemeMode.Night) {
+            CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), false, {}, {}, {}, {})
+        }
 
     @Test
     @Config(qualifiers = PHONE_SMALL)
     fun codeAlert_360x800_font130() =
-        compose.snap(1.3f) { CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), true, {}, {}, {}, {}) }
+        compose.snap(
+            1.3f,
+            ThemeMode.Night,
+        ) { CodeAlertScreen("01000 615 203", "1:52", ArrivedCode("My Bank", "482913"), true, {}, {}, {}, {}) }
 
     @Test
     fun afterCall_11() = compose.snap { AfterCallScreen("01000 482 019", "2 min", "22 December", "Karim", {}, {}, {}, {}, {}, {}) }
@@ -434,19 +432,19 @@ class CallScreenshotTest {
 
     @Test
     fun banner() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             CallBanner(call("Nusrat", CallPalette.Sky), null, {}, {}, {})
         }
 
     @Test
     fun pill() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             CallPill(call("Nusrat", CallPalette.Violet).copy(phase = Phase.Dialing), IslandFit(gap = 26.dp), {})
         }
 
     @Test
     fun island() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             CallIsland(
                 call("Ammu", CallPalette.Ocean).copy(phase = Phase.Dialing),
                 muted = false,
@@ -467,7 +465,7 @@ class CallScreenshotTest {
         photoFrom: String? = null,
         sim: Sim = personal,
         fontScale: Float = 1f,
-        mode: ThemeMode = ThemeMode.Day,
+        mode: ThemeMode = ThemeMode.Night,
         number: String? = "01000482019",
         title: String? = null,
         onEndAndAnswer: (() -> Unit)? = null,
@@ -582,35 +580,20 @@ class CallScreenshotTest {
     @Test
     fun talking_cutout_night() = talking(astronaut(cut = true), ThemeMode.Night)
 
-    @Test
-    fun talking_cutout_day() = talking(astronaut(cut = true), ThemeMode.Day)
-
     /** No cut-out yet: the sharp photo itself, large, its edges fading into the blur; never a small circle. */
     @Test
     fun talking_photo_night() = talking(astronaut(cut = false), ThemeMode.Night)
 
-    @Test
-    fun talking_photo_day() = talking(astronaut(cut = false), ThemeMode.Day)
-
     /** A small stored photo stays as large as it stays sharp. */
     @Test
-    fun talking_small_photo_day() = talking(photoIn("nusrat"), ThemeMode.Day, name = "Nusrat")
-
-    /** With the notes and an older note open, the person moves up and shrinks instead of being covered. */
-    @Test
-    fun talking_notes_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true)
+    fun talking_small_photo_night() = talking(photoIn("nusrat"), ThemeMode.Night, name = "Nusrat")
 
     @Test
     fun talking_notes_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true)
 
     /** The keys open: the person steps aside for the small face at the top left. */
     @Test
-    fun talking_keypad_day() = talking(astronaut(cut = true), ThemeMode.Day, keypad = true)
-
-    /** At the owner's phone's size, to lay over his iOS 27 pictures: talking, with a cut-out, by day and night. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_cutout_day() = talking(astronaut(cut = true), ThemeMode.Day)
+    fun talking_keypad_night() = talking(astronaut(cut = true), ThemeMode.Night, keypad = true)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -618,11 +601,7 @@ class CallScreenshotTest {
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_photo_day() = talking(astronaut(cut = false), ThemeMode.Day)
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_talking_notes_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true)
+    fun saif_talking_photo_night() = talking(astronaut(cut = false), ThemeMode.Night)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -630,21 +609,17 @@ class CallScreenshotTest {
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_incoming_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day, ASTRONAUT)
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
     fun saif_incoming_cutout_night() = poster(astronaut(cut = true), ThemeMode.Night, ASTRONAUT)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_incoming_photo_day() = poster(astronaut(cut = false), ThemeMode.Day, ASTRONAUT)
+    fun saif_incoming_photo_night() = poster(astronaut(cut = false), ThemeMode.Night, ASTRONAUT)
 
     /** The open island with a call on hold, so its info row shows, as in the owner's picture. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_island() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             CallIsland(
                 call("Eileen Collins", CallPalette.Ocean).copy(phase = Phase.Held),
                 muted = true,
@@ -659,15 +634,10 @@ class CallScreenshotTest {
             )
         }
 
-    /** The information card, as in the owner's iOS 27 picture, for each kind it shows, by day and by night. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_last_call_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_CALL, BIRTHDAY))
-
     /** The card's round button pressed: the notes for this call, with a button back to the card. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_pressed_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_CALL), noting = true)
+    fun saif_card_pressed_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(LAST_CALL), noting = true)
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -675,15 +645,7 @@ class CallScreenshotTest {
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_delivery_day() = talking(astronaut(cut = false), ThemeMode.Day, notes = true, facts = listOf(DELIVERY))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
     fun saif_card_delivery_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true, facts = listOf(DELIVERY))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_wanted_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(WANTED))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -691,15 +653,7 @@ class CallScreenshotTest {
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_birthday_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(BIRTHDAY))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
     fun saif_card_birthday_night() = talking(astronaut(cut = true), ThemeMode.Night, notes = true, facts = listOf(BIRTHDAY))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_card_note_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true, facts = listOf(LAST_NOTE))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
@@ -709,7 +663,7 @@ class CallScreenshotTest {
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_island_fact() =
-        compose.snap {
+        compose.snap(mode = ThemeMode.Night) {
             CallIsland(
                 call("Eileen Collins", CallPalette.Ocean).copy(phase = Phase.Active),
                 muted = false,

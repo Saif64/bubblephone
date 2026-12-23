@@ -334,7 +334,12 @@ private fun EndKey(
             Modifier.squashClickable(Modifier.size(k.round).clip(CircleShape).background(EndRed), onClickLabel = label, onClick = onEnd),
             Alignment.Center,
         ) {
-            Icon(painterResource(CallIcons.End), contentDescription = null, Modifier.size(k.icon), tint = Color.White)
+            Icon(
+                painterResource(CallIcons.End),
+                contentDescription = null,
+                Modifier.size(k.round * CallIcons.share(CallIcons.End)),
+                tint = Color.White,
+            )
         }
         KeyName(label, g.text)
     }
@@ -406,7 +411,12 @@ private fun MoreRound(
             Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(LocalKeySize.current.round).glass(g, CircleShape), Alignment.Center) {
-                Icon(painterResource(CallIcons.More), contentDescription = null, Modifier.size(LocalKeySize.current.icon), tint = g.text)
+                Icon(
+                    painterResource(CallIcons.More),
+                    contentDescription = null,
+                    Modifier.size(LocalKeySize.current.round * CallIcons.share(CallIcons.More)),
+                    tint = g.text,
+                )
             }
             ButtonName(more, g)
         }
@@ -661,10 +671,11 @@ private fun SoundRound(
                     .then(if (on) Modifier.background(g.text, CircleShape) else Modifier.glass(g, CircleShape)),
                 Alignment.Center,
             ) {
+                val glyph = if (route == AudioRoute.Bluetooth) CallIcons.Bluetooth else CallIcons.Speaker
                 Icon(
-                    painterResource(if (route == AudioRoute.Bluetooth) CallIcons.Bluetooth else CallIcons.Speaker),
+                    painterResource(glyph),
                     contentDescription = null,
-                    Modifier.size(LocalKeySize.current.icon),
+                    Modifier.size(LocalKeySize.current.round * CallIcons.share(glyph)),
                     tint = if (on) onText(g) else g.text,
                 )
             }
@@ -754,7 +765,7 @@ private fun RoundFace(
         Icon(
             painterResource(control.icon),
             contentDescription = null,
-            Modifier.size(LocalKeySize.current.icon),
+            Modifier.size(LocalKeySize.current.round * CallIcons.share(control.icon)),
             tint = if (on) onText(g) else g.text,
         )
     }
