@@ -1,0 +1,198 @@
+package io.github.saif64.bubblephone.call
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import org.tensorflow.lite.Interpreter
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * The person lifted out of their photo, for iOS 27's look where the head stands in front of the name.
+ *
+ * Made on the phone by MediaPipe's selfie segmentation model (Apache 2.0, `assets/models`, 249 KB) run through LiteRT,
+ * both packed in the app: no Google Play services, nothing downloaded, no internet permission. It runs once per photo,
+ * after a call or when a photo is set, never while a call rings, and the result is saved, so the next call only reads a
+ * file. When the model finds no clear person, or the edge is too ragged, there is no cut-out and the sharp circle shows.
+ */
+@Immutable
+class Cutout(
+    /** The person on a clear ground, cropped to them, at the photo's own pixels. */
+    val image: ImageBitmap,
+)
+
+/** Saved cut-outs, one PNG a photo, in the app's own storage. */
+internal object Cutouts {
+    /** The saved cut-out for the photo at [uri], or null when there is none yet or the photo has none. */
+    fun saved(
+        context: Context,
+        uri: String,
+    ): Cutout? =
+        fileFor(context, uri).takeIf { it.isFile && it.length() > 0 }?.let { f ->
+            BitmapFactory.decodeFile(f.path)?.let { Cutout(it.asImageBitmap()) }
+        }
+
+    /** True once this photo was looked at, with or without a person in it, so it is never looked at twice. */
+    fun looked(
+        context: Context,
+        uri: String,
+    ): Boolean = fileFor(context, uri).exists()
+
+    /**
+     * Looks for the person in [bitmap] and saves the result for [uri]: a PNG, or an empty file for "no clear person".
+     * Call it off the main thread and never while a call rings: it takes about 60 ms on a recent phone.
+     */
+    fun make(
+        context: Context,
+        uri: String,
+        bitmap: Bitmap,
+    ) {
+        val file = fileFor(context, uri)
+        if (file.exists()) return
+        file.parentFile?.mkdirs()
+        val mask = runCatching { segment(context, bitmap) }.getOrNull()
+        val cut = mask?.let { cutoutBitmap(bitmap, it) }
+        val tmp = File(file.path + ".tmp")
+        tmp.outputStream().use { out -> cut?.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        tmp.renameTo(file)
+        cut?.recycle()
+    }
+
+    /** Forgets every saved cut-out, for when photos change or a test starts clean. */
+    fun forgetAll(context: Context) {
+        File(context.filesDir, DIR).deleteRecursively()
+    }
+
+    private fun fileFor(
+        context: Context,
+        uri: String,
+    ): File {
+        val hash =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(uri.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+                .take(32)
+        return File(File(context.filesDir, DIR), "$hash.png")
+    }
+
+    /** The model's answer for each of its 256 x 256 cells: how likely a person is there, 0 to 1. */
+    private fun segment(
+        context: Context,
+        bitmap: Bitmap,
+    ): FloatArray {
+        val model = context.assets.open(MODEL).use { it.readBytes() }
+        val modelBuffer =
+            ByteBuffer
+                .allocateDirect(model.size)
+                .order(ByteOrder.nativeOrder())
+                .put(model)
+                .also { it.rewind() }
+        val small = Bitmap.createScaledBitmap(bitmap, SIDE, SIDE, true)
+        val px = IntArray(SIDE * SIDE)
+        small.getPixels(px, 0, SIDE, 0, 0, SIDE, SIDE)
+        if (small !== bitmap) small.recycle()
+        val input = ByteBuffer.allocateDirect(SIDE * SIDE * 3 * 4).order(ByteOrder.nativeOrder())
+        for (c in px) {
+            input.putFloat(((c shr 16) and 0xFF) / 255f)
+            input.putFloat(((c shr 8) and 0xFF) / 255f)
+            input.putFloat((c and 0xFF) / 255f)
+        }
+        input.rewind()
+        val output = ByteBuffer.allocateDirect(SIDE * SIDE * 4).order(ByteOrder.nativeOrder())
+        Interpreter(modelBuffer, Interpreter.Options().setNumThreads(2)).use { it.run(input, output) }
+        output.rewind()
+        return FloatArray(SIDE * SIDE) { output.float }
+    }
+
+    private const val DIR = "cutouts"
+    private const val MODEL = "models/selfie_segmentation.tflite"
+}
+
+/** The side of the model's square input and output. */
+internal const val SIDE = 256
+
+/**
+ * The person from [bitmap], cut along [mask] (the model's 256 x 256 answer) and cropped to them, or null when the photo
+ * has no clear person: less than 6% or more than 90% of it, or an edge that is mostly unsure.
+ */
+internal fun cutoutBitmap(
+    bitmap: Bitmap,
+    mask: FloatArray,
+): Bitmap? {
+    var sure = 0
+    var unsure = 0
+    var person = 0
+    for (v in mask) {
+        if (v > 0.5f) person++
+        if (v in 0.15f..0.85f) unsure++ else sure++
+    }
+    val share = person / mask.size.toFloat()
+    if (share < MIN_PERSON || share > MAX_PERSON) return null
+    // A clean outline is a thin band of unsure cells; a ragged or unsure one is wide.
+    if (unsure / person.toFloat() > MAX_UNSURE) return null
+
+    val w = bitmap.width
+    val h = bitmap.height
+    val alpha = ByteArray(w * h)
+    var minX = w
+    var minY = h
+    var maxX = -1
+    var maxY = -1
+    for (y in 0 until h) {
+        val my = (y + 0.5f) * SIDE / h - 0.5f
+        val y0 = my.toInt().coerceIn(0, SIDE - 1)
+        val y1 = min(y0 + 1, SIDE - 1)
+        val fy = (my - y0).coerceIn(0f, 1f)
+        for (x in 0 until w) {
+            val mx = (x + 0.5f) * SIDE / w - 0.5f
+            val x0 = mx.toInt().coerceIn(0, SIDE - 1)
+            val x1 = min(x0 + 1, SIDE - 1)
+            val fx = (mx - x0).coerceIn(0f, 1f)
+            val top = mask[y0 * SIDE + x0] * (1 - fx) + mask[y0 * SIDE + x1] * fx
+            val bottom = mask[y1 * SIDE + x0] * (1 - fx) + mask[y1 * SIDE + x1] * fx
+            val v = edge(top * (1 - fy) + bottom * fy)
+            val a = (v * 255).roundToInt()
+            alpha[y * w + x] = a.toByte()
+            if (a > 24) {
+                minX = min(minX, x)
+                maxX = max(maxX, x)
+                minY = min(minY, y)
+                maxY = max(maxY, y)
+            }
+        }
+    }
+    if (maxX < minX || maxY < minY) return null
+    val cw = maxX - minX + 1
+    val ch = maxY - minY + 1
+    val px = IntArray(cw * ch)
+    bitmap.getPixels(px, 0, cw, minX, minY, cw, ch)
+    for (y in 0 until ch) {
+        for (x in 0 until cw) {
+            val i = y * cw + x
+            val a = alpha[(y + minY) * w + x + minX].toInt() and 0xFF
+            px[i] = (a shl 24) or (px[i] and 0xFFFFFF)
+        }
+    }
+    return Bitmap.createBitmap(px, cw, ch, Bitmap.Config.ARGB_8888)
+}
+
+/** Tightens the model's soft edge so no halo of the old background shows around the hair. */
+private fun edge(v: Float): Float {
+    val t = ((v - EDGE_LOW) / (EDGE_HIGH - EDGE_LOW)).coerceIn(0f, 1f)
+    return t * t * (3 - 2 * t)
+}
+
+private const val EDGE_LOW = 0.55f
+private const val EDGE_HIGH = 0.9f
+private const val MIN_PERSON = 0.06f
+private const val MAX_PERSON = 0.9f
+private const val MAX_UNSURE = 0.35f

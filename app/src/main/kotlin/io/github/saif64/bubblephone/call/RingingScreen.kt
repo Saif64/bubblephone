@@ -1,6 +1,7 @@
 package io.github.saif64.bubblephone.call
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -35,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,9 +46,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -150,9 +161,13 @@ fun RingingScreen(
     val look = posterLook(call, photo, known, theme)
     val g = look.glass
     var replying by rememberSaveable(call.id) { mutableStateOf(false) }
+    // Where the name ends and the buttons start, measured, so the person can stand between them.
+    var nameBottom by remember { mutableFloatStateOf(Float.NaN) }
+    var nameLine by remember { mutableIntStateOf(0) }
+    var controlsTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
-        Column(Modifier.fillMaxSize().padding(callPadding()).padding(horizontal = SIDE)) {
+        Column(Modifier.fillMaxWidth().padding(top = callPadding().calculateTopPadding()).padding(horizontal = SIDE)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 if (locked) LockedLine(g)
                 Row(
@@ -173,6 +188,10 @@ fun RingingScreen(
                 }
                 words.onLine?.let { OnLinePill(it, g) }
                 if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
+                // Above the name, as iOS puts its label, so the name is the last line and the head can rise into it.
+                words.line?.let {
+                    Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
+                }
                 val shown =
                     if (known || words.kind == CallerKind.Locked) {
                         title
@@ -181,7 +200,7 @@ fun RingingScreen(
                     }
                 Text(
                     shown,
-                    Modifier.semantics { heading() },
+                    Modifier.semantics { heading() }.onGloballyPositioned { nameBottom = it.positionInRoot().y + it.size.height },
                     color = g.text.copy(alpha = if (known) 0.92f else 1f),
                     fontSize = (if (known) NAME_SIZE else STRANGER_SIZE).sp,
                     fontWeight = if (known) FontWeight.SemiBold else FontWeight.Bold,
@@ -190,64 +209,130 @@ fun RingingScreen(
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { r -> nameLine = (r.getLineBottom(r.lineCount - 1) - r.getLineTop(r.lineCount - 1)).roundToInt() },
                 )
-                words.line?.let {
-                    Text(it, color = g.soft, fontSize = 15.sp, lineHeight = 1.4.em, textAlign = TextAlign.Center, maxLines = 2)
+            }
+        }
+        val poster = look.poster
+        if (poster != null && !nameBottom.isNaN() && !controlsTop.isNaN()) {
+            val cutout = poster.cutout
+            if (cutout != null) {
+                // iOS 27: the head rises into the name, and the shoulders fade behind the buttons.
+                StandingPerson(cutout, top = nameBottom - nameLine * HEAD_INTO_NAME, bottom = controlsTop + FADE_UNDER_BUTTONS_PX)
+            } else {
+                MiddlePortrait(poster, top = nameBottom, bottom = controlsTop)
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(bottom = callPadding().calculateBottomPadding())
+                .padding(horizontal = SIDE)
+                .onGloballyPositioned { controlsTop = it.positionInRoot().y },
+            Arrangement.spacedBy(22.dp),
+        ) {
+            if (words.note != null || words.clue != null) {
+                Column(
+                    Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp),
+                    Arrangement.spacedBy(10.dp),
+                ) {
+                    words.note?.let { NoteChip(it, g) }
+                    words.clue?.let { ClueLine(it, words.clueTime, g) }
                 }
             }
-            // The person, sharp, in the room between the name and the buttons.
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), Alignment.Center) {
-                look.poster?.let { Portrait(it, minOf(maxWidth * 0.74f, PORTRAIT_MAX), maxHeight) }
-            }
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(22.dp)) {
-                if (words.note != null || words.clue != null) {
-                    Column(
-                        Modifier.fillMaxWidth().glass(g, CARD).padding(14.dp),
-                        Arrangement.spacedBy(10.dp),
-                    ) {
-                        words.note?.let { NoteChip(it, g) }
-                        words.clue?.let { ClueLine(it, words.clueTime, g) }
+            if (words.onLine != null) {
+                SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g)
+            } else {
+                if (replying && words.replies.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                        for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
                     }
                 }
-                if (words.onLine != null) {
-                    SecondCallButtons(onAnswer, onDecline, onEndAndAnswer, g)
-                } else {
-                    if (replying && words.replies.isNotEmpty()) {
-                        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                            for (reply in words.replies.take(3)) ReplyButton(reply, g) { onReply(reply) }
-                        }
+                // As on iOS: Message on the left, Remind me on the right. Decline sits between them, above the slider.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+                    if (words.replies.isNotEmpty()) {
+                        RoundAction(
+                            stringResource(R.string.ring_message),
+                            BubbleIcons.Text,
+                            g,
+                            { replying = !replying },
+                            size = SIDE_BUTTON,
+                            iconSize = 20.dp,
+                        )
+                    } else {
+                        Spacer(Modifier.width(SIDE_SLOT))
                     }
-                    // As on iOS: Message on the left, Remind me on the right. Decline sits between them, above the slider.
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-                        if (words.replies.isNotEmpty()) {
-                            RoundAction(
-                                stringResource(R.string.ring_message),
-                                BubbleIcons.Text,
-                                g,
-                                { replying = !replying },
-                                size = SIDE_BUTTON,
-                                iconSize = 20.dp,
-                            )
-                        } else {
-                            Spacer(Modifier.width(SIDE_SLOT))
-                        }
-                        RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
-                        if (onRemind != null) {
-                            RoundAction(
-                                stringResource(R.string.ring_remind_me),
-                                BubbleIcons.Later,
-                                g,
-                                onRemind,
-                                size = SIDE_BUTTON,
-                                iconSize = 20.dp,
-                            )
-                        } else {
-                            Spacer(Modifier.width(SIDE_SLOT))
-                        }
+                    RoundAction(stringResource(R.string.call_decline), BubbleIcons.EndCall, g, onDecline, size = DECLINE, fill = EndRed)
+                    if (onRemind != null) {
+                        RoundAction(
+                            stringResource(R.string.ring_remind_me),
+                            BubbleIcons.Later,
+                            g,
+                            onRemind,
+                            size = SIDE_BUTTON,
+                            iconSize = 20.dp,
+                        )
+                    } else {
+                        Spacer(Modifier.width(SIDE_SLOT))
                     }
-                    AnswerDock(onAnswer, g, Modifier.padding(horizontal = 10.dp, vertical = 0.dp).padding(bottom = 14.dp))
                 }
+                AnswerDock(onAnswer, g, Modifier.padding(horizontal = 10.dp).padding(bottom = 14.dp))
             }
+        }
+    }
+}
+
+/** The cut-out person, as large as the room allows without enlarging a photo pixel past [MAX_ENLARGE]. */
+@Composable
+private fun StandingPerson(
+    cutout: Cutout,
+    top: Float,
+    bottom: Float,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val image = cutout.image
+        val roomW = constraints.maxWidth * 0.94f
+        val roomH = (bottom - top).coerceAtLeast(1f)
+        val k = minOf(MAX_ENLARGE, roomW / image.width, roomH / image.height)
+        val w = image.width * k
+        val h = image.height * k
+        Image(
+            image,
+            contentDescription = null,
+            Modifier
+                .offset { IntOffset(((constraints.maxWidth - w) / 2).roundToInt(), top.roundToInt()) }
+                .size(with(density) { w.toDp() }, with(density) { h.toDp() })
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0.68f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+                }.clearAndSetSemantics {},
+            contentScale = ContentScale.FillBounds,
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+/** The sharp circle (or soft square for a group) in the room between the name and the buttons. */
+@Composable
+private fun MiddlePortrait(
+    poster: PosterPhoto,
+    top: Float,
+    bottom: Float,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val gap = with(density) { (bottom - top).coerceAtLeast(0f).toDp() }
+        Box(
+            Modifier
+                .offset { IntOffset(0, top.roundToInt()) }
+                .size(maxWidth, gap)
+                .padding(vertical = 16.dp),
+            Alignment.Center,
+        ) {
+            Portrait(poster, minOf(maxWidth * 0.74f, PORTRAIT_MAX), gap - 32.dp)
         }
     }
 }
@@ -552,6 +637,12 @@ private val DOCK = 84.dp
 private val DOCK_PAD = 6.dp
 private val KNOB = 72.dp
 private val PORTRAIT_MAX = 300.dp
+
+/** How much of the name's last line the head rises into, as on iOS 27. */
+private const val HEAD_INTO_NAME = 0.42f
+
+/** The shoulders run this far under the buttons before they fade out. */
+private const val FADE_UNDER_BUTTONS_PX = 120f
 
 /** Apple's warm white knob; the phone on it is green. */
 private val KnobCream = Color(0xFFFBF8EE)

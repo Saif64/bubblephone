@@ -32,7 +32,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
@@ -47,16 +50,18 @@ import kotlin.math.roundToInt
  * blur of the photo, and the person sits in it at a size the photo can show sharply.
  */
 @Immutable
-internal class PosterPhoto(
+class PosterPhoto(
     val photo: ImageBitmap,
     /** About 96 px wide and already blurred: drawn stretched over the screen, it costs nothing to show. */
     val backdrop: ImageBitmap,
     val frame: PhotoFrame,
+    /** The person cut out, once it was made after an earlier call; null until then, for groups, or with no clear person. */
+    val cutout: Cutout? = null,
 )
 
 /** The part of a photo to show sharp, in the photo's pixels. [round] for one face, a soft square for the rest. */
 @Immutable
-internal data class PhotoFrame(
+data class PhotoFrame(
     val left: Int,
     val top: Int,
     val width: Int,
@@ -237,10 +242,18 @@ private fun boxBlur(
 internal fun posterPhotoOf(
     bitmap: Bitmap,
     faces: List<Face> = findFaces(bitmap),
-): PosterPhoto = PosterPhoto(bitmap.asImageBitmap(), backdropOf(bitmap).asImageBitmap(), frameFor(bitmap.width, bitmap.height, faces))
+    cutout: Cutout? = null,
+): PosterPhoto =
+    PosterPhoto(
+        bitmap.asImageBitmap(),
+        backdropOf(bitmap).asImageBitmap(),
+        frameFor(bitmap.width, bitmap.height, faces),
+        // A group stays together in its soft square; the cut-out is for one person.
+        cutout.takeIf { faces.size <= 1 },
+    )
 
 /** Ready photos by URI, so a second call from the same person shows at once. About 3 MB each at most. */
-private object Ready : LruCache<String, PosterPhoto>(12 * 1024 * 1024) {
+internal object Ready : LruCache<String, PosterPhoto>(12 * 1024 * 1024) {
     override fun sizeOf(
         key: String,
         value: PosterPhoto,
@@ -256,7 +269,9 @@ internal fun rememberPosterPhoto(uri: String?): PosterPhoto? {
             if (uri == null || value != null) return@produceState
             value =
                 withContext(Dispatchers.Default) {
-                    runCatching { decode(context, uri.toUri())?.let { posterPhotoOf(it) } }.getOrNull()
+                    runCatching {
+                        decode(context, uri.toUri())?.let { posterPhotoOf(it, cutout = Cutouts.saved(context, uri)) }
+                    }.getOrNull()
                 }?.also { Ready.put(uri, it) }
         }
     }
@@ -264,7 +279,7 @@ internal fun rememberPosterPhoto(uri: String?): PosterPhoto? {
 }
 
 /** Decodes [uri] no smaller than [PHOTO_PX] on its short side: enough for the sharp part, not the 12 MB of a camera shot. */
-private fun decode(
+internal fun decode(
     context: Context,
     uri: Uri,
 ): Bitmap? {
@@ -321,3 +336,25 @@ private const val PHOTO_PX = 900
 
 /** One photo pixel may cover at most this many screen pixels. */
 internal const val MAX_ENLARGE = 1.25f
+
+/** Cut-outs are made one at a time, in the background, after a call has stopped ringing. */
+internal object CutoutWork {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+
+    /** Makes the cut-out for the photo at [uri] if it was never looked at, then lets the next call use it. */
+    fun after(
+        context: Context,
+        uri: String,
+    ) {
+        val app = context.applicationContext
+        if (Cutouts.looked(app, uri)) return
+        scope.launch {
+            runCatching {
+                val bitmap = decode(app, uri.toUri()) ?: return@launch
+                if (findFaces(bitmap).size > 1) return@launch
+                Cutouts.make(app, uri, bitmap)
+                Ready.remove(uri)
+            }
+        }
+    }
+}
