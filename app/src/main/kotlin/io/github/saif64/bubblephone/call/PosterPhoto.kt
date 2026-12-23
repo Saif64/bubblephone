@@ -194,9 +194,31 @@ internal fun backdropOf(bitmap: Bitmap): Bitmap {
     val px = IntArray(w * h)
     small.getPixels(px, 0, w, 0, 0, w, h)
     repeat(3) { boxBlur(px, w, h, BLUR_RADIUS) }
+    for (i in px.indices) px[i] = noPink(px[i])
     small.setPixels(px, 0, w, 0, 0, w, h)
     return small
 }
+
+/**
+ * The owner's rule is no pink, ever. A blur of a red or orange photo turns pink under the day veil, and a pale red is
+ * pink whatever its strength, so reds, oranges and magentas turn amber and keep under a third of their colour: the
+ * ground reads warm beige, never pink. Yellows, greens and blues stay as they are.
+ */
+internal fun noPink(argb: Int): Int {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(argb, hsv)
+    val h = hsv[0]
+    if (h >= PINK_FROM || h < ORANGE_TO) {
+        hsv[0] = AMBER
+        hsv[1] *= PINK_KEEP
+    }
+    return android.graphics.Color.HSVToColor(argb ushr 24, hsv)
+}
+
+private const val PINK_FROM = 280f
+private const val ORANGE_TO = 40f
+private const val PINK_KEEP = 0.3f
+private const val AMBER = 38f
 
 /** One horizontal and one vertical running-sum blur, in place. */
 private fun boxBlur(

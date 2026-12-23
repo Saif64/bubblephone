@@ -139,17 +139,13 @@ fun OnCallScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp),
                 Arrangement.spacedBy(8.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // The face, small and sharp beside the name, as iOS shows it during a call; the photo itself is the blur behind.
-                    if (photo != null && onKey == null) Portrait(photo, FACE, FACE)
-                    PosterName(
-                        title,
-                        g.text,
-                        if (onKey != null) KEYPAD_NAME_SIZE else NAME_SIZE,
-                        Modifier.weight(1f).semantics { heading() },
-                        split = call.contact.name != null && onKey == null,
-                    )
-                }
+                PosterName(
+                    title,
+                    g.text,
+                    if (onKey != null) KEYPAD_NAME_SIZE else NAME_SIZE,
+                    Modifier.semantics { heading() },
+                    split = call.contact.name != null && onKey == null,
+                )
                 if (chip != null) Chip(chip, g)
                 if (ring != null) RingLine(ring, g)
             }
@@ -561,5 +557,3 @@ private const val KEYPAD_NAME_SIZE = 28f
 private val ROUND = 60.dp
 private val ROUND_SLOT = 76.dp
 private val END = 72.dp
-
-private val FACE = 64.dp
