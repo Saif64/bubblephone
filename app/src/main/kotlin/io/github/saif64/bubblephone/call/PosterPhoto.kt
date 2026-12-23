@@ -91,7 +91,7 @@ data class PhotoFrame(
 )
 
 /** A face Android found: its middle and the distance between the eyes, in the photo's pixels. */
-internal data class Face(
+data class Face(
     val x: Float,
     val y: Float,
     val eyes: Float,
