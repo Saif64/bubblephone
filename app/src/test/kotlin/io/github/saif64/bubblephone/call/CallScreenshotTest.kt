@@ -17,6 +17,7 @@ import io.github.saif64.bubblephone.design.ThemeMode
 import io.github.saif64.bubblephone.phone.Sim
 import io.github.saif64.bubblephone.testing.MOCKUP
 import io.github.saif64.bubblephone.testing.PHONE_SMALL
+import io.github.saif64.bubblephone.testing.SAIF_PHONE
 import io.github.saif64.bubblephone.testing.snap
 import io.github.saif64.bubblephone.text.ArrivedCode
 import io.github.saif64.bubblephone.text.Clue
@@ -605,6 +606,58 @@ class CallScreenshotTest {
     /** The keys open: the person steps aside for the small face at the top left. */
     @Test
     fun talking_keypad_day() = talking(astronaut(cut = true), ThemeMode.Day, keypad = true)
+
+    /** At the owner's phone's size, to lay over his iOS 27 pictures: talking, with a cut-out, by day and night. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_talking_cutout_day() = talking(astronaut(cut = true), ThemeMode.Day)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_talking_cutout_night() = talking(astronaut(cut = true), ThemeMode.Night)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_talking_photo_day() = talking(astronaut(cut = false), ThemeMode.Day)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_talking_notes_day() = talking(astronaut(cut = true), ThemeMode.Day, notes = true)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_talking_notes_night() = talking(astronaut(cut = false), ThemeMode.Night, notes = true)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_incoming_cutout_day() = poster(astronaut(cut = true), ThemeMode.Day, ASTRONAUT)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_incoming_cutout_night() = poster(astronaut(cut = true), ThemeMode.Night, ASTRONAUT)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_incoming_photo_day() = poster(astronaut(cut = false), ThemeMode.Day, ASTRONAUT)
+
+    /** The open island with a call on hold, so its info row shows, as in the owner's picture. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_island() =
+        compose.snap {
+            CallIsland(
+                call("Eileen Collins", CallPalette.Ocean).copy(phase = Phase.Held),
+                muted = true,
+                speaker = true,
+                onCollapse = {},
+                onOpen = {},
+                onMute = {},
+                onSpeaker = {},
+                onEnd = {},
+                held = true,
+                onHold = {},
+            )
+        }
 
     private fun talking(
         photo: PosterPhoto,

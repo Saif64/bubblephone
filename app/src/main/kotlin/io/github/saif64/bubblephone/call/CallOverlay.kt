@@ -371,7 +371,7 @@ fun CallBanner(
             Avatar(
                 name,
                 call.contact.photoUri ?: call.contact.thumbnailUri,
-                56.dp,
+                54.dp,
                 initialSize = 22.sp,
                 shape = CircleShape,
                 ground = if (known) call.colors.ground else IslandKey,
@@ -396,7 +396,6 @@ fun CallBanner(
             IslandRound(stringResource(R.string.call_decline), BubbleIcons.EndCall, EndRed, Color.White, onDecline)
             IslandRound(stringResource(R.string.call_answer), BubbleIcons.Call, AnswerGreen, Color.White, onAnswer)
         }
-        Grabber(stringResource(R.string.pocket_pull_down))
     }
 }
 
@@ -426,7 +425,7 @@ private fun IslandRound(
     }
 }
 
-private val ISLAND_ROUND = 56.dp
+private val ISLAND_ROUND = 54.dp
 
 /** iOS's island colours: grey words, dark grey keys, its green for the time. */
 private val IslandSoft = Color(0xFF98989F)
@@ -435,15 +434,6 @@ private val IslandGreen = Color(0xFF30D158)
 private val CameraInk = Color(0xFF111113)
 
 private val StrangerInk = Color(0xFFB45309)
-
-/** The line under a sheet, and what pulling does. */
-@Composable
-private fun Grabber(hint: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        Box(Modifier.width(40.dp).height(4.dp).background(Color.White.copy(alpha = 0.28f), CircleShape))
-        Text(hint, color = IslandSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
 
 /** Swipe up for [onUp], pull down for [onDown]. Short drags do nothing, so a tap still taps. */
 private fun Modifier.pocketDrag(
@@ -476,15 +466,16 @@ private fun IslandCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(32.dp)
-    Box(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = ISLAND_CARD_TOP, bottom = 24.dp)) {
+    // Sized from the owner's iOS 27 picture of the open island: 14 dp from the screen's sides, 22 dp inside.
+    val shape = RoundedCornerShape(40.dp)
+    Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = ISLAND_CARD_TOP, bottom = 24.dp)) {
         Column(
             modifier
                 .fillMaxWidth()
                 .shadow(24.dp, shape, ambientColor = Color(0x40111113), spotColor = Color(0x40111113))
                 .clip(shape)
                 .background(ground)
-                .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 16.dp),
+                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 21.dp),
             content = content,
         )
         Box(
@@ -610,7 +601,7 @@ fun CallIsland(
             Avatar(
                 name,
                 call.contact.photoUri ?: call.contact.thumbnailUri,
-                52.dp,
+                54.dp,
                 initialSize = 20.sp,
                 shape = CircleShape,
                 ground = if (known) call.colors.ground else IslandKey,
@@ -627,7 +618,7 @@ fun CallIsland(
                 Text(
                     if (call.activeSince == null) stringResource(call.phase.label) else clock(elapsed / 1000),
                     color = IslandSoft,
-                    fontSize = 17.sp,
+                    fontSize = 19.sp,
                     maxLines = 1,
                     style = BubbleType.Default.copy(fontFeatureSettings = "tnum"),
                 )
@@ -678,10 +669,11 @@ fun CallIsland(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 14.dp)
-                    .clip(RoundedCornerShape(30.dp))
+                    .padding(top = 21.dp)
+                    .height(66.dp)
+                    .clip(RoundedCornerShape(33.dp))
                     .background(IslandRow)
-                    .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 20.dp, end = 11.dp),
                 Arrangement.spacedBy(12.dp),
                 Alignment.CenterVertically,
             ) {
@@ -690,7 +682,7 @@ fun CallIsland(
                     stringResource(R.string.call_on_hold),
                     Modifier.weight(1f),
                     color = Color.White,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
@@ -708,7 +700,6 @@ fun CallIsland(
                 }
             }
         }
-        Grabber(stringResource(R.string.pocket_tuck))
     }
 }
 
