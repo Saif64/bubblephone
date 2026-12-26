@@ -172,12 +172,11 @@ fun RingingScreen(
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     // Measured as it is laid out, so the person can stand between the name and the buttons.
     var nameBottom by remember { mutableFloatStateOf(Float.NaN) }
-    var stackBottom by remember { mutableFloatStateOf(Float.NaN) }
     var cardTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = false)
-        // A photo large enough fills the screen edge to edge (1.4.2), as iOS shows a Contact Poster.
-        look.poster?.let { FullPhoto(it) }
+        // Every photo fills the screen (1.5.0), as iOS shows a Contact Poster.
+        look.poster?.let { FillPhoto(it, inCall = false) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Every place below is a share of the screen, measured from the owner's iOS 27 incoming picture (1.4.1).
             val w = constraints.maxWidth.toFloat()
@@ -205,7 +204,7 @@ fun RingingScreen(
             }
             // Under the name: the short line ("You talked today"), then anything that says who is calling.
             val under = if (nameBottom.isNaN()) h * (NAME_Y + 0.035f) else nameBottom
-            Spot(w / 2f, under + 2.dp.px(), ay = 0f, maxWidth = inner, onPlaced = { _, b -> stackBottom = b }) {
+            Spot(w / 2f, under + 2.dp.px(), ay = 0f, maxWidth = inner) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     words.line?.let {
                         Text(it, color = g.soft, fontSize = 17.sp, lineHeight = 1.3.em, textAlign = TextAlign.Center, maxLines = 2)
@@ -214,15 +213,6 @@ fun RingingScreen(
                     words.onLine?.let { OnLinePill(it, g) }
                     if (!known && words.kind != CallerKind.Locked) Tag(words.kind)
                 }
-            }
-            val poster = look.poster
-            if (poster != null && poster.full == null && !stackBottom.isNaN()) {
-                // 1.4.2: the photo in the flower, in the open space between the words and the buttons.
-                val top = stackBottom + 16.dp.px()
-                val floor = controlsTop - 16.dp.px()
-                val side = minOf(w * RING_FLOWER_W, floor - top).coerceAtLeast(0f)
-                val cy = (h * RING_FLOWER_Y).coerceIn(top + side / 2f, maxOf(top + side / 2f, floor - side / 2f))
-                Spot(w / 2f, cy) { FlowerPhoto(poster, with(density) { side.toDp() }) }
             }
             val above = keysY - decline / 2f - 18.dp.px()
             if (hasCard) {
@@ -678,8 +668,6 @@ private val CARD = RoundedCornerShape(26.dp)
 private const val NAME_Y = 0.117f
 private const val ROW_Y = 0.065f
 private const val BIG_NAME_RING = 0.157f
-private const val RING_FLOWER_W = 0.635f
-private const val RING_FLOWER_Y = 0.427f
 private const val KEYS_Y = 0.715f
 private const val LABELS_Y = 0.764f
 private const val DOCK_Y = 0.866f

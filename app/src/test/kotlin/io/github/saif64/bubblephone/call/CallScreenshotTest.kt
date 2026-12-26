@@ -29,7 +29,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import android.graphics.Color as AColor
 
 /** The call screens with the mockups' own content, at the mockups' own size. */
 @RunWith(RobolectricTestRunner::class)
@@ -564,168 +563,75 @@ class CallScreenshotTest {
         return posterPhotoOf(bitmap, listOf(Face(223f, 122f, 45f)), SCREEN)
     }
 
-    /**
-     * A [w] x [h] photo like the owner's contact photos: the astronaut drawn at each of [at] (left, top, size), on a
-     * warm ground, with the faces where the detector would find them.
-     */
-    private fun people(
-        w: Int,
-        h: Int,
-        vararg at: Triple<Float, Float, Float>,
-    ): PosterPhoto {
-        val img = BitmapFactory.decodeFile("src/test/resources/faces/astronaut.png")
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bitmap)
-        c.drawRect(
-            0f,
-            0f,
-            w.toFloat(),
-            h.toFloat(),
-            Paint().apply {
-                shader =
-                    LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF8A5A3C.toInt(), 0xFF2E3A4A.toInt(), Shader.TileMode.CLAMP)
-            },
-        )
-        val faces =
-            at.map { (x, y, size) ->
-                c.drawBitmap(img, null, Rect(x.toInt(), y.toInt(), (x + size).toInt(), (y + size).toInt()), Paint(Paint.FILTER_BITMAP_FLAG))
-                val k = size / 512f
-                Face(x + 223f * k, y + 122f * k, 45f * k)
-            }
-        return posterPhotoOf(bitmap, faces, SCREEN)
+    /** A real photo from `faces/` (see CREDITS.md), with where its faces are, as Android's detector would report them. */
+    private fun stock(name: String): PosterPhoto {
+        val bitmap = BitmapFactory.decodeFile("src/test/resources/faces/stock_$name.jpg")
+        return posterPhotoOf(bitmap, STOCK_FACES.getValue(name), SCREEN)
     }
 
-    /**
-     * A drawn portrait [w] x [h] px, sharp at any size: a person whose eyes are [eyes] px apart at ([fx], [fy]), on a
-     * sky, or on white with a white shirt when [white]. Drawn, not photographed, so the goldens show the app's own
-     * crop and sharpness, not a soft test picture.
-     */
-    private fun portrait(
-        w: Int,
-        h: Int,
-        fx: Float,
-        fy: Float,
-        eyes: Float,
-        white: Boolean = false,
-    ): PosterPhoto {
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bitmap)
-        val sky =
-            if (white) {
-                Paint().apply { color = AColor.rgb(246, 246, 244) }
-            } else {
-                Paint().apply {
-                    shader =
-                        LinearGradient(0f, 0f, 0f, h.toFloat(), 0xFF7FB2E5.toInt(), 0xFFE9D8B4.toInt(), Shader.TileMode.CLAMP)
-                }
-            }
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), sky)
-        val e = eyes
-        val shirt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (white) AColor.rgb(250, 250, 250) else AColor.rgb(46, 84, 120) }
-        c.drawRoundRect(fx - e * 3.4f, fy + e * 2.6f, fx + e * 3.4f, h + e, e * 2.2f, e * 2.2f, shirt)
-        val skin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(196, 140, 104) }
-        c.drawRect(fx - e * 0.6f, fy + e * 1.4f, fx + e * 0.6f, fy + e * 2.9f, skin)
-        c.drawOval(fx - e * 1.15f, fy - e * 1.45f, fx + e * 1.15f, fy + e * 2.0f, skin)
-        val hair = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(48, 34, 28) }
-        c.drawArc(fx - e * 1.3f, fy - e * 1.75f, fx + e * 1.3f, fy + e * 0.9f, 180f, 180f, true, hair)
-        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AColor.rgb(30, 24, 22) }
-        c.drawCircle(fx - e / 2f, fy, e * 0.11f, ink)
-        c.drawCircle(fx + e / 2f, fy, e * 0.11f, ink)
-        ink.strokeWidth = e * 0.08f
-        ink.style = Paint.Style.STROKE
-        c.drawArc(fx - e * 0.45f, fy + e * 0.6f, fx + e * 0.45f, fy + e * 1.2f, 20f, 140f, false, ink)
-        return posterPhotoOf(bitmap, listOf(Face(fx, fy, e)), SCREEN)
-    }
-
-    /** A tall portrait, as the contact editor keeps since 1.4.2: it fills the screen. */
-    private fun tall() = portrait(1440, 2560, 720f, 700f, 120f)
+    /** The usual contact photo: 720 px square, one face. The main case. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_photo_720_incoming() = poster(stock("nusrat_720"), ThemeMode.Night, "Nusrat")
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_incoming() = poster(tall(), ThemeMode.Night, "Ammu")
+    fun saif_photo_720_calling() = talking(stock("nusrat_720"), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+
+    /** A 470 px close-up, as the owner's mother's photo is. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_photo_470_incoming() = poster(stock("ammu_470"), ThemeMode.Night, "Ammu")
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_calling() = talking(tall(), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
-
-    /** A white photo: the shade behind the words keeps them readable. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_white_incoming() = poster(portrait(1440, 2560, 720f, 720f, 120f, white = true), ThemeMode.Night, "Nusrat")
+    fun saif_photo_470_calling() = talking(stock("ammu_470"), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_white_calling() =
-        talking(portrait(1440, 2560, 720f, 720f, 120f, white = true), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
-
-    /** A 1440 x 1920 copy saved by 1.3.1 to 1.4.1 still fills the screen. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_older_copy() = talking(portrait(1440, 1920, 700f, 520f, 110f), ThemeMode.Night, name = "Karim", facts = listOf(BIRTHDAY))
-
-    /** A close-up whose chin would sit under the card: full screen while it rings, the flower during the call. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_close_up_incoming() = poster(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, "Nusrat")
+    fun saif_photo_close_up_720_incoming() = poster(stock("ammu_720"), ThemeMode.Night, "Ammu")
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_close_up_calling() =
-        talking(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+    fun saif_photo_smile_720_incoming() = poster(stock("tanvir_720"), ThemeMode.Night, "Tanvir")
 
-    /** The face too high to sit under the name: the flower instead. */
+    /** A tall photo, as Change photo keeps it: no enlarging needed. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_face_high() = poster(portrait(1440, 2560, 720f, 260f, 110f), ThemeMode.Night, "Rafi")
-
-    /** A wide photo can't fill a tall screen sharply: the flower instead. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_full_wide() = talking(portrait(2560, 1440, 1280f, 560f, 120f), ThemeMode.Night, name = "Bhaiya", facts = listOf(LAST_CALL))
-
-    /** Two people, faces off the middle, at 470 px, as the owner's mother's photo is. */
-    private fun twoAt470() = people(470, 470, Triple(-20f, 40f, 300f), Triple(150f, 150f, 300f))
+    fun saif_photo_tall_incoming() = poster(stock("rafi_tall"), ThemeMode.Night, "Rafi")
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_group_calling() = talking(twoAt470(), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
+    fun saif_photo_tall_calling() = talking(stock("rafi_tall"), ThemeMode.Night, name = "Rafi", facts = listOf(BIRTHDAY))
+
+    /** A wide photo, the person to one side. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_photo_wide_incoming() = poster(stock("nusrat_wide"), ThemeMode.Night, "Nusrat")
+
+    /** Two people side by side. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_photo_two_incoming() = poster(stock("pair_960"), ThemeMode.Night, "Ammu")
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_group_incoming() = poster(twoAt470(), ThemeMode.Night, "Ammu")
+    fun saif_photo_two_calling() = talking(stock("pair_960"), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
 
+    /** A 300 px photo, as old contacts have: the one that shows soft. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_single() =
-        talking(people(470, 470, Triple(-21f, -21f, 512f)), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_wide() = talking(people(1280, 720, Triple(640f, 80f, 640f)), ThemeMode.Night, name = "Bhaiya", facts = listOf(BIRTHDAY))
-
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_tall() = poster(people(720, 1280, Triple(40f, 60f, 640f)), ThemeMode.Night, "Karim")
-
-    /** A tiny photo makes a smaller flower, never a soft one. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_tiny() = talking(people(160, 160, Triple(0f, 0f, 160f)), ThemeMode.Night, name = "Rafi", facts = listOf(LAST_CALL))
-
-    /** Two faces too far apart for the flower: the one nearer the middle stays whole. */
-    @Test
-    @Config(qualifiers = SAIF_PHONE)
-    fun saif_flower_far_apart() =
-        talking(people(1600, 600, Triple(0f, 40f, 520f), Triple(1080f, 40f, 520f)), ThemeMode.Night, name = "Team")
+    fun saif_photo_300_incoming() = poster(stock("nusrat_300"), ThemeMode.Night, "Nusrat")
 
     /** A long name shrinks to fit, then ends in "..."; a Bangla name falls back to the phone's bold font. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_long_name() = talking(twoAt470(), ThemeMode.Night, name = "Muhammad Abdullah Al Mamun Chowdhury", facts = listOf(LAST_CALL))
+    fun saif_long_name() =
+        talking(stock("nusrat_720"), ThemeMode.Night, name = "Muhammad Abdullah Al Mamun Chowdhury", facts = listOf(LAST_CALL))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_bangla_name() = talking(twoAt470(), ThemeMode.Night, name = "আম্মু", facts = listOf(LAST_CALL))
+    fun saif_bangla_name() = talking(stock("ammu_470"), ThemeMode.Night, name = "আম্মু", facts = listOf(LAST_CALL))
 
     /** The photo in the flower, sharp to its edge. */
     @Test
@@ -816,18 +722,22 @@ class CallScreenshotTest {
             )
         }
 
+    private fun talkingNoPhoto(name: String) =
+        talking(null, ThemeMode.Night, name = name, facts = listOf(LAST_CALL), palette = CallPalette.Violet)
+
     private fun talking(
-        photo: PosterPhoto,
+        photo: PosterPhoto?,
         mode: ThemeMode,
         name: String = ASTRONAUT,
         notes: Boolean = false,
         keypad: Boolean = false,
         facts: List<FactCard> = emptyList(),
         noting: Boolean = false,
+        palette: CallPalette = CallPalette.Sky,
     ) = compose.snap(mode = mode) {
         OnCallScreen(
             title = name,
-            call = call(name, CallPalette.Sky).copy(phase = Phase.Active),
+            call = call(name, palette).copy(phase = Phase.Active),
             timer = "01:24",
             chip = null,
             on = if (keypad) setOf(CallControl.Keypad) else emptySet(),
@@ -885,8 +795,21 @@ class CallScreenshotTest {
     }
 
     private companion object {
-        /** The owner's phone, 1182 x 2576 px, which decides whether a photo fills the screen. */
+        /** The owner's phone, 1182 x 2576 px. */
         val SCREEN = IntSize(1182, 2576)
+
+        /** Where the faces are in the photos under `faces/`, measured by eye: the middle of the eyes and their distance. */
+        val STOCK_FACES =
+            mapOf(
+                "nusrat_720" to listOf(Face(362f, 292f, 104f)),
+                "nusrat_300" to listOf(Face(151f, 122f, 44f)),
+                "ammu_720" to listOf(Face(275f, 410f, 160f)),
+                "ammu_470" to listOf(Face(180f, 268f, 104f)),
+                "tanvir_720" to listOf(Face(389f, 278f, 76f)),
+                "rafi_tall" to listOf(Face(470f, 520f, 75f)),
+                "nusrat_wide" to listOf(Face(670f, 520f, 75f)),
+                "pair_960" to listOf(Face(238f, 410f, 160f), Face(720f, 292f, 104f)),
+            )
 
         val LAST_CALL =
             FactCard(
