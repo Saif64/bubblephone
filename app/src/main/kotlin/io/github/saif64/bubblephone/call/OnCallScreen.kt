@@ -145,8 +145,8 @@ fun OnCallScreen(
     var cardsTop by remember { mutableFloatStateOf(Float.NaN) }
     Box(Modifier.fillMaxSize()) {
         PosterGround(call, title, look, theme, dim = true)
-        // A photo large enough fills the screen edge to edge (1.4.2); otherwise it shows in the flower.
-        look.poster?.takeIf { it.fullInCall }?.let { FullPhoto(it) }
+        // The caller's photo fills the screen while you talk, as it did while it rang (1.5.0).
+        look.poster?.let { FillPhoto(it, inCall = true) }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // Every place below is a share of the screen, measured from the owner's iOS 27 picture of a call (1.4.1).
             val w = constraints.maxWidth.toFloat()
@@ -173,7 +173,7 @@ fun OnCallScreen(
             val headTop: Float
             if (onKey == null) {
                 // 1.4.2 (the owner's pick): what is happening at the top left and the SIM at the top right, the name
-                // large in the middle, and the photo in the flower under it.
+                // large in the middle, the photo filling the screen behind.
                 TopRow(w, h * ROW_Y, status, sim, g)
                 Spot(w / 2f, h * BIG_NAME_Y, maxWidth = w * (CARD_RIGHT - CARD_LEFT), onPlaced = { _, b -> nameBottom = b }) {
                     CallName(title, g.text, with(density) { (w * BIG_NAME).toSp() })
@@ -193,13 +193,6 @@ fun OnCallScreen(
                     }
                 }
                 headTop = if ((chip != null || ring != null) && !chipBottom.isNaN()) chipBottom + 8.dp.px() else under + 8.dp.px()
-                if (photo != null && !photo.fullInCall) {
-                    // The lowest petal may sit just behind the frosted card, as in the owner's pick.
-                    val floor = if (hasCards && !cardsTop.isNaN()) cardsTop + h * UNDER_CARD else row1 - round / 2f - 16.dp.px()
-                    val side = minOf(w * FLOWER_W, floor - headTop).coerceAtLeast(0f)
-                    val cy = (h * FLOWER_Y).coerceIn(headTop + side / 2f, maxOf(headTop + side / 2f, floor - side / 2f))
-                    Spot(w / 2f, cy) { FlowerPhoto(photo, with(density) { side.toDp() }) }
-                }
             } else {
                 // The keys open: the small face, the time and the name at the top left, as on iOS.
                 val faceSize = with(density) { (w * FACE_W).toDp() }
@@ -337,7 +330,7 @@ internal fun TopRow(
  * Nunito Black (OFL-1.1, `assets/licenses/LICENSE-nunito.txt`), for the caller's name on the call screens only (the
  * owner's pick, 1.4.2). It has Latin letters only; a Bangla name falls back to the phone's own bold font.
  */
-private val NameFont = FontFamily(Font(R.font.nunito_black, FontWeight.Black))
+internal val NameFont = FontFamily(Font(R.font.nunito_black, FontWeight.Black))
 
 /** The caller's name, large and heavy, on one line: a long one shrinks to fit, down to 60%, then ends in "...". */
 @Composable
@@ -907,13 +900,10 @@ private const val CARD_TOP = 0.423f
 private const val CARD_BOTTOM = 0.622f
 private const val PERSON_TOP = 0.195f
 
-// 1.4.2, from the owner's pick (flower-final): the status and SIM row, the large name and the flower, as shares.
+// 1.4.2, from the owner's pick: the status and SIM row and the large name, as shares of the screen.
 private const val ROW_Y = 0.065f
 private const val BIG_NAME_Y = 0.117f
 private const val BIG_NAME = 0.157f
-private const val FLOWER_W = 0.62f
-private const val FLOWER_Y = 0.297f
-private const val UNDER_CARD = 0.02f
 private const val KEYPAD_W = 0.8f
 private val KEY_LABEL = 15.sp
 private const val NAME_SIZE = 33f

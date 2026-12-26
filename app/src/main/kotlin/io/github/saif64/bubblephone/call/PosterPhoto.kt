@@ -72,12 +72,24 @@ class PosterPhoto(
     /** About 96 px wide and already blurred: drawn stretched over the screen, it costs nothing to show. */
     val backdrop: ImageBitmap,
     val frame: PhotoFrame,
-    /** The square of the photo that fills the flower on the call screens, every face kept inside its outline. */
-    val flower: PhotoFrame = frame,
-    /** Where the one face is, when the photo is large enough to fill the whole screen sharply; null shows the flower. */
-    val full: Face? = null,
-    /** The full-screen photo also suits the call itself: the face ends above the card, so nothing covers it. */
-    val fullInCall: Boolean = false,
+    /** The photo made ready to fill the call screens from edge to edge, whatever its size. */
+    val fill: Fill? = null,
+)
+
+/**
+ * The part of a photo that fills the call screens' width (1.5.0), and where the faces are in it, in [image]'s pixels:
+ * [faceY] the middle of the faces, [headY] the top of the highest head, [chinY] the lowest chin.
+ */
+@Immutable
+class Fill(
+    val image: ImageBitmap,
+    val left: Int,
+    val top: Int,
+    val width: Int,
+    val height: Int,
+    val faceY: Float,
+    val headY: Float,
+    val chinY: Float,
 )
 
 /** The part of a photo to show sharp, in the photo's pixels. [round] for one face, a soft square for the rest. */
@@ -184,98 +196,6 @@ private fun box(
     val top = t.roundToInt().coerceIn(0, height - h)
     return PhotoFrame(left, top, w, h, round = false)
 }
-
-/**
- * The square of a [width] x [height] photo that fills the flower (1.4.2), chosen so every face stays whole inside the
- * flower's outline, never in a lobe or cut by it. One face shows with head and shoulders; a group shows everyone with
- * room around them. When the faces can't all fit in the largest square the photo has, the ones nearest its middle stay
- * whole and the outer ones go. With no face it is the middle of a square or wide photo, or the upper part of a tall one.
- */
-internal fun flowerFrame(
-    width: Int,
-    height: Int,
-    faces: List<Face>,
-): PhotoFrame {
-    val shortest = min(width, height)
-    val cx0 = width / 2f
-    val cy0 = height / 2f
-    var kept = faces.sortedBy { (it.x - cx0) * (it.x - cx0) + (it.y - cy0) * (it.y - cy0) }
-    while (kept.isNotEmpty()) {
-        val points = kept.flatMap { facePoints(it) }
-        val l = points.minOf { it.first }
-        val r = points.maxOf { it.first }
-        val t = points.minOf { it.second }
-        val b = points.maxOf { it.second }
-        val biggest = kept.maxOf { it.eyes }
-        // A little below the faces' middle, so shoulders show under the chins.
-        val cx = (l + r) / 2f
-        val cy = (t + b) / 2f + biggest * 0.35f
-        val reach = points.maxOf { hypot(it.first - cx, it.second - cy) }
-        val least = if (kept.size == 1) biggest * HEAD_AND_SHOULDERS else 0f
-        // From the smallest square the faces could fit, a little larger each time, up to the whole photo's width.
-        var side =
-            maxOf(reach * 2f / FLOWER_OUTER * FLOWER_ROOM, least, min(shortest, FLOWER_SOURCE).toFloat())
-                .coerceAtMost(shortest.toFloat())
-        while (true) {
-            val f = square(width, height, side.roundToInt(), cx, cy, round = true)
-            if (points.all { inFlower(it.first, it.second, f) }) return f
-            if (side >= shortest) break
-            side = (side * 1.08f).coerceAtMost(shortest.toFloat())
-        }
-        kept = kept.dropLast(1)
-    }
-    return if (width / height.toFloat() < SQUARE_ISH.start) {
-        square(width, height, shortest, width / 2f, height * 0.08f + shortest / 2f, round = true)
-    } else {
-        square(width, height, shortest, width / 2f, height / 2f, round = true)
-    }
-}
-
-/** The edges of a face from where its eyes are: the sides of the head, the top of the hair and the chin. */
-private fun facePoints(f: Face): List<Pair<Float, Float>> {
-    val e = f.eyes
-    return listOf(
-        f.x - e * 1.25f to f.y,
-        f.x + e * 1.25f to f.y,
-        f.x to f.y - e * 1.7f,
-        f.x to f.y + e * 2.1f,
-        f.x - e * 0.95f to f.y - e * 1.25f,
-        f.x + e * 0.95f to f.y - e * 1.25f,
-        f.x - e * 0.9f to f.y + e * 1.5f,
-        f.x + e * 0.9f to f.y + e * 1.5f,
-    )
-}
-
-/** True when ([x], [y]) is inside the flower drawn over [f], a little in from its outline, lobes included. */
-private fun inFlower(
-    x: Float,
-    y: Float,
-    f: PhotoFrame,
-): Boolean {
-    val r = f.width / 2f
-    val dx = x - (f.left + r)
-    val dy = y - (f.top + r)
-    val shape = PhotoShape.Flower.shape
-    // The same outline LobedShape draws: the first lobe at the top, going round clockwise.
-    val angle = atan2(dx, -dy)
-    val edge = r * ((1 + shape.valley) / 2 + (1 - shape.valley) / 2 * cos(shape.lobes * angle))
-    return hypot(dx, dy) <= edge * FLOWER_MARGIN
-}
-
-/** Faces keep this share of the way to the outline, so none touches it. */
-private const val FLOWER_MARGIN = 0.96f
-
-/**
- * The flower shows at least this many photo pixels across when the photo has them, so at its 1.6x limit it can fill
- * 62% of a 1182 px wide screen, as in the owner's pick; a face never fills it on its own.
- */
-private const val FLOWER_SOURCE = 460
-
-/** The flower's average reach, as a share of its radius, for a first guess at the square's size. */
-private const val FLOWER_OUTER = 0.9f
-
-/** A little air around the faces, so nobody touches the outline. */
-private const val FLOWER_ROOM = 1.12f
 
 /** Faces in [bitmap], with Android's own detector: no library, nothing downloaded. Empty when it finds none or fails. */
 internal fun findFaces(bitmap: Bitmap): List<Face> =
@@ -398,9 +318,7 @@ internal fun posterPhotoOf(
         bitmap.asImageBitmap(),
         backdropOf(bitmap).asImageBitmap(),
         frameFor(bitmap.width, bitmap.height, faces),
-        flowerFrame(bitmap.width, bitmap.height, faces),
-        fullFace(bitmap.width, bitmap.height, faces, screen, FULL_CHIN_RINGING),
-        fullFace(bitmap.width, bitmap.height, faces, screen, FULL_CHIN_IN_CALL) != null,
+        fillOf(bitmap, faces, screen.width),
     )
 
 /** The phone's whole screen in pixels, upright. */
@@ -413,61 +331,172 @@ internal fun screenSize(): IntSize {
 }
 
 /**
- * The face, when a [width] x [height] photo can fill a [screen] edge to edge (1.4.2, the owner's pick, as iOS's
- * Contact Posters): one face, no photo pixel covering more than [FLOWER_ENLARGE] screen pixels, and the face whole,
- * below the name and above [chinLowest] of the screen's height. Decided once, as the photo is made ready, so a screen
- * never changes look while it shows.
+ * Every photo fills the call screen's width (1.5.0, the owner's ask: full screen like iOS, never a small photo).
+ * A square or tall photo is used whole, so a face is never blown up by a tight crop (1.3.1's fault); a wide one keeps a
+ * picture about as wide as it is tall around the faces, never a strip. A photo narrower than the screen is enlarged
+ * once, here, with a sharper filter than the screen's own and a light sharpening, instead of being stretched soft at
+ * draw time; above and below it the screen shows the same photo blurred, so it reads as one picture.
  */
-internal fun fullFace(
-    width: Int,
-    height: Int,
+internal fun fillOf(
+    bitmap: Bitmap,
     faces: List<Face>,
-    screen: IntSize,
-    chinLowest: Float,
-): Face? {
-    val face = faces.singleOrNull() ?: return null
-    if (screen.width <= 0 || screen.height <= 0) return null
-    val crop = fullCrop(width, height, face, screen.width.toFloat(), screen.height.toFloat())
-    if (crop.k > FLOWER_ENLARGE) return null
-    val points = facePoints(face)
-    val inside = points.all { (x, y) -> x >= crop.left && x <= crop.left + crop.w && y >= crop.top && y <= crop.top + crop.h }
-    val hair = (face.y - face.eyes * 1.7f - crop.top) * crop.k / screen.height
-    val chin = (face.y + face.eyes * 2.1f - crop.top) * crop.k / screen.height
-    return face.takeIf { inside && hair >= FULL_HAIR_LOWEST && chin <= chinLowest }
+    screenWidth: Int,
+): Fill {
+    val w = bitmap.width
+    val h = bitmap.height
+    var left = 0
+    var cw = w
+    if (w > h * WIDE) {
+        val gl = faces.minOfOrNull { it.x - it.eyes * 2.4f } ?: (w / 2f)
+        val gr = faces.maxOfOrNull { it.x + it.eyes * 2.4f } ?: (w / 2f)
+        cw = max(gr - gl, h * WIDE_KEEP).roundToInt().coerceIn(1, w)
+        left = ((gl + gr) / 2f - cw / 2f).roundToInt().coerceIn(0, w - cw)
+    }
+    val head = faces.minOfOrNull { it.y - it.eyes * 1.7f } ?: (h * 0.18f)
+    val chin = faces.maxOfOrNull { it.y + it.eyes * 2.1f } ?: (h * 0.55f)
+    val mid = if (faces.isEmpty()) h * 0.36f else (faces.minOf { it.y } + faces.maxOf { it.y }) / 2f
+    val k = screenWidth / cw.toFloat()
+    return if (k > ENLARGE_AT && screenWidth > 0) {
+        val outH = (h * k).roundToInt().coerceAtLeast(1)
+        val big = enlarge(bitmap, left, cw, screenWidth, outH, sharpen = if (k >= 2f) 0.55f else 0.35f)
+        Fill(big.asImageBitmap(), 0, 0, screenWidth, outH, mid * k, head * k, chin * k)
+    } else {
+        Fill(bitmap.asImageBitmap(), left, 0, cw, h, mid, head, chin)
+    }
 }
 
-/** The part of the photo that fills a [w] x [h] screen: [k] screen pixels per photo pixel, never stretched. */
-internal class FullCrop(
-    val left: Float,
-    val top: Float,
-    val w: Float,
-    val h: Float,
-    val k: Float,
-)
+/** Wider than this, a photo is cut down around its faces. */
+private const val WIDE = 1.15f
 
-/** Fills the screen, centred on [face] across, with the face a little above the screen's middle third. */
-internal fun fullCrop(
-    width: Int,
-    height: Int,
-    face: Face,
-    w: Float,
-    h: Float,
-): FullCrop {
-    val k = max(w / width, h / height)
-    val cw = w / k
-    val ch = h / k
-    val left = (face.x - cw / 2f).coerceIn(0f, max(0f, width - cw))
-    val top = (face.y - ch * FULL_FACE_AT).coerceIn(0f, max(0f, height - ch))
-    return FullCrop(left, top, cw, ch, k)
+/** How wide that cut is at least, as a share of the photo's height. */
+private const val WIDE_KEEP = 0.95f
+
+/** Below this enlargement the screen's own filter is sharp enough. */
+private const val ENLARGE_AT = 1.05f
+
+/**
+ * Columns [left] to [left] + [w] of [src], enlarged to [outW] x [outH] with a Catmull-Rom filter, which keeps edges
+ * crisper than the bilinear one the screen uses, then sharpened by [sharpen]. Runs once per photo, off the main thread.
+ */
+internal fun enlarge(
+    src: Bitmap,
+    left: Int,
+    w: Int,
+    outW: Int,
+    outH: Int,
+    sharpen: Float,
+): Bitmap {
+    val h = src.height
+    val px = IntArray(w * h)
+    src.getPixels(px, 0, w, left, 0, w, h)
+    // Rows first, into four channels, then columns.
+    val a1 = FloatArray(outW * h)
+    val r1 = FloatArray(outW * h)
+    val g1 = FloatArray(outW * h)
+    val b1 = FloatArray(outW * h)
+    val sx = w / outW.toFloat()
+    for (x in 0 until outW) {
+        val fx = (x + 0.5f) * sx - 0.5f
+        val x0 = kotlin.math.floor(fx).toInt()
+        val t = fx - x0
+        val wts = cubic(t)
+        for (y in 0 until h) {
+            var a = 0f
+            var r = 0f
+            var g = 0f
+            var b = 0f
+            for (i in 0..3) {
+                val c = px[y * w + (x0 - 1 + i).coerceIn(0, w - 1)]
+                val q = wts[i]
+                a += q * (c ushr 24)
+                r += q * ((c shr 16) and 0xFF)
+                g += q * ((c shr 8) and 0xFF)
+                b += q * (c and 0xFF)
+            }
+            val o = y * outW + x
+            a1[o] = a
+            r1[o] = r
+            g1[o] = g
+            b1[o] = b
+        }
+    }
+    val out = IntArray(outW * outH)
+    val sy = h / outH.toFloat()
+    for (y in 0 until outH) {
+        val fy = (y + 0.5f) * sy - 0.5f
+        val y0 = kotlin.math.floor(fy).toInt()
+        val wts = cubic(fy - y0)
+        for (x in 0 until outW) {
+            var a = 0f
+            var r = 0f
+            var g = 0f
+            var b = 0f
+            for (i in 0..3) {
+                val o = (y0 - 1 + i).coerceIn(0, h - 1) * outW + x
+                val q = wts[i]
+                a += q * a1[o]
+                r += q * r1[o]
+                g += q * g1[o]
+                b += q * b1[o]
+            }
+            val ai = a.roundToInt().coerceIn(0, 255)
+            val ri = r.roundToInt().coerceIn(0, 255)
+            val gi = g.roundToInt().coerceIn(0, 255)
+            val bi = b.roundToInt().coerceIn(0, 255)
+            out[y * outW + x] = (ai shl 24) or (ri shl 16) or (gi shl 8) or bi
+        }
+    }
+    if (sharpen > 0f) sharpenInPlace(out, outW, outH, sharpen)
+    val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+    bitmap.setPixels(out, 0, outW, 0, 0, outW, outH)
+    return bitmap
 }
 
-/** The face's eyes sit at this share of the screen's height, under the name and clear of the card. */
-private const val FULL_FACE_AT = 0.27f
+/** Catmull-Rom weights for the four pixels around a point [t] of the way from the second to the third. */
+private fun cubic(t: Float): FloatArray {
+    val t2 = t * t
+    val t3 = t2 * t
+    return floatArrayOf(
+        (-t3 + 2 * t2 - t) / 2f,
+        (3 * t3 - 5 * t2 + 2) / 2f,
+        (-3 * t3 + 4 * t2 + t) / 2f,
+        (t3 - t2) / 2f,
+    )
+}
 
-/** The top of the hair stays below the name; the chin above the buttons when it rings, above the card in a call. */
-private const val FULL_HAIR_LOWEST = 0.13f
-private const val FULL_CHIN_RINGING = 0.64f
-private const val FULL_CHIN_IN_CALL = 0.415f
+/** An unsharp mask with a 3 x 3 blur: each colour moves away from its neighbours' average by [amount]. */
+private fun sharpenInPlace(
+    px: IntArray,
+    w: Int,
+    h: Int,
+    amount: Float,
+) {
+    val src = px.copyOf()
+    for (y in 1 until h - 1) {
+        for (x in 1 until w - 1) {
+            var r = 0
+            var g = 0
+            var b = 0
+            for (dy in -1..1) {
+                for (dx in -1..1) {
+                    val c = src[(y + dy) * w + x + dx]
+                    r += (c shr 16) and 0xFF
+                    g += (c shr 8) and 0xFF
+                    b += c and 0xFF
+                }
+            }
+            val c = src[y * w + x]
+
+            fun at(
+                v: Int,
+                sum: Int,
+            ) = (v + amount * (v - sum / 9f)).roundToInt().coerceIn(0, 255)
+            px[y * w + x] =
+                (c and 0xFF000000.toInt()) or (at((c shr 16) and 0xFF, r) shl 16) or (at((c shr 8) and 0xFF, g) shl 8) or
+                at(c and 0xFF, b)
+        }
+    }
+}
 
 /** Ready photos by URI, so a second call from the same person shows at once: a full-screen photo is about 12 MB. */
 internal object Ready : LruCache<String, PosterPhoto>(28 * 1024 * 1024) {
@@ -558,57 +587,58 @@ internal fun Portrait(
 }
 
 /**
- * The caller's photo in the flower (1.4.2, the owner's pick after 1.4.1's large photo): the [PosterPhoto.flower]
- * square, sharp to the edge, no fading, as wide as [maxSide] allows without one photo pixel covering more than
- * [FLOWER_ENLARGE] screen pixels, so a small photo makes a smaller flower rather than a soft one.
+ * The caller's photo across the whole screen, behind everything (1.5.0): the full width, never stretched one way more
+ * than the other, the face under the name. When the photo is shorter than the screen, its top and bottom fade into the
+ * same photo blurred behind it, so the screen reads as one picture with no box or edge. [inCall] lifts the face so the
+ * card below it never covers the chin. A soft dark shade sits behind the words at the top and the buttons at the
+ * bottom only, so white words read even on a white photo.
  */
 @Composable
-internal fun FlowerPhoto(
+internal fun FillPhoto(
     poster: PosterPhoto,
-    maxSide: Dp,
+    inCall: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val f = poster.flower
-    val painter =
-        remember(poster) {
-            BitmapPainter(poster.photo, IntOffset(f.left, f.top), IntSize(f.width, f.height), FilterQuality.High)
-        }
-    val density = LocalDensity.current.density
-    val side = min(maxSide.value, f.width * FLOWER_ENLARGE / density)
-    Image(
-        painter,
-        contentDescription = null,
-        modifier.clearAndSetSemantics {}.size(side.dp).clip(PhotoShape.Flower.shape),
-        contentScale = ContentScale.Crop,
-    )
-}
-
-/**
- * The photo edge to edge behind everything (1.4.2): sharp, never stretched, the face under the name. Only a soft dark
- * shade behind the words at the top and the buttons at the bottom, so white words read even on a white photo; the
- * face stays clear.
- */
-@Composable
-internal fun FullPhoto(
-    poster: PosterPhoto,
-    modifier: Modifier = Modifier,
-) {
-    val face = poster.full ?: return
-    val photo = poster.photo
-    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
-        val c = fullCrop(photo.width, photo.height, face, size.width, size.height)
+    val f = poster.fill ?: return
+    Canvas(modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
+        val k = size.width / f.width
+        val band = f.height * k
+        val face = f.faceY * k
+        val head = f.headY * k
+        val chin = f.chinY * k
+        val h = size.height
+        var target = h * if (inCall) FACE_IN_CALL else FACE_RINGING
+        // The top of the head stays under the name; in a call, the chin stays above the card.
+        target = max(target, h * HEAD_LOWEST + (face - head))
+        if (inCall) target = min(target, h * CHIN_IN_CALL - (chin - face))
+        var top = target - face
+        top = if (band >= h) top.coerceIn(h - band, 0f) else top.coerceIn(h * 0.62f - band, h * 0.3f)
         drawImage(
-            photo,
-            srcOffset = IntOffset(c.left.roundToInt(), c.top.roundToInt()),
-            srcSize = IntSize(c.w.roundToInt().coerceIn(1, photo.width), c.h.roundToInt().coerceIn(1, photo.height)),
-            dstOffset = IntOffset.Zero,
-            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+            f.image,
+            srcOffset = IntOffset(f.left, f.top),
+            srcSize = IntSize(f.width, f.height),
+            dstOffset = IntOffset(0, top.roundToInt()),
+            dstSize = IntSize(size.width.roundToInt(), band.roundToInt()),
             filterQuality = FilterQuality.High,
         )
+        // Where the photo ends inside the screen, it melts into its own blur instead of showing an edge.
+        if (top > 0f || top + band < h) {
+            val fade = band * EDGE_FADE
+            val stops =
+                buildList {
+                    add(0f to if (top > 0f) Color.Transparent else Color.Black)
+                    add(((fade) / band).coerceIn(0f, 0.5f) to Color.Black)
+                    add((1f - fade / band).coerceIn(0.5f, 1f) to Color.Black)
+                    add(1f to if (top + band < h) Color.Transparent else Color.Black)
+                }.toTypedArray()
+            drawRect(Brush.verticalGradient(*stops, startY = top, endY = top + band), blendMode = BlendMode.DstIn)
+        }
+    }
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
         drawRect(
             Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.62f),
-                0.6f to Color.Black.copy(alpha = 0.38f),
+                0f to Color.Black.copy(alpha = 0.6f),
+                0.6f to Color.Black.copy(alpha = 0.34f),
                 1f to Color.Transparent,
                 endY = size.height * 0.27f,
             ),
@@ -625,8 +655,16 @@ internal fun FullPhoto(
     }
 }
 
-/** Screen pixels one photo pixel may cover in the flower: a usual 720 px contact photo fills it, never soft. */
-internal const val FLOWER_ENLARGE = 1.6f
+/** Where the middle of the faces sits, as a share of the screen's height, while it rings and during a call. */
+private const val FACE_RINGING = 0.34f
+private const val FACE_IN_CALL = 0.27f
+
+/** The top of the head stays below this, under the name; in a call the chin stays above the card. */
+private const val HEAD_LOWEST = 0.175f
+private const val CHIN_IN_CALL = 0.41f
+
+/** How much of the photo's height melts into the blur where it ends inside the screen. */
+private const val EDGE_FADE = 0.2f
 
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f

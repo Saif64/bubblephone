@@ -663,7 +663,7 @@ class CallScreenshotTest {
     @Config(qualifiers = SAIF_PHONE)
     fun saif_full_older_copy() = talking(portrait(1440, 1920, 700f, 520f, 110f), ThemeMode.Night, name = "Karim", facts = listOf(BIRTHDAY))
 
-    /** A close-up whose chin would sit under the card: full screen while it rings, the flower during the call. */
+    /** A close-up: while it rings the face sits under the name; in a call it rises so the card never covers the chin. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_full_close_up_incoming() = poster(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, "Nusrat")
@@ -673,15 +673,48 @@ class CallScreenshotTest {
     fun saif_full_close_up_calling() =
         talking(portrait(1440, 2560, 720f, 1000f, 230f), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
 
-    /** The face too high to sit under the name: the flower instead. */
+    /** The face high in the photo: the photo moves down so the head stays under the name. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_full_face_high() = poster(portrait(1440, 2560, 720f, 260f, 110f), ThemeMode.Night, "Rafi")
 
-    /** A wide photo can't fill a tall screen sharply: the flower instead. */
+    /** A wide photo: a picture about as wide as it is tall around the face, filling the width. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_full_wide() = talking(portrait(2560, 1440, 1280f, 560f, 120f), ThemeMode.Night, name = "Bhaiya", facts = listOf(LAST_CALL))
+
+    /** A usual 720 px contact photo, square, one face: enlarged about 1.6 times to fill the width. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_fill_720_incoming() = poster(portrait(720, 720, 360f, 300f, 70f), ThemeMode.Night, "Ammu")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_fill_720_calling() = talking(portrait(720, 720, 360f, 300f, 70f), ThemeMode.Night, name = "Ammu", facts = listOf(LAST_CALL))
+
+    /** A 720 px close-up, the face filling most of it. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_fill_close_up_720_incoming() = poster(portrait(720, 720, 360f, 330f, 150f), ThemeMode.Night, "Nusrat")
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_fill_close_up_720_calling() =
+        talking(portrait(720, 720, 360f, 330f, 150f), ThemeMode.Night, name = "Nusrat", facts = listOf(LAST_CALL))
+
+    /** A 300 px photo, as old contacts have: it fills the screen, and shows soft. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_fill_300_incoming() = poster(people(300, 300, Triple(0f, 0f, 300f)), ThemeMode.Night, "Karim")
+
+    /** Contacts with no photo: their colour, with the initial whole in the middle. */
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_no_photo_incoming() = ringing("Rafi", CallPalette.Violet, clued)
+
+    @Test
+    @Config(qualifiers = SAIF_PHONE)
+    fun saif_no_photo_calling() = talkingNoPhoto("Rafi")
 
     /** Two people, faces off the middle, at 470 px, as the owner's mother's photo is. */
     private fun twoAt470() = people(470, 470, Triple(-20f, 40f, 300f), Triple(150f, 150f, 300f))
@@ -707,12 +740,12 @@ class CallScreenshotTest {
     @Config(qualifiers = SAIF_PHONE)
     fun saif_flower_tall() = poster(people(720, 1280, Triple(40f, 60f, 640f)), ThemeMode.Night, "Karim")
 
-    /** A tiny photo makes a smaller flower, never a soft one. */
+    /** A tiny photo still fills the screen; it is the one that shows soft. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_flower_tiny() = talking(people(160, 160, Triple(0f, 0f, 160f)), ThemeMode.Night, name = "Rafi", facts = listOf(LAST_CALL))
 
-    /** Two faces too far apart for the flower: the one nearer the middle stays whole. */
+    /** Two faces far apart in a wide photo: both stay in the picture. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
     fun saif_flower_far_apart() =
@@ -816,18 +849,22 @@ class CallScreenshotTest {
             )
         }
 
+    private fun talkingNoPhoto(name: String) =
+        talking(null, ThemeMode.Night, name = name, facts = listOf(LAST_CALL), palette = CallPalette.Violet)
+
     private fun talking(
-        photo: PosterPhoto,
+        photo: PosterPhoto?,
         mode: ThemeMode,
         name: String = ASTRONAUT,
         notes: Boolean = false,
         keypad: Boolean = false,
         facts: List<FactCard> = emptyList(),
         noting: Boolean = false,
+        palette: CallPalette = CallPalette.Sky,
     ) = compose.snap(mode = mode) {
         OnCallScreen(
             title = name,
-            call = call(name, CallPalette.Sky).copy(phase = Phase.Active),
+            call = call(name, palette).copy(phase = Phase.Active),
             timer = "01:24",
             chip = null,
             on = if (keypad) setOf(CallControl.Keypad) else emptySet(),

@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,22 +155,32 @@ internal fun PosterGround(
         }
 
         colour != null -> {
-            BoxWithConstraints(Modifier.fillMaxSize().background(colour)) {
-                val side = maxWidth * 0.95f
+            // No photo (1.5.0): their colour fills the screen, deeper at the foot, with their initial large and whole in
+            // the middle, where a photo's face would be, never cut by the screen's edge.
+            BoxWithConstraints(
+                Modifier.fillMaxSize().background(Brush.verticalGradient(0f to colour, 1f to lerp(colour, Color.Black, 0.45f))),
+            ) {
+                val side = maxWidth * MONOGRAM_W
                 val letter = title.firstOrNull { it.isLetter() }?.uppercase() ?: ""
                 Box(
                     Modifier
-                        .offset(x = maxWidth * 0.32f, y = maxHeight * 0.16f)
+                        .offset(x = (maxWidth - side) / 2f, y = maxHeight * MONOGRAM_Y - side / 2f)
                         .size(side)
                         .background(look.glass.text.copy(alpha = 0.1f), call.shape.shape)
                         .clearAndSetSemantics {},
                     Alignment.Center,
                 ) {
-                    val size = with(LocalDensity.current) { (side * 0.6f).toSp() }
+                    val size = with(LocalDensity.current) { (side * 0.56f).toSp() }
+                    val latin = letter.all { it.code < 0x250 }
                     Text(
                         letter,
-                        color = look.glass.text.copy(alpha = 0.3f),
-                        style = BubbleType.headline(72f, 1f).copy(fontSize = size),
+                        color = look.glass.text.copy(alpha = 0.88f),
+                        style =
+                            BubbleType.headline(72f, 1f).copy(
+                                fontSize = size,
+                                fontFamily = if (latin) NameFont else FontFamily.Default,
+                                fontWeight = if (latin) FontWeight.Black else FontWeight.Bold,
+                            ),
                         maxLines = 1,
                     )
                 }
@@ -284,3 +295,7 @@ internal fun RoundAction(
 
 /** A face sits in the upper part of most photos. */
 internal val PosterFace = BiasAlignment(0f, -0.4f)
+
+/** The initial's shape on a contact with no photo: its width and the height of its middle, as shares of the screen. */
+private const val MONOGRAM_W = 0.62f
+private const val MONOGRAM_Y = 0.34f
