@@ -710,7 +710,8 @@ class CallScreenshotTest {
     /** Contacts with no photo: their colour, with the initial whole in the middle. */
     @Test
     @Config(qualifiers = SAIF_PHONE)
-    fun saif_no_photo_incoming() = ringing("Rafi", CallPalette.Violet, clued)
+    fun saif_no_photo_incoming() =
+        ringing("Rafi", CallPalette.Violet, RingingWords("Incoming call", "You said you would call at six.", null, busy))
 
     @Test
     @Config(qualifiers = SAIF_PHONE)

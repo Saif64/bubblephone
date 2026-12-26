@@ -346,15 +346,19 @@ internal fun fillOf(
     val h = bitmap.height
     var left = 0
     var cw = w
+    var kept = faces
     if (w > h * WIDE) {
-        val gl = faces.minOfOrNull { it.x - it.eyes * 2.4f } ?: (w / 2f)
-        val gr = faces.maxOfOrNull { it.x + it.eyes * 2.4f } ?: (w / 2f)
+        // Faces too far apart would make a thin strip: then the face nearest the middle leads, with room around it.
+        val spread = (faces.maxOfOrNull { it.x + it.eyes * 2.4f } ?: 0f) - (faces.minOfOrNull { it.x - it.eyes * 2.4f } ?: 0f)
+        if (spread > h * WIDE_MOST) kept = listOfNotNull(faces.minByOrNull { kotlin.math.abs(it.x - w / 2f) })
+        val gl = kept.minOfOrNull { it.x - it.eyes * 2.4f } ?: (w / 2f)
+        val gr = kept.maxOfOrNull { it.x + it.eyes * 2.4f } ?: (w / 2f)
         cw = max(gr - gl, h * WIDE_KEEP).roundToInt().coerceIn(1, w)
         left = ((gl + gr) / 2f - cw / 2f).roundToInt().coerceIn(0, w - cw)
     }
-    val head = faces.minOfOrNull { it.y - it.eyes * 1.7f } ?: (h * 0.18f)
-    val chin = faces.maxOfOrNull { it.y + it.eyes * 2.1f } ?: (h * 0.55f)
-    val mid = if (faces.isEmpty()) h * 0.36f else (faces.minOf { it.y } + faces.maxOf { it.y }) / 2f
+    val head = kept.minOfOrNull { it.y - it.eyes * 1.7f } ?: (h * 0.18f)
+    val chin = kept.maxOfOrNull { it.y + it.eyes * 2.1f } ?: (h * 0.55f)
+    val mid = if (kept.isEmpty()) h * 0.36f else (kept.minOf { it.y } + kept.maxOf { it.y }) / 2f
     val k = screenWidth / cw.toFloat()
     return if (k > ENLARGE_AT && screenWidth > 0) {
         val outH = (h * k).roundToInt().coerceAtLeast(1)
@@ -367,6 +371,9 @@ internal fun fillOf(
 
 /** Wider than this, a photo is cut down around its faces. */
 private const val WIDE = 1.15f
+
+/** Faces spread wider than this share of the photo's height would make a strip. */
+private const val WIDE_MOST = 1.5f
 
 /** How wide that cut is at least, as a share of the photo's height. */
 private const val WIDE_KEEP = 0.95f
@@ -616,8 +623,9 @@ internal fun FillPhoto(
             if (band >= h) {
                 top.coerceIn(h - band, 0f)
             } else {
-                // A shorter photo still reaches the buttons' shade below and starts no lower than under the name.
-                val lo = h * 0.62f - band
+                // A shorter photo still reaches the buttons' shade below and starts no lower than under the name; in a
+                // call it may rise past the top instead, so a close-up's chin clears the card.
+                val lo = if (inCall) -band * 0.5f else h * 0.62f - band
                 val hi = h * 0.3f
                 top.coerceIn(min(lo, hi), max(lo, hi))
             }
