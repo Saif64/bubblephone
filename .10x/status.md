@@ -88,6 +88,7 @@ covers the full-size path; the face goldens cover the small-photo path. The owne
 
 ## v1.5.0 (2026-12-26): every caller's photo fills the screen
 - The owner asked for every incoming call to be full screen like iOS, with no small photo. iOS itself shows a contact's old small photo small unless a Contact Poster was made; bubblePhone fills the screen with any photo instead.
-- `fillOf`/`FillPhoto`: square and tall photos used whole across the width, wide ones cut around the faces (the most central face when they are far apart), enlarged once with Catmull-Rom and light sharpening when narrower than the screen, fading into their own blur where they end. In a call the face rises so the card never covers the chin.
+- `fillOf`/`FillPhoto`: the photo starts at the top behind the name and reaches down behind the buttons. It is enlarged up to 2.5 times (more only when needed to fill the width), cut at the sides around the faces, and two or more faces side by side hold the enlargement down so everyone stays in. One Catmull-Rom enlargement with light sharpening; where the photo runs out it carries on in its own edge colours (averaged edge rows, softened), never a dark blur. Light shades only behind the top words and the controls. In a call the face rises so the card never covers the chin.
 - The flower is gone; contacts without a photo show their colour with a centred initial.
-- Soft by nature: photos under about 400 px across (enlarged about 3x or more).
+- Soft by nature: photos under about 400 px across (enlarged about 3x or more). A square 720 px photo covers about 70% of the height; a 470 px one about half, the rest in its own colours.
+- Goldens use real Unsplash photos at contact sizes (credits in app/src/test/resources/faces/CREDITS.md).
