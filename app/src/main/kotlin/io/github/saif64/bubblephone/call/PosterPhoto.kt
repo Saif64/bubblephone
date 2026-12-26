@@ -422,7 +422,7 @@ private fun edgeOf(
 }
 
 /** Faces spread wider than this share of the photo's height would make a strip: the middle one leads. */
-private const val WIDE_MOST = 1.5f
+private const val WIDE_MOST = 2.2f
 
 /** How far down the photo reaches when it can, as a share of the screen's height: behind the buttons. */
 private const val REACH = 0.86f
