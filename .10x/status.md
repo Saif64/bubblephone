@@ -85,3 +85,9 @@ builds the minified release. The owner merges and pushes `v1.4.0`.
 Sharp Poster photos (ADR-014): a photo set in bubblePhone keeps a large uncut copy for the full screen, and a photo
 too small to fill the screen sharply sits sharp at the top over a blurred copy of itself. Screenshot `poster_full`
 covers the full-size path; the face goldens cover the small-photo path. The owner merges and pushes `v1.3.1`.
+
+## v1.5.0 (2026-12-26): every caller's photo fills the screen
+- The owner asked for every incoming call to be full screen like iOS, with no small photo. iOS itself shows a contact's old small photo small unless a Contact Poster was made; bubblePhone fills the screen with any photo instead.
+- `fillOf`/`FillPhoto`: square and tall photos used whole across the width, wide ones cut around the faces (the most central face when they are far apart), enlarged once with Catmull-Rom and light sharpening when narrower than the screen, fading into their own blur where they end. In a call the face rises so the card never covers the chin.
+- The flower is gone; contacts without a photo show their colour with a centred initial.
+- Soft by nature: photos under about 400 px across (enlarged about 3x or more).
