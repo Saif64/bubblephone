@@ -357,10 +357,11 @@ internal fun fillOf(
     if (spread > h * WIDE_MOST) kept = listOfNotNull(faces.minByOrNull { kotlin.math.abs(it.x - w / 2f) })
     val reach = sh * REACH
     // Fill the width at least; reach down behind the buttons when the photo allows it without going soft.
-    val k = max(sw / w.toFloat(), min(reach / h, MOST_ENLARGE))
-    // Keep every kept face across, when the photo is wide enough to show them all at this size.
     val faceL = kept.minOfOrNull { it.x - it.eyes * 2.2f }
     val faceR = kept.maxOfOrNull { it.x + it.eyes * 2.2f }
+    // Everyone in it stays in: two or more faces side by side hold the enlargement down to what shows them all.
+    val group = if (kept.size > 1 && faceL != null && faceR != null) sw / (faceR - faceL).coerceAtLeast(1f) else Float.MAX_VALUE
+    val k = max(sw / w.toFloat(), minOf(reach / h, MOST_ENLARGE, group))
     val cw = (sw / k).coerceAtMost(w.toFloat())
     val cx = if (faceL != null && faceR != null) (faceL + faceR) / 2f else w / 2f
     val left = (cx - cw / 2f).coerceIn(0f, w - cw).roundToInt()
@@ -433,8 +434,8 @@ internal const val MOST_ENLARGE = 2.5f
 private const val ENLARGE_AT = 1.05f
 
 /** The share of the photo's height averaged into its edge, and how far across that edge is softened. */
-private const val EDGE_ROWS = 0.04f
-private const val EDGE_SOFT = 0.05f
+private const val EDGE_ROWS = 0.08f
+private const val EDGE_SOFT = 0.2f
 
 /**
  * Columns [left] to [left] + [w] of [src], enlarged to [outW] x [outH] with a Catmull-Rom filter, which keeps edges
@@ -727,10 +728,10 @@ internal fun FillPhoto(
         }
         drawRect(
             Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.5f),
-                0.55f to Color.Black.copy(alpha = 0.22f),
+                0f to Color.Black.copy(alpha = 0.55f),
+                0.6f to Color.Black.copy(alpha = 0.28f),
                 1f to Color.Transparent,
-                endY = h * 0.24f,
+                endY = h * 0.26f,
             ),
         )
         drawRect(
@@ -754,7 +755,7 @@ private const val HEAD_LOWEST = 0.165f
 private const val CHIN_IN_CALL = 0.41f
 
 /** How much of the photo's height melts into its edge colours where it ends inside the screen. */
-private const val EDGE_FADE = 0.12f
+private const val EDGE_FADE = 0.18f
 
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f
