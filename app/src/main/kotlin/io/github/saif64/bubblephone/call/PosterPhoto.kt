@@ -612,7 +612,15 @@ internal fun FillPhoto(
         target = max(target, h * HEAD_LOWEST + (face - head))
         if (inCall) target = min(target, h * CHIN_IN_CALL - (chin - face))
         var top = target - face
-        top = if (band >= h) top.coerceIn(h - band, 0f) else top.coerceIn(h * 0.62f - band, h * 0.3f)
+        top =
+            if (band >= h) {
+                top.coerceIn(h - band, 0f)
+            } else {
+                // A shorter photo still reaches the buttons' shade below and starts no lower than under the name.
+                val lo = h * 0.62f - band
+                val hi = h * 0.3f
+                top.coerceIn(min(lo, hi), max(lo, hi))
+            }
         drawImage(
             f.image,
             srcOffset = IntOffset(f.left, f.top),
