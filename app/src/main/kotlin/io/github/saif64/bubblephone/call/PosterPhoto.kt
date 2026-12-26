@@ -27,13 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
@@ -77,19 +82,19 @@ class PosterPhoto(
 )
 
 /**
- * The part of a photo that fills the call screens' width (1.5.0), and where the faces are in it, in [image]'s pixels:
- * [faceY] the middle of the faces, [headY] the top of the highest head, [chinY] the lowest chin.
+ * A photo made ready to fill the call screens from the top down (1.5.0): [image] is already the screen's width, its
+ * faces at [faceY] (their middle), [headY] (top of the highest head) and [chinY] (lowest chin), in its pixels.
+ * [topEdge] and [bottomEdge] are its first and last rows, averaged and softened across, one pixel tall: stretched
+ * above and below the photo they carry on its own colours and light, so no band or box shows.
  */
 @Immutable
 class Fill(
     val image: ImageBitmap,
-    val left: Int,
-    val top: Int,
-    val width: Int,
-    val height: Int,
     val faceY: Float,
     val headY: Float,
     val chinY: Float,
+    val topEdge: ImageBitmap,
+    val bottomEdge: ImageBitmap,
 )
 
 /** The part of a photo to show sharp, in the photo's pixels. [round] for one face, a soft square for the rest. */
@@ -318,7 +323,7 @@ internal fun posterPhotoOf(
         bitmap.asImageBitmap(),
         backdropOf(bitmap).asImageBitmap(),
         frameFor(bitmap.width, bitmap.height, faces),
-        fillOf(bitmap, faces, screen.width),
+        fillOf(bitmap, faces, screen),
     )
 
 /** The phone's whole screen in pixels, upright. */
@@ -331,55 +336,105 @@ internal fun screenSize(): IntSize {
 }
 
 /**
- * Every photo fills the call screen's width (1.5.0, the owner's ask: full screen like iOS, never a small photo).
- * A square or tall photo is used whole, so a face is never blown up by a tight crop (1.3.1's fault); a wide one keeps a
- * picture about as wide as it is tall around the faces, never a strip. A photo narrower than the screen is enlarged
- * once, here, with a sharper filter than the screen's own and a light sharpening, instead of being stretched soft at
- * draw time; above and below it the screen shows the same photo blurred, so it reads as one picture.
+ * Every photo fills the call screen (1.5.0, the owner's ask: full screen like iOS, never a small photo). It is
+ * enlarged until it reaches from the top of the screen down behind the buttons, but never past [MOST_ENLARGE] (1.3.0
+ * stretched a 720 px photo 3.3 times, which he saw as pixelated), and cut at the sides around the faces; a wide photo
+ * keeps the face nearest its middle when the faces are far apart. A photo too small to reach that far carries on below
+ * in its own colours. Enlarging happens once, here, with a sharper filter than the screen's own and light sharpening.
  */
 internal fun fillOf(
     bitmap: Bitmap,
     faces: List<Face>,
-    screenWidth: Int,
-): Fill {
+    screen: IntSize,
+): Fill? {
     val w = bitmap.width
     val h = bitmap.height
-    var left = 0
-    var cw = w
+    val sw = screen.width
+    val sh = screen.height
+    if (w <= 0 || h <= 0 || sw <= 0 || sh <= 0) return null
     var kept = faces
-    if (w > h * WIDE) {
-        // Faces too far apart would make a thin strip: then the face nearest the middle leads, with room around it.
-        val spread = (faces.maxOfOrNull { it.x + it.eyes * 2.4f } ?: 0f) - (faces.minOfOrNull { it.x - it.eyes * 2.4f } ?: 0f)
-        if (spread > h * WIDE_MOST) kept = listOfNotNull(faces.minByOrNull { kotlin.math.abs(it.x - w / 2f) })
-        val gl = kept.minOfOrNull { it.x - it.eyes * 2.4f } ?: (w / 2f)
-        val gr = kept.maxOfOrNull { it.x + it.eyes * 2.4f } ?: (w / 2f)
-        cw = max(gr - gl, h * WIDE_KEEP).roundToInt().coerceIn(1, w)
-        left = ((gl + gr) / 2f - cw / 2f).roundToInt().coerceIn(0, w - cw)
-    }
+    val spread = (faces.maxOfOrNull { it.x + it.eyes * 2.4f } ?: 0f) - (faces.minOfOrNull { it.x - it.eyes * 2.4f } ?: 0f)
+    if (spread > h * WIDE_MOST) kept = listOfNotNull(faces.minByOrNull { kotlin.math.abs(it.x - w / 2f) })
+    val reach = sh * REACH
+    // Fill the width at least; reach down behind the buttons when the photo allows it without going soft.
+    val k = max(sw / w.toFloat(), min(reach / h, MOST_ENLARGE))
+    // Keep every kept face across, when the photo is wide enough to show them all at this size.
+    val faceL = kept.minOfOrNull { it.x - it.eyes * 2.2f }
+    val faceR = kept.maxOfOrNull { it.x + it.eyes * 2.2f }
+    val cw = (sw / k).coerceAtMost(w.toFloat())
+    val cx = if (faceL != null && faceR != null) (faceL + faceR) / 2f else w / 2f
+    val left = (cx - cw / 2f).coerceIn(0f, w - cw).roundToInt()
+    val outH = (h * k).roundToInt().coerceAtLeast(1)
+    val big =
+        if (k > ENLARGE_AT) {
+            enlarge(bitmap, left, cw.roundToInt().coerceIn(1, w - left), sw, outH, sharpen = if (k >= 2f) 0.5f else 0.3f)
+        } else {
+            Bitmap.createScaledBitmap(Bitmap.createBitmap(bitmap, left, 0, cw.roundToInt().coerceIn(1, w - left), h), sw, outH, true)
+        }
     val head = kept.minOfOrNull { it.y - it.eyes * 1.7f } ?: (h * 0.18f)
     val chin = kept.maxOfOrNull { it.y + it.eyes * 2.1f } ?: (h * 0.55f)
     val mid = if (kept.isEmpty()) h * 0.36f else (kept.minOf { it.y } + kept.maxOf { it.y }) / 2f
-    val k = screenWidth / cw.toFloat()
-    return if (k > ENLARGE_AT && screenWidth > 0) {
-        val outH = (h * k).roundToInt().coerceAtLeast(1)
-        val big = enlarge(bitmap, left, cw, screenWidth, outH, sharpen = if (k >= 2f) 0.55f else 0.35f)
-        Fill(big.asImageBitmap(), 0, 0, screenWidth, outH, mid * k, head * k, chin * k)
-    } else {
-        Fill(bitmap.asImageBitmap(), left, 0, cw, h, mid, head, chin)
-    }
+    return Fill(
+        big.asImageBitmap(),
+        mid * k,
+        head * k,
+        chin * k,
+        edgeOf(big, top = true).asImageBitmap(),
+        edgeOf(big, top = false).asImageBitmap(),
+    )
 }
 
-/** Wider than this, a photo is cut down around its faces. */
-private const val WIDE = 1.15f
+/** The first or last [EDGE_ROWS] of [b] averaged into one row, then softened across, so stretching it shows no lines. */
+private fun edgeOf(
+    b: Bitmap,
+    top: Boolean,
+): Bitmap {
+    val w = b.width
+    val rows = max(1, (b.height * EDGE_ROWS).roundToInt())
+    val px = IntArray(w * rows)
+    b.getPixels(px, 0, w, 0, if (top) 0 else b.height - rows, w, rows)
+    val sum = Array(3) { FloatArray(w) }
+    for (y in 0 until rows) {
+        for (x in 0 until w) {
+            val c = px[y * w + x]
+            sum[0][x] += ((c shr 16) and 0xFF).toFloat()
+            sum[1][x] += ((c shr 8) and 0xFF).toFloat()
+            sum[2][x] += (c and 0xFF).toFloat()
+        }
+    }
+    val r = max(1, (w * EDGE_SOFT).roundToInt())
+    val line = IntArray(w)
+    for (x in 0 until w) {
+        var n = 0
+        val v = FloatArray(3)
+        for (i in max(0, x - r)..min(w - 1, x + r)) {
+            for (ch in 0..2) v[ch] += sum[ch][i]
+            n++
+        }
+        val d = n * rows.toFloat()
+        line[x] = (0xFF shl 24) or ((v[0] / d).roundToInt() shl 16) or ((v[1] / d).roundToInt() shl 8) or (v[2] / d).roundToInt()
+    }
+    for (i in line.indices) line[i] = noPink(line[i])
+    val out = Bitmap.createBitmap(w, 1, Bitmap.Config.ARGB_8888)
+    out.setPixels(line, 0, w, 0, 0, w, 1)
+    return out
+}
 
-/** Faces spread wider than this share of the photo's height would make a strip. */
+/** Faces spread wider than this share of the photo's height would make a strip: the middle one leads. */
 private const val WIDE_MOST = 1.5f
 
-/** How wide that cut is at least, as a share of the photo's height. */
-private const val WIDE_KEEP = 0.95f
+/** How far down the photo reaches when it can, as a share of the screen's height: behind the buttons. */
+private const val REACH = 0.86f
 
-/** Below this enlargement the screen's own filter is sharp enough. */
+/** The most a photo is enlarged to reach down; past it, it carries on in its own colours. Fit to the width may pass it. */
+internal const val MOST_ENLARGE = 2.5f
+
+/** Below this enlargement the plain filter is sharp enough. */
 private const val ENLARGE_AT = 1.05f
+
+/** The share of the photo's height averaged into its edge, and how far across that edge is softened. */
+private const val EDGE_ROWS = 0.04f
+private const val EDGE_SOFT = 0.05f
 
 /**
  * Columns [left] to [left] + [w] of [src], enlarged to [outW] x [outH] with a Catmull-Rom filter, which keeps edges
@@ -594,11 +649,10 @@ internal fun Portrait(
 }
 
 /**
- * The caller's photo across the whole screen, behind everything (1.5.0): the full width, never stretched one way more
- * than the other, the face under the name. When the photo is shorter than the screen, its top and bottom fade into the
- * same photo blurred behind it, so the screen reads as one picture with no box or edge. [inCall] lifts the face so the
- * card below it never covers the chin. A soft dark shade sits behind the words at the top and the buttons at the
- * bottom only, so white words read even on a white photo.
+ * The caller's photo over the whole screen, behind everything (1.5.0): from the top, behind the name, down behind the
+ * buttons, never stretched one way more than the other, the face under the name. Where the photo ends inside the
+ * screen it melts into its own edge colours. [inCall] lifts the face so the card never covers the chin. A light shade
+ * sits only behind the words at the top and the buttons at the bottom, so white words read on a white photo too.
  */
 @Composable
 internal fun FillPhoto(
@@ -607,80 +661,100 @@ internal fun FillPhoto(
     modifier: Modifier = Modifier,
 ) {
     val f = poster.fill ?: return
-    Canvas(modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics {}) {
-        val k = size.width / f.width
-        val band = f.height * k
+    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
+        val k = size.width / f.image.width
+        val band = f.image.height * k
         val face = f.faceY * k
         val head = f.headY * k
         val chin = f.chinY * k
         val h = size.height
+        val w = size.width
         var target = h * if (inCall) FACE_IN_CALL else FACE_RINGING
         // The top of the head stays under the name; in a call, the chin stays above the card.
         target = max(target, h * HEAD_LOWEST + (face - head))
         if (inCall) target = min(target, h * CHIN_IN_CALL - (chin - face))
-        var top = target - face
-        top =
-            if (band >= h) {
-                top.coerceIn(h - band, 0f)
-            } else {
-                // A shorter photo still reaches the buttons' shade below and starts no lower than under the name; in a
-                // call it may rise past the top instead, so a close-up's chin clears the card.
-                val lo = if (inCall) -band * 0.5f else h * 0.62f - band
-                val hi = h * 0.3f
-                top.coerceIn(min(lo, hi), max(lo, hi))
-            }
-        drawImage(
-            f.image,
-            srcOffset = IntOffset(f.left, f.top),
-            srcSize = IntSize(f.width, f.height),
-            dstOffset = IntOffset(0, top.roundToInt()),
-            dstSize = IntSize(size.width.roundToInt(), band.roundToInt()),
-            filterQuality = FilterQuality.High,
-        )
-        // Where the photo ends inside the screen, it melts into its own blur instead of showing an edge.
-        if (top > 0f || top + band < h) {
-            val fade = band * EDGE_FADE
-            val stops =
-                buildList {
-                    add(0f to if (top > 0f) Color.Transparent else Color.Black)
-                    add(((fade) / band).coerceIn(0f, 0.5f) to Color.Black)
-                    add((1f - fade / band).coerceIn(0.5f, 1f) to Color.Black)
-                    add(1f to if (top + band < h) Color.Transparent else Color.Black)
-                }.toTypedArray()
-            drawRect(Brush.verticalGradient(*stops, startY = top, endY = top + band), blendMode = BlendMode.DstIn)
+        val reach = h * 0.86f
+        val lo = if (inCall) min(-band * 0.4f, reach - band) else min(0f, reach - band)
+        val hi = max(0f, reach - band)
+        val top = (target - face).coerceIn(min(lo, hi), max(lo, hi))
+        val bottom = top + band
+        val fade = band * EDGE_FADE
+        // Its own colours above and below, overlapping the photo where it fades.
+        if (top > 0f) {
+            drawImage(
+                f.topEdge,
+                IntOffset.Zero,
+                IntSize(f.topEdge.width, 1),
+                IntOffset.Zero,
+                IntSize(w.roundToInt(), (top + fade).roundToInt()),
+            )
         }
-    }
-    Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+        if (bottom < h) {
+            val from = (bottom - fade).roundToInt()
+            drawImage(
+                f.bottomEdge,
+                IntOffset.Zero,
+                IntSize(f.bottomEdge.width, 1),
+                IntOffset(0, from),
+                IntSize(w.roundToInt(), (h - from).roundToInt().coerceAtLeast(1)),
+            )
+        }
+        drawIntoCanvas { canvas ->
+            canvas.saveLayer(Rect(0f, top, w, bottom), Paint())
+            drawImage(
+                f.image,
+                dstOffset = IntOffset(0, top.roundToInt()),
+                dstSize = IntSize(w.roundToInt(), band.roundToInt()),
+                filterQuality = FilterQuality.High,
+            )
+            if (top > 0f || bottom < h) {
+                val edge = (fade / band).coerceIn(0.01f, 0.45f)
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to if (top > 0f) Color.Transparent else Color.Black,
+                        edge to Color.Black,
+                        1f - edge to Color.Black,
+                        1f to if (bottom < h) Color.Transparent else Color.Black,
+                        startY = top,
+                        endY = bottom,
+                    ),
+                    topLeft = Offset(0f, top),
+                    size = Size(w, band),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            canvas.restore()
+        }
         drawRect(
             Brush.verticalGradient(
-                0f to Color.Black.copy(alpha = 0.6f),
-                0.6f to Color.Black.copy(alpha = 0.34f),
+                0f to Color.Black.copy(alpha = 0.5f),
+                0.55f to Color.Black.copy(alpha = 0.22f),
                 1f to Color.Transparent,
-                endY = size.height * 0.27f,
+                endY = h * 0.24f,
             ),
         )
         drawRect(
             Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.45f to Color.Black.copy(alpha = 0.35f),
-                1f to Color.Black.copy(alpha = 0.72f),
-                startY = size.height * 0.46f,
-                endY = size.height,
+                0.45f to Color.Black.copy(alpha = 0.3f),
+                1f to Color.Black.copy(alpha = 0.7f),
+                startY = h * 0.5f,
+                endY = h,
             ),
         )
     }
 }
 
 /** Where the middle of the faces sits, as a share of the screen's height, while it rings and during a call. */
-private const val FACE_RINGING = 0.34f
+private const val FACE_RINGING = 0.3f
 private const val FACE_IN_CALL = 0.27f
 
 /** The top of the head stays below this, under the name; in a call the chin stays above the card. */
-private const val HEAD_LOWEST = 0.175f
+private const val HEAD_LOWEST = 0.165f
 private const val CHIN_IN_CALL = 0.41f
 
-/** How much of the photo's height melts into the blur where it ends inside the screen. */
-private const val EDGE_FADE = 0.2f
+/** How much of the photo's height melts into its edge colours where it ends inside the screen. */
+private const val EDGE_FADE = 0.12f
 
 /** Head and shoulders are about this many eye-distances across. */
 private const val HEAD_AND_SHOULDERS = 6.2f
